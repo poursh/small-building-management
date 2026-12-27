@@ -11,4 +11,7 @@ public static class View
     /// <summary>A manager who is also a resident chooses; the others have one view.</summary>
     public static bool IsResident(ClaimsPrincipal user, string? asked) =>
         user.IsInRole(RoleNames.Resident) && (!user.IsInRole(RoleNames.Manager) || asked == ResidentQuery);
+
+    /// <summary>The address of a page that both sides have, keeping the side.</summary>
+    public static string Address(string page, bool resident) => resident ? $"{page}?view={ResidentQuery}" : page;
 }

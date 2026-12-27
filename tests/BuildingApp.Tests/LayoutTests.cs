@@ -23,20 +23,57 @@ public class LayoutTests
         await using var app = new TestApp();
         var client = await app.SignedIn(TestApp.Both);
 
-        var manager = await TestApp.Read(await client.GetAsync("/account"));
-        var resident = await TestApp.Read(await client.GetAsync("/account?view=resident"));
+        var manager = await TestApp.Read(await client.GetAsync("/manager"));
+        var resident = await TestApp.Read(await client.GetAsync("/"));
 
-        foreach (var tab in new[] { "نمای کلی", "هزینه‌ها", "پرداخت‌ها", "واحدها", "تنظیمات", "رفتن به نمای واحد من" })
+        foreach (var tab in new[] { "نمای کلی", "هزینه‌ها", "پرداخت‌ها", "واحدها", "تنظیمات" })
         {
             Assert.Contains(tab, manager);
         }
 
-        foreach (var tab in new[] { "خانه", "حساب من", "ساختمان", "رفتن به نمای مدیر" })
+        foreach (var tab in new[] { "خانه", "حساب من", "ساختمان" })
         {
             Assert.Contains(tab, resident);
         }
 
         Assert.DoesNotContain("تنظیمات", resident);
+    }
+
+    [Theory]
+    [InlineData("/account", "/account/password", "/", "رفتن به نمای واحد من")]
+    [InlineData("/account?view=resident", "/account/password?view=resident", "/manager", "رفتن به نمای مدیر")]
+    public async Task The_account_menu_is_in_the_order_and_styles_of_the_board(
+        string menu, string password, string other, string label)
+    {
+        await using var app = new TestApp();
+
+        var html = await TestApp.Read(await (await app.SignedIn(TestApp.Both)).GetAsync(menu));
+
+        var parts = new[]
+        {
+            "<dl class=\"card\">",
+            $"<a class=\"button primary\" href=\"{other}\">{label}</a>",
+            $"<a class=\"button secondary\" href=\"{password}\">تغییر رمز عبور</a>",
+            "<button type=\"submit\" class=\"button danger\">خروج از حساب</button>",
+        };
+        var places = parts.Select(part => html.IndexOf(part, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, places);
+        Assert.Equal(places.Order(), places);
+    }
+
+    [Theory]
+    [InlineData(TestApp.Resident, "/account?view=resident")]
+    [InlineData(TestApp.Resident, "/account/password?view=resident")]
+    [InlineData(TestApp.Manager, "/account")]
+    [InlineData(TestApp.Manager, "/account/password")]
+    public async Task The_account_pages_have_a_way_back_and_no_bottom_navigation(string visitor, string address)
+    {
+        await using var app = new TestApp();
+
+        var html = await TestApp.Read(await (await app.SignedIn(visitor)).GetAsync(address));
+
+        Assert.Contains(">→ بازگشت</a>", html);
+        Assert.DoesNotContain("<nav", html);
     }
 
     [Theory]

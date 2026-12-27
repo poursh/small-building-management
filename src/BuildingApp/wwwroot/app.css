@@ -18,6 +18,8 @@
     --divider: #DDE3E1;
     --danger: #B3261E;
     --danger-soft: #FCEBEA;
+    --success: #1B6B37;
+    --success-soft: #E7F4EA;
     --focus: #1F5FD0;
 }
 
@@ -197,6 +199,17 @@ input {
         background: var(--danger-soft);
         color: var(--danger);
     }
+
+    .alert.success {
+        background: var(--success-soft);
+        color: var(--success);
+    }
+
+.field-help {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
 
 .field-error {
     margin: 0.25rem 0 0;

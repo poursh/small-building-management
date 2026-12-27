@@ -16,13 +16,15 @@
 {
     @if (residentView)
     {
-        <a class="button secondary" href="/manager">رفتن به نمای مدیر</a>
+        <a class="button primary" href="/manager">رفتن به نمای مدیر</a>
     }
     else
     {
-        <a class="button secondary" href="/">رفتن به نمای واحد من</a>
+        <a class="button primary" href="/">رفتن به نمای واحد من</a>
     }
 }
+
+<a class="button secondary" href="@View.Address("/account/password", residentView)">تغییر رمز عبور</a>
 
 <form method="post" @formname="sign-out" @onsubmit="SignOutAsync">
     <AntiforgeryToken />

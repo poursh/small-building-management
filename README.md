@@ -56,6 +56,8 @@ docker exec building-app dotnet BuildingApp.dll set-manager <phone> '<password>'
 
 After 5 wrong passwords an account is locked for 15 minutes.
 
+A signed-in user changes their own password from the account menu. A wrong current password there counts toward the same lock. Other devices signed in to the account are signed out within 30 minutes.
+
 ## Data
 
 Everything the application stores is in one data folder: the database `building.db`, the bill images in `bills/`, and in `keys/` the keys that protect sign-in. Keep `keys/` with the data: without it everyone has to sign in again. Anyone who can read it can forge a sign-in, so protect the data folder.
