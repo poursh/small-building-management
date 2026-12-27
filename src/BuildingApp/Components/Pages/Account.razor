@@ -12,19 +12,19 @@
     <dd>@roles</dd>
 </dl>
 
-<a class="button secondary" href="@View.Address("/account/password", residentView)">تغییر رمز عبور</a>
-
 @if (HttpContext.User.IsInRole(RoleNames.Manager) && HttpContext.User.IsInRole(RoleNames.Resident))
 {
     @if (residentView)
     {
-        <a class="button secondary" href="/manager">رفتن به نمای مدیر</a>
+        <a class="button primary" href="/manager">رفتن به نمای مدیر</a>
     }
     else
     {
-        <a class="button secondary" href="/">رفتن به نمای واحد من</a>
+        <a class="button primary" href="/">رفتن به نمای واحد من</a>
     }
 }
+
+<a class="button secondary" href="@View.Address("/account/password", residentView)">تغییر رمز عبور</a>
 
 <form method="post" @formname="sign-out" @onsubmit="SignOutAsync">
     <AntiforgeryToken />

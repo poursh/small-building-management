@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BuildingApp.Persistence;
 using Microsoft.AspNetCore.Identity;
 
 namespace BuildingApp.Security;
@@ -17,6 +18,7 @@ public enum PasswordChangeOutcome
 /// and counted by the same lockout as at sign-in.
 /// </summary>
 public class PasswordChange(
+    AppDbContext database,
     SignInManager<IdentityUser> signIns,
     UserManager<IdentityUser> users,
     SignInQueue queue,
@@ -34,9 +36,11 @@ public class PasswordChange(
             return PasswordChangeOutcome.Busy;
         }
 
-        // Read while holding the turn, so that a change made just before is seen.
         var user = await users.GetUserAsync(signedIn)
             ?? throw new InvalidOperationException("The signed-in account does not exist.");
+        // The security stamp check may have loaded the account earlier in this request. Read it
+        // again while holding the turn, so that a change made just before is seen.
+        await database.Entry(user).ReloadAsync(cancellation);
         var phone = user.UserName!;
         if (await failures.RefusalAsync(phone) is { } refusal)
         {

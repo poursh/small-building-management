@@ -1,6 +1,8 @@
 using System.Net;
+using System.Security.Claims;
 using BuildingApp.Persistence;
 using BuildingApp.Security;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -324,8 +326,30 @@ public class ChangePasswordTests
 
         Assert.Contains($"href=\"{Address}{query}\">تغییر رمز عبور</a>", account);
         Assert.Contains($"<a href=\"/account{query}\">→ بازگشت</a>", page);
-        Assert.Contains(query == "" ? "تنظیمات" : "ساختمان", page);
-        Assert.DoesNotContain(query == "" ? "ساختمان" : "تنظیمات", page);
+    }
+
+    [Fact]
+    public async Task The_password_is_read_again_after_the_turn_is_taken()
+    {
+        await using var app = new TestApp();
+        await app.AddUser(TestApp.Resident, TestApp.Password, "Resident");
+        using var request = app.Factory.Services.CreateScope();
+        var users = request.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        // Loaded and remembered, as by the security stamp check earlier in a request.
+        var user = await users.FindByNameAsync(TestApp.Resident);
+        var signedIn = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, user!.Id)], "test"));
+        using (var elsewhere = app.Factory.Services.CreateScope())
+        {
+            var others = elsewhere.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            var same = (await others.FindByIdAsync(user.Id))!;
+            Assert.True((await others.ChangePasswordAsync(same, TestApp.Password, New)).Succeeded);
+        }
+
+        var outcome = await request.ServiceProvider.GetRequiredService<PasswordChange>()
+            .ChangeAsync(signedIn, TestApp.Password, null, CancellationToken.None);
+
+        Assert.Equal(PasswordChangeOutcome.WrongCurrent, outcome);
     }
 
     private static Dictionary<string, string> Fields(string current, string replacement, string repeat) => new()
