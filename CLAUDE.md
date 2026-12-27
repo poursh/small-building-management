@@ -56,6 +56,7 @@ Run `git fetch origin`, then list the board with `gh project item-list 4 --owner
 - Record the approval as an issue comment before setting `Ready`.
 - An issue marked `User interface: yes` goes to `Design` after planning. Create the issue branch, commit the design notes there, push, and link them and the Penpot page on the issue. The developer continues on that branch.
 - A design changed after approval needs approval again.
+- No issue moves to `Ready` until the UX design issue for all screens is `Done`.
 
 ### Branches
 

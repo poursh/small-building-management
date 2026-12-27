@@ -95,3 +95,25 @@ The repository, issues and designs contain no real names, phone numbers, card nu
 ## Left to the builder
 
 Database schema, project layout, component library, visual style (from the designer), and the Docker setup.
+
+## Decisions on open questions (approved 2026-12-27)
+
+1. The first manager account is created, and a forgotten manager password reset, by a command on the server.
+2. One person may hold several units: one sign-in with a unit switcher.
+3. A change of owner works like a change of tenant.
+4. When a tenant arrives or leaves, the old monthly balance stays with whoever held it.
+5. An expense is charged to whoever held the account on the expense date.
+6. The manager can record a payment from a former tenant.
+7. A new tenant does not see one-unit expenses from before their tenancy.
+8. Weights are positive decimals with up to two places.
+9. A corrected shared expense keeps the weights stored when it was first saved.
+10. Correcting cancels the old entry and creates a linked replacement.
+11. One bill image per expense, replaceable.
+12. Entries dated before 1 Azar 1405 are refused.
+13. The Building screen also shows fund totals: opening balance, all payments, all paid expenses.
+
+Also: lockout after 5 wrong passwords for 15 minutes; rounding leftovers go in unit-number order; categories cannot be deleted; the backup holds the database and bill images.
+
+## Order of work (approved 2026-12-27)
+
+The UX design of all screens is made and approved before any development starts.
