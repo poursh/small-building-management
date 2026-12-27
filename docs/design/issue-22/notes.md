@@ -160,5 +160,6 @@ The Penpot browser tab was suspended before these steps. The flows above are des
 
 - Prototype links and flow starting points for sign in, record a month, tenant change and resident checks balance and bill.
 - Visual check of the boards for: account menu, not found and most change password states; `my account` empty and error; all payments, units and settings boards.
-- The resident unit chip shows `▾` on every board, including people with one unit, where it should be a plain label.
+- The unit chip must be a plain label (no `▾`, no tinted button) for a person with one unit, on `resident / home / filled tenant`, `resident / home / empty`, `resident / my account / empty` and `resident / building / filled with one-unit expense`. Unit 5 keeps `▾`, because that person also holds unit 9.
 - Confirm that the rows on the canvas do not overlap (rows by flow, resident before manager).
+- Remove two stray `button / secondary` copies lying at position 0,0 on the page.
