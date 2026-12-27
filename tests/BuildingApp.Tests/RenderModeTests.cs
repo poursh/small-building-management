@@ -6,7 +6,7 @@ public class RenderModeTests
     public void No_component_uses_an_interactive_render_mode()
     {
         var components = Directory.GetFiles(
-            Path.Combine(RepositoryRoot(), "src"), "*.razor", SearchOption.AllDirectories);
+            Path.Combine(RepositoryFolder.Root, "src"), "*.razor", SearchOption.AllDirectories);
 
         Assert.NotEmpty(components);
         Assert.All(components, file =>
@@ -23,16 +23,5 @@ public class RenderModeTests
 
         Assert.Contains("<h1", html);
         Assert.DoesNotContain("<!--Blazor:", html);
-    }
-
-    private static string RepositoryRoot()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(folder!.FullName, "BuildingApp.slnx")))
-        {
-            folder = folder.Parent;
-        }
-
-        return folder.FullName;
     }
 }
