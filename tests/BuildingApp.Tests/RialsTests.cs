@@ -36,6 +36,16 @@ public class RialsTests
         Assert.Equal($"{amount} {word}", text.ToString());
     }
 
+    // Its positive value does not fit in a long.
+    [Fact]
+    public void The_most_negative_balance_can_be_shown()
+    {
+        var text = Rials.Balance(long.MinValue);
+
+        Assert.Equal("۹٬۲۲۳٬۳۷۲٬۰۳۶٬۸۵۴٬۷۷۵٬۸۰۸", text.Amount);
+        Assert.Equal(BalanceStatus.Owes, text.Status);
+    }
+
     [Theory]
     [InlineData("1250000")]
     [InlineData("۱۲۵۰۰۰۰")]
@@ -50,6 +60,26 @@ public class RialsTests
     {
         Assert.True(Rials.TryParse(text, out var amount));
         Assert.Equal(1_250_000, amount);
+    }
+
+    // Text copied from right-to-left pages often carries invisible direction marks.
+    [Theory]
+    [InlineData("\u200E")]
+    [InlineData("\u200F")]
+    [InlineData("\u061C")]
+    [InlineData("\u202A")]
+    [InlineData("\u202B")]
+    [InlineData("\u202C")]
+    [InlineData("\u202D")]
+    [InlineData("\u202E")]
+    [InlineData("\u2066")]
+    [InlineData("\u2067")]
+    [InlineData("\u2068")]
+    [InlineData("\u2069")]
+    public void Pasted_direction_marks_are_ignored(string mark)
+    {
+        Assert.True(Rials.TryParse($"{mark} ۱٬{mark}۲۵۰ {mark}", out var amount));
+        Assert.Equal(1250, amount);
     }
 
     [Theory]

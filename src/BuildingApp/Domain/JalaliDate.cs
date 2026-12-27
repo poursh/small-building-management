@@ -47,7 +47,7 @@ public sealed partial record JalaliDate
     public static bool TryParse(string? text, out JalaliDate? date)
     {
         date = null;
-        var match = Typed().Match(Digits.ToLatin(text?.Trim() ?? ""));
+        var match = Typed().Match(TypedText.Normalize(text));
         if (!match.Success)
         {
             return false;

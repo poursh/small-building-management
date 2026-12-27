@@ -81,6 +81,25 @@ public class JalaliDateTests
     }
 
     [Theory]
+    [InlineData("\u200E")]
+    [InlineData("\u200F")]
+    [InlineData("\u061C")]
+    [InlineData("\u202A")]
+    [InlineData("\u202B")]
+    [InlineData("\u202C")]
+    [InlineData("\u202D")]
+    [InlineData("\u202E")]
+    [InlineData("\u2066")]
+    [InlineData("\u2067")]
+    [InlineData("\u2068")]
+    [InlineData("\u2069")]
+    public void A_pasted_date_may_carry_direction_marks(string mark)
+    {
+        Assert.True(JalaliDate.TryParse($"{mark} ۱۴۰۵{mark}/۱۰/۰۶ {mark}", out var date));
+        Assert.Equal(new JalaliDate(1405, 10, 6), date);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("امروز")]

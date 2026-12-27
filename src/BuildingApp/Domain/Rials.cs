@@ -18,13 +18,19 @@ public static partial class Rials
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
 
+        return Group((ulong)amount);
+    }
+
+    // Unsigned, because the size of long.MinValue does not fit in a long.
+    private static string Group(ulong amount)
+    {
         var grouped = amount.ToString("#,0", CultureInfo.InvariantCulture);
         return Digits.ToPersian(grouped.Replace(",", ThousandsSeparator));
     }
 
     /// <summary>A balance as a positive amount and a word: negative owes, positive is credit.</summary>
     public static BalanceText Balance(long balance) => new(
-        Format(Math.Abs(balance)),
+        Group(balance < 0 ? 0UL - unchecked((ulong)balance) : (ulong)balance),
         balance switch
         {
             < 0 => BalanceStatus.Owes,
@@ -40,7 +46,7 @@ public static partial class Rials
     public static bool TryParse(string? text, out long amount)
     {
         amount = 0;
-        var latin = Digits.ToLatin(text?.Trim() ?? "");
+        var latin = TypedText.Normalize(text);
         return Typed().IsMatch(latin)
             && long.TryParse(Separator().Replace(latin, ""), NumberStyles.None, CultureInfo.InvariantCulture, out amount);
     }
