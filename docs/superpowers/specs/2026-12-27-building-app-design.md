@@ -117,3 +117,10 @@ Also: lockout after 5 wrong passwords for 15 minutes; rounding leftovers go in u
 ## Order of work (approved 2026-12-27)
 
 The UX design of all screens is made and approved before any development starts.
+
+## Added at UX design approval
+
+- The UX design is in Penpot page `issue-22` and `docs/design/issue-22/notes.md`. It is the approved design for all screens.
+- Expenses and payments have an optional description.
+- A password has at least 8 characters.
+- The project account and project expenses are labelled `عمرانی` in the interface.
