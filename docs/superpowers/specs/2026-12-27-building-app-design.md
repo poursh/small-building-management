@@ -1,0 +1,97 @@
+# Building management application, first version
+
+Date: 2026-12-27
+Status: awaiting approval
+
+## Intent
+
+One 12-unit residential building is managed today in spreadsheets. The manager records costs and payments there and shares a report. The application replaces the spreadsheet as the place where records are kept, and lets each resident see their own balance and bills on their phone.
+
+**Success:** the manager records a month in the application, and every resident sees a correct balance without asking. Entering the same inputs as the current spreadsheet for Azar 1405 gives the same balances, within rounding.
+
+## Goals
+
+- The manager records expenses and payments in the application.
+- Each resident sees their own balance, their share of each expense, and their payments.
+- Residents see building expenses, bill images, and the fund balance.
+
+## Non-goals (first version)
+
+Online payment, SMS, repair requests, contractor contacts, meetings and announcements, more than one building, a native mobile app, importing history from before the end of Aban 1405, choosing a hosting provider.
+
+**Anti-goals:** recording a month takes longer than in the spreadsheet; a resident can see another unit's balance or payments; a shown balance that cannot be explained from the listed entries.
+
+## Approaches
+
+| Option | Trade-off |
+|---|---|
+| **ASP.NET Core Blazor Web App (picked)** | One C# project. Rich interaction needs an extra render mode on that page. |
+| .NET API with React | Most freedom for screens and a later mobile app, but two projects in two languages. |
+| Next.js | One project with many UI parts, but leaves .NET. |
+
+## People
+
+- **Manager:** records everything, manages units, people and passwords, sees all units. The manager can also be a resident and then has their own unit view.
+- **Owner** and **tenant:** read-only view of their own account.
+
+## Money rules
+
+- Amounts are whole rials.
+- Each unit has two accounts: **monthly** (paid by the tenant) and **project** (paid by the owner). In an owner-occupied or empty unit, the owner holds both.
+- A negative balance means the unit owes; a positive balance means credit.
+- An expense is **monthly** or **project**. It is either shared by all units according to each unit's weight (all weights start at 1) or charged to one unit.
+- A shared expense is split when it is saved, and the split is stored. Changing weights later does not change past months. Rounding leftovers are spread one rial at a time so the shares add up to the expense.
+- A payment names the unit and the account (monthly or project).
+- Balance = opening balance + payments − shares.
+- An expense is marked paid or unpaid. Residents are charged their share either way.
+- Fund balance = opening fund balance + all payments − all paid expenses. There is one fund for both kinds.
+- An expense belongs to the Jalali month of its date.
+
+## Screens
+
+Persian only, right to left, Jalali dates, usable on a phone browser.
+
+| Who | Screen | Content |
+|---|---|---|
+| All | Sign in | Phone number and password |
+| All | Change password | |
+| Resident | Home | Balance (or both balances), payment instructions, this month's shares by category |
+| Resident | My account | All shares and payments with running balance |
+| Resident | Building | Expenses by month with bill images, fund balance |
+| Manager | Overview | All units with both balances, unpaid expenses, fund balance |
+| Manager | Expenses | Add, correct, cancel, mark paid, attach image |
+| Manager | Payments | Add, correct, cancel |
+| Manager | Units and people | Units, weights, owners, tenants, passwords |
+| Manager | Settings | Categories, opening balances, payment instructions, backup download |
+
+## Behavior to get right
+
+- A resident reaches only their own unit's data, including by editing the address in the browser. The same holds for bill images: only signed-in users, and an expense charged to one unit is visible only to that unit and the manager.
+- Entries are cancelled, not deleted. A cancelled entry no longer counts and stays visible to the manager.
+- When a tenant changes, the old tenant's balance stays with that tenancy and the new tenant starts at zero. The old tenant can no longer sign in.
+- Passwords are set by the manager and can be changed by the user. Repeated wrong passwords lock the account for a while.
+- Bill uploads: JPG, PNG or PDF, at most 5 MB.
+- Expense categories can be added and renamed. They start with the current list: public electricity, water, gas, telephone, cleaning, boiler room, elevator insurance and service, pump room, roof garden, lobby and yard, chiller, other.
+
+## Technology
+
+- ASP.NET Core Blazor Web App on the installed .NET 10 SDK, static server-side rendering by default, ASP.NET Core Identity for sign-in.
+- SQLite database; bill images stored as files. Runs in a Docker container. Hosting is decided later.
+- Automated tests with `dotnet test`. The money rules and the access rules must be covered.
+
+## Privacy
+
+The repository, issues and designs contain no real names, phone numbers, card numbers, bill images or balances. Tests and mockups use invented data. Real data is typed in only on the running application.
+
+## Proposed by Claude, please check
+
+1. A new tenant starts at zero and the old balance does not move to them.
+2. One fund for monthly and project money.
+3. Cancel instead of delete.
+4. You type opening balances on the Settings screen: monthly balances from the end of Aban 1405, and project balances from your shared-projects sheet.
+5. Tenants also see project expenses on the Building screen.
+6. Backup is a download you start yourself.
+
+## Left to the builder
+
+Database schema, project layout, component library, visual style (from the designer), and the Docker setup.
