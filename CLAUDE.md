@@ -4,7 +4,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-An application for managing a small apartment building. Requirements, architecture and technology stack are not decided yet, so there is no build or test command for the application.
+An application for managing a small apartment building: an ASP.NET Core Blazor Web App on .NET 11, static server-side rendering by default, with a SQLite database. It runs in a Docker container. Requirements and architecture: `docs/superpowers/specs/2026-12-27-building-app-design.md`.
+
+The code is in `src/BuildingApp`, the tests in `tests/BuildingApp.Tests`. Run these from the repository root:
+
+```bash
+dotnet build
+dotnet test
+dotnet run --project src/BuildingApp     # http://localhost:5034, health at /health
+docker build -t building-app .
+docker run -d --name building-app -p 8080:8080 -v building-app-data:/data building-app
+```
+
+The database and bill images are under one data folder (setting `DataFolder`; `/data` in the container). Database migrations: see `README.md`.
 
 Check the squad setup after changing role files or this file:
 

@@ -1,2 +1,31 @@
 .squad/
 docs/superpowers/plans/*.html
+
+# Build output
+bin/
+obj/
+TestResults/
+.vs/
+
+# Data folder (the default one and one at the repository root)
+/data/
+/src/BuildingApp/data/
+
+# Database files
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Uploaded files
+/uploads/
+/bills/
+/src/BuildingApp/uploads/
+/src/BuildingApp/bills/
+
+# Backup files
+/backups/
+*.bak
+*.backup
+*backup*.zip
