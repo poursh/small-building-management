@@ -71,7 +71,7 @@ Monthly balance card; project balance card only for a holder of the project acco
 
 ### Resident: my account
 
-Segmented choice `ماهانه / پروژه` (only when the person holds both), balance card, then rows newest first: share or payment (payment amount in green), date, and the balance after that row. The last row is the opening balance.
+Segmented choice `ماهانه / عمرانی` (only when the person holds both), balance card, then rows newest first: share or payment (payment amount in green), date, and the balance after that row. The last row is the opening balance.
 Boards: `filled monthly`, `filled project`, `empty`, `error`.
 A new tenant sees nothing from before their tenancy.
 
@@ -166,3 +166,7 @@ The page has four flows. Open view mode in Penpot and pick one. Links follow the
 | 4 resident balance and bill | `resident / home / filled owner-occupied` | `حساب من`, `ساختمان`, the water row, bill, back |
 
 Also linked: navigation tabs, back buttons, correct and cancel for expenses and payments, account menu, unit switcher, and the settings rows. The boards are static, so a click on a field stands for typing in it. A saved result shows the sample data of the target board, not what was clicked.
+
+## Terms
+
+- The project account and project expenses are labelled `عمرانی` in the interface.
