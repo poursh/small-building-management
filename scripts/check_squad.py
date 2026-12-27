@@ -65,7 +65,7 @@ CLAUDE_MUST_CONTAIN = [
     "# CLAUDE.md",
     "gh project item-edit",
     "Project number:",
-    "never merge",
+    "merge only after",
     "explicit approval",
     "If a gh command fails, stop",
     "At the start of a session",

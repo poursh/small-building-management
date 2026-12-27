@@ -42,7 +42,7 @@ Project number: 4
 | In progress | developer | Code and tests are done; the coordinator opens a pull request |
 | Review | reviewer | `PASS` |
 | Testing | tester | `PASS` |
-| Approval | the user | The user merges the pull request (stop 2) |
+| Approval | coordinator | Review and testing passed and the pull request is merged |
 | Done | (none) | The issue is closed |
 
 ### Rules
@@ -69,6 +69,7 @@ Run `git fetch origin`, then list the board with `gh project item-list 4 --owner
 - An issue marked `User interface: yes` goes to `Design` after planning. Create the issue branch, commit the design notes there, push, and link them and the Penpot page on the issue. The developer continues on that branch.
 - A design changed after approval needs approval again.
 - No issue moves to `Ready` until the UX design issue for all screens is `Done`.
+- Standing approval (2026-12-28): the user approved development of backlog issues #7 to #21. Start the next one without asking. A new issue, a new design or a design change still needs approval.
 
 ### Branches
 
@@ -78,7 +79,7 @@ Run `git fetch origin`, then list the board with `gh project item-list 4 --owner
 
 ### Pull request, review and testing
 
-- Open the pull request with `Closes #<number>` in its body. You never merge it: the user does.
+- Open the pull request with `Closes #<number>` in its body. Merge only after both review and testing return `PASS` for the head commit: `gh pr merge <pr> --merge`, then set `Done`. The user authorised this.
 - Before review, save the diff:
   `mkdir -p .squad && gh pr diff <pr> > .squad/pr-<number>.diff`
 - `FAIL` from review or testing: comment `Return <count>` and set `In progress`. When an issue is returned twice, stop and ask the user.
