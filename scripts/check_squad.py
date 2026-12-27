@@ -1,0 +1,77 @@
+"""Check the squad role files and workflow rules.
+
+Usage: python scripts/check_squad.py [roles|workflow]
+Prints OK and exits 0, or prints each failure and exits 1.
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+ROLES = {
+    "planner": "Read, Grep, Glob",
+    "designer": "Read, Grep, Glob, Edit, Write",
+    "developer": "Read, Grep, Glob, Edit, Write, Bash",
+    "reviewer": "Read, Grep, Glob",
+    "tester": "Read, Grep, Glob, Bash",
+}
+MUST_CONTAIN = {
+    "planner": ["Acceptance criteria", "User interface: yes"],
+    "designer": ["docs/design/", "HTML mockup", "empty", "error", "loading"],
+    "developer": ["issue-<number>-<slug>", "failing test"],
+    "reviewer": [".squad/", "correctness", "empty diff", "BLOCKED"],
+    "tester": ["no test command", "BLOCKED"],
+}
+
+
+def read(relative):
+    path = ROOT / relative
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
+
+def check_roles():
+    failures = []
+    for role, tools in ROLES.items():
+        name = f".claude/agents/{role}.md"
+        text = read(name)
+        if text is None:
+            failures.append(f"{name}: missing")
+            continue
+        match = re.match(r"---\n(.*?)\n---\n(.*)", text, re.S)
+        if not match:
+            failures.append(f"{name}: no frontmatter")
+            continue
+        meta = dict(
+            (key.strip(), value.strip())
+            for key, _, value in (line.partition(":") for line in match[1].splitlines())
+        )
+        body = match[2].lower()
+        if meta.get("name") != role:
+            failures.append(f"{name}: name is not {role}")
+        if not meta.get("description"):
+            failures.append(f"{name}: empty description")
+        if meta.get("tools") != tools:
+            failures.append(f"{name}: tools is not '{tools}'")
+        for needed in ["## Summary"] + MUST_CONTAIN[role]:
+            if needed.lower() not in body:
+                failures.append(f"{name}: body lacks '{needed}'")
+    return failures
+
+
+SECTIONS = {"roles": check_roles}
+
+
+def main(argv):
+    names = argv or list(SECTIONS)
+    unknown = [n for n in names if n not in SECTIONS]
+    if unknown:
+        print(f"unknown section: {', '.join(unknown)}")
+        return 1
+    failures = [f for n in names for f in SECTIONS[n]()]
+    print("\n".join(failures) or "OK")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
