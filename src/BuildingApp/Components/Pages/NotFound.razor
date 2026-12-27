@@ -1,5 +1,38 @@
-﻿@page "/not-found"
+@page "/not-found"
 @layout MainLayout
+@* Open, because it also answers failed requests of visitors who are not signed in. *@
+@attribute [AllowAnonymous]
+@using Microsoft.AspNetCore.Diagnostics
+@inject NavigationManager Navigation
 
-<h1>Not Found</h1>
-<p>Sorry, the content you are looking for does not exist.</p>
+<PageTitle>@title</PageTitle>
+
+<div class="message-page">
+    <h1>@title</h1>
+    <p>@text</p>
+    <a class="button secondary" href="/">رفتن به صفحهٔ نخست</a>
+</div>
+
+@code {
+    private string title = "صفحه پیدا نشد";
+    private string text = "این نشانی وجود ندارد یا برای شما در دسترس نیست.";
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    protected override void OnInitialized()
+    {
+        // Asked for directly, it is a page like any other.
+        if (HttpContext.User.Identity?.IsAuthenticated != true
+            && HttpContext.Features.Get<IStatusCodeReExecuteFeature>() is null)
+        {
+            Navigation.NavigateTo("/sign-in");
+        }
+
+        if (HttpContext.Response.StatusCode == StatusCodes.Status400BadRequest)
+        {
+            title = "درخواست انجام نشد";
+            text = "صفحه را دوباره باز کنید و دوباره تلاش کنید.";
+        }
+    }
+}

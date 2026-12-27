@@ -1,0 +1,42 @@
+@inject NavigationManager Navigation
+
+@if (tabs is not null)
+{
+    <nav class="bottom-nav" aria-label="بخش‌ها">
+        @foreach (var (address, title) in tabs)
+        {
+            <a href="@address" aria-current="@(address == "/" + path ? "page" : null)">@title</a>
+        }
+    </nav>
+}
+
+@code {
+    private static readonly (string Address, string Title)[] Resident =
+        [("/", "خانه"), ("/my-account", "حساب من"), ("/building", "ساختمان")];
+
+    private static readonly (string Address, string Title)[] Manager =
+    [
+        ("/manager", "نمای کلی"), ("/manager/expenses", "هزینه‌ها"), ("/manager/payments", "پرداخت‌ها"),
+        ("/manager/units", "واحدها"), ("/manager/settings", "تنظیمات"),
+    ];
+
+    private (string Address, string Title)[]? tabs;
+    private string path = "";
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        var user = HttpContext.User;
+        path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/').ToLowerInvariant();
+        tabs = user.Identity?.IsAuthenticated != true ? null : path switch
+        {
+            "" or "my-account" or "building" when user.IsInRole(RoleNames.Resident) => Resident,
+            "account" => View.IsResident(user, HttpContext.Request.Query["view"]) ? Resident
+                : user.IsInRole(RoleNames.Manager) ? Manager : null,
+            _ when (path == "manager" || path.StartsWith("manager/")) && user.IsInRole(RoleNames.Manager) => Manager,
+            _ => null,
+        };
+    }
+}

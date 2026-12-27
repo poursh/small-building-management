@@ -1,0 +1,56 @@
+@page "/account"
+@inject SignInManager<Microsoft.AspNetCore.Identity.IdentityUser> SignIns
+@inject NavigationManager Navigation
+@using Microsoft.AspNetCore.Identity
+
+<PageHeader Title="حساب" Back="@(residentView ? "/" : "/manager")" />
+
+<dl class="card">
+    <dt>شماره تلفن</dt>
+    <dd><bdi dir="ltr">@Digits.ToPersian(HttpContext.User.Identity!.Name!)</bdi></dd>
+    <dt>نقش</dt>
+    <dd>@roles</dd>
+</dl>
+
+@if (HttpContext.User.IsInRole(RoleNames.Manager) && HttpContext.User.IsInRole(RoleNames.Resident))
+{
+    @if (residentView)
+    {
+        <a class="button secondary" href="/manager">رفتن به نمای مدیر</a>
+    }
+    else
+    {
+        <a class="button secondary" href="/">رفتن به نمای واحد من</a>
+    }
+}
+
+<form method="post" @formname="sign-out" @onsubmit="SignOutAsync">
+    <AntiforgeryToken />
+    <button type="submit" class="button danger">خروج</button>
+</form>
+
+@code {
+    private bool residentView;
+    private string roles = "";
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "view")]
+    private string? AskedView { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var user = HttpContext.User;
+        residentView = View.IsResident(user, AskedView);
+        roles = string.Join(" و ", new[] { (RoleNames.Manager, "مدیر"), (RoleNames.Resident, "ساکن") }
+            .Where(role => user.IsInRole(role.Item1))
+            .Select(role => role.Item2));
+    }
+
+    private async Task SignOutAsync()
+    {
+        await SignIns.SignOutAsync();
+        Navigation.NavigateTo("/sign-in");
+    }
+}

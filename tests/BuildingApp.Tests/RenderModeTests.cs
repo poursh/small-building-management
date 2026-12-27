@@ -16,10 +16,10 @@ public class RenderModeTests
     [Fact]
     public async Task Home_page_is_rendered_without_interactive_markers()
     {
-        using var folder = new TempFolder();
-        await using var app = new AppFactory(folder.Path);
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Resident);
 
-        var html = await app.CreateClient().GetStringAsync("/");
+        var html = await client.GetStringAsync("/");
 
         Assert.Contains("<h1", html);
         Assert.DoesNotContain("<!--Blazor:", html);

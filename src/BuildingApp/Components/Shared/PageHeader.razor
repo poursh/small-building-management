@@ -1,0 +1,25 @@
+<PageTitle>@Title</PageTitle>
+
+<header class="page-header">
+    @if (Back is not null)
+    {
+        <a href="@Back">→ بازگشت</a>
+    }
+    <h1>@Title</h1>
+    @if (AccountAddress is not null)
+    {
+        <a href="@AccountAddress">حساب</a>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>The parent page, for a page that is not one of the tabs.</summary>
+    [Parameter]
+    public string? Back { get; set; }
+
+    [Parameter]
+    public string? AccountAddress { get; set; }
+}

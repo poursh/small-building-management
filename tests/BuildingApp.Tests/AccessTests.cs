@@ -1,0 +1,140 @@
+using System.Net;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components.Endpoints;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BuildingApp.Tests;
+
+public class AccessTests
+{
+    private const string SignedOut = "";
+    private const HttpStatusCode Ok = HttpStatusCode.OK;
+    private const HttpStatusCode Refused = HttpStatusCode.Forbidden;
+
+    /// <summary>Who gets what at every page. A new page needs a line here.</summary>
+    private static readonly Dictionary<string, (HttpStatusCode Resident, HttpStatusCode Manager, HttpStatusCode Both)> Pages = new()
+    {
+        ["/"] = (Ok, HttpStatusCode.Redirect, Ok),
+        ["/my-account"] = (Ok, Refused, Ok),
+        ["/building"] = (Ok, Refused, Ok),
+        ["/account"] = (Ok, Ok, Ok),
+        ["/manager"] = (Refused, Ok, Ok),
+        ["/manager/expenses"] = (Refused, Ok, Ok),
+        ["/manager/payments"] = (Refused, Ok, Ok),
+        ["/manager/units"] = (Refused, Ok, Ok),
+        ["/manager/settings"] = (Refused, Ok, Ok),
+        ["/not-found"] = (Ok, Ok, Ok),
+        ["/Error"] = (Ok, Ok, Ok),
+    };
+
+    public static TheoryData<string> Addresses => [.. Pages.Keys];
+
+    [Theory]
+    [MemberData(nameof(Addresses))]
+    public async Task A_visitor_who_is_not_signed_in_is_sent_to_sign_in(string address)
+    {
+        await using var app = new TestApp();
+
+        var response = await app.Client().GetAsync(address);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.StartsWith("/sign-in", TestApp.PathOf(response.Headers.Location));
+    }
+
+    [Theory]
+    [MemberData(nameof(Addresses))]
+    public async Task A_resident_gets(string address) =>
+        await Gets(TestApp.Resident, address, Pages[address].Resident);
+
+    [Theory]
+    [MemberData(nameof(Addresses))]
+    public async Task A_manager_gets(string address) =>
+        await Gets(TestApp.Manager, address, Pages[address].Manager);
+
+    [Theory]
+    [MemberData(nameof(Addresses))]
+    public async Task A_manager_who_is_also_a_resident_gets(string address) =>
+        await Gets(TestApp.Both, address, Pages[address].Both);
+
+    [Theory]
+    [InlineData(SignedOut, HttpStatusCode.OK)]
+    [InlineData(TestApp.Resident, HttpStatusCode.OK)]
+    [InlineData(TestApp.Manager, HttpStatusCode.OK)]
+    public async Task The_sign_in_page_is_open(string visitor, HttpStatusCode expected) =>
+        await Gets(visitor, "/sign-in", expected);
+
+    [Theory]
+    [InlineData("/health")]
+    [InlineData("/app.css")]
+    [InlineData("/fonts/Vazirmatn-Variable.woff2")]
+    [InlineData("/_framework/blazor.web.js")]
+    public async Task Health_and_static_files_are_open(string address)
+    {
+        await using var app = new TestApp();
+
+        var response = await app.Client().GetAsync(address);
+
+        Assert.Equal(Ok, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/register")]
+    [InlineData("/Account/Register")]
+    [InlineData("/Identity/Account/Register")]
+    [InlineData("/no-such-page")]
+    public async Task There_is_no_registration_and_an_unknown_address_is_not_found(string address)
+    {
+        await using var app = new TestApp();
+
+        var signedOut = await app.Client().GetAsync(address);
+        var signedIn = await (await app.SignedIn(TestApp.Manager)).GetAsync(address);
+
+        Assert.StartsWith("/sign-in", TestApp.PathOf(signedOut.Headers.Location));
+        Assert.Equal(HttpStatusCode.NotFound, signedIn.StatusCode);
+        Assert.Contains("صفحه پیدا نشد", await TestApp.Read(signedIn));
+    }
+
+    [Fact]
+    public async Task A_refusal_is_a_Persian_page()
+    {
+        await using var app = new TestApp();
+
+        var response = await (await app.SignedIn(TestApp.Resident)).GetAsync("/manager");
+
+        Assert.Equal(Refused, response.StatusCode);
+        Assert.Contains("صفحه پیدا نشد", await TestApp.Read(response));
+    }
+
+    [Fact]
+    public async Task Every_page_is_listed_here_and_only_these_are_open()
+    {
+        await using var app = new TestApp();
+        var endpoints = app.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>().ToList();
+
+        var pages = endpoints
+            .Where(endpoint => endpoint.Metadata.GetMetadata<ComponentTypeMetadata>() is not null)
+            .Select(endpoint => "/" + endpoint.RoutePattern.RawText!.TrimStart('/'))
+            .ToList();
+        Assert.Equal(Pages.Keys.Append("/sign-in").Order(), pages.Order());
+
+        var openPages = endpoints
+            .Where(endpoint => endpoint.Metadata.GetMetadata<ComponentTypeMetadata>() is not null
+                && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(endpoint => "/" + endpoint.RoutePattern.RawText!.TrimStart('/'));
+        // The two status pages are open so that they can answer a failed request; asked for
+        // directly by a visitor who is not signed in, they send them to sign in (above).
+        Assert.Equal(["/Error", "/not-found", "/sign-in"], openPages.Order(StringComparer.Ordinal));
+    }
+
+    private static async Task Gets(string visitor, string address, HttpStatusCode expected)
+    {
+        await using var app = new TestApp();
+        var client = visitor == SignedOut ? app.Client() : await app.SignedIn(visitor);
+
+        var response = await client.GetAsync(address);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+}

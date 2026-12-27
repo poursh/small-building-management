@@ -1,3 +1,8 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
 
-@Body
+<a class="skip-link" href="@(Navigation.Uri.Split('#')[0] + "#content")">رفتن به محتوا</a>
+<main id="content" tabindex="-1">
+    @Body
+</main>
+<BottomNav />
