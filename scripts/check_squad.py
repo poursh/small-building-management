@@ -59,7 +59,38 @@ def check_roles():
     return failures
 
 
-SECTIONS = {"roles": check_roles}
+STATUSES = ["Backlog", "Design", "Ready", "In progress",
+            "Review", "Testing", "Approval", "Done"]
+CLAUDE_MUST_CONTAIN = [
+    "# CLAUDE.md",
+    "gh project item-edit",
+    "Project number:",
+    "never merge",
+    "explicit approval",
+    "If a gh command fails, stop",
+    "At the start of a session",
+    "returned twice",
+    "Closes #",
+]
+
+
+def check_workflow():
+    failures = []
+    for name, needed in [
+        ("CLAUDE.md", CLAUDE_MUST_CONTAIN + STATUSES + list(ROLES)),
+        (".github/ISSUE_TEMPLATE/task.md", ["Acceptance criteria", "User interface:"]),
+    ]:
+        text = read(name)
+        if text is None:
+            failures.append(f"{name}: missing")
+            continue
+        failures += [f"{name}: lacks '{n}'" for n in needed if n.lower() not in text.lower()]
+        if "<N>" in text:
+            failures.append(f"{name}: unfilled <N> placeholder")
+    return failures
+
+
+SECTIONS = {"roles": check_roles, "workflow": check_workflow}
 
 
 def main(argv):
