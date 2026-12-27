@@ -40,11 +40,11 @@ Project number: 4
   `gh project item-edit 4 --owner poursh --url <issue-url> --field "Status" --value "<status>"`
 - New issue: `gh issue create`, then `gh project item-add 4 --owner poursh --url <issue-url>`, then set `Backlog`. Use the sections of `.github/ISSUE_TEMPLATE/task.md`.
 - Post each role's `## Summary` with `gh issue comment`.
-- If a gh command fails, stop and report it. Do not continue as if the status had changed.
+- If a gh command fails, stop and report it. Do not continue as if the status had changed. The same applies to `git fetch` and `git push`.
 
 ### At the start of a session
 
-List the board with `gh project item-list 4 --owner poursh --limit 500`. Then:
+Run `git fetch origin`, then list the board with `gh project item-list 4 --owner poursh --limit 500 --format json` (without `--format json` the status is not shown). Then:
 
 - Move an item whose pull request is merged to `Done`.
 - Set `Backlog` on an item with no status.
@@ -54,8 +54,14 @@ List the board with `gh project item-list 4 --owner poursh --limit 500`. Then:
 
 - It needs explicit approval. An unclear reply such as "looks ok?" is not approval; ask.
 - Record the approval as an issue comment before setting `Ready`.
-- An issue marked `User interface: yes` goes to `Design` after planning. Create the branch `issue-<number>-<slug>`, commit the design notes there, push, and link them and the Penpot page on the issue. The developer continues on that branch.
+- An issue marked `User interface: yes` goes to `Design` after planning. Create the issue branch, commit the design notes there, push, and link them and the Penpot page on the issue. The developer continues on that branch.
 - A design changed after approval needs approval again.
+
+### Branches
+
+- Create the issue branch `issue-<number>-<slug>` from the latest `main`: `git fetch origin`, then `git switch -c issue-<number>-<slug> origin/main`.
+- Before starting any role on an issue, check out the issue branch. The designer and reviewer cannot switch branches.
+- After every developer run, push the issue branch before opening the pull request or saving the diff.
 
 ### Pull request, review and testing
 

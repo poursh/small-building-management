@@ -71,6 +71,11 @@ CLAUDE_MUST_CONTAIN = [
     "At the start of a session",
     "returned twice",
     "Closes #",
+    "--limit 500 --format json",
+    "push the issue branch",
+    "git fetch origin",
+    "origin/main",
+    "check out the issue branch",
 ]
 
 
