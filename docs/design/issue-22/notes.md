@@ -18,7 +18,7 @@ Library components on the page: `header/main`, `header/back`, `nav/resident/{hom
 
 | Part | Behaviour |
 |---|---|
-| Header (main) | Page title on the right. Resident: unit chip `واحد ۵ ▾` opens the unit switcher (a plain label when the person has one unit). `حساب` opens the account menu. |
+| Header (main) | Page title on the right. Resident: with several units, the chip `واحد ۵ ▾` opens the unit switcher; with one unit it is a plain label `واحد ۳` that is not a button. `حساب` opens the account menu. |
 | Header (back) | `→ بازگشت` on the right goes to the parent page. |
 | Bottom navigation | Resident: خانه، حساب من، ساختمان. Manager: نمای کلی، هزینه‌ها، پرداخت‌ها، واحدها، تنظیمات. The current tab is filled and bold. |
 | Buttons | 48 px high. One primary action per page. Danger style for cancel and sign out. |
@@ -154,12 +154,15 @@ Boards: `filled`, `empty` (setup incomplete), `error`, `categories filled`, `cat
 9. A first password is at least 8 characters. The approved design sets no length.
 10. One card per unit on the opening balances screen, all saved together.
 
-## Not finished in Penpot
+## Prototype links
 
-The Penpot browser tab was suspended before these steps. The flows above are described here but not yet clickable.
+The page has four flows. Open view mode in Penpot and pick one. Links follow the main path only; a button without a link has no board of its own to go to.
 
-- Prototype links and flow starting points for sign in, record a month, tenant change and resident checks balance and bill.
-- Visual check of the boards for: account menu, not found and most change password states; `my account` empty and error; all payments, units and settings boards.
-- The unit chip must be a plain label (no `▾`, no tinted button) for a person with one unit, on `resident / home / filled tenant`, `resident / home / empty`, `resident / my account / empty` and `resident / building / filled with one-unit expense`. Unit 5 keeps `▾`, because that person also holds unit 9.
-- Confirm that the rows on the canvas do not overlap (rows by flow, resident before manager).
-- Remove two stray `button / secondary` copies lying at position 0,0 on the page.
+| Flow | Starts at | Path |
+|---|---|---|
+| 1 sign in | `all / sign in / empty` | Click the phone field, then `ورود`, resident home |
+| 2 record a month | `manager / overview / filled` | `ثبت هزینه`, click the category field, `ذخیره`, `پرداخت‌ها` tab, `ثبت پرداخت تازه`, click the unit field, `ذخیره`, `نمای کلی` tab |
+| 3 tenant change | `manager / units / filled` | Unit 3, `تغییر مستأجر`, click the name field, `ادامه و بررسی`, `ثبت تغییر` |
+| 4 resident balance and bill | `resident / home / filled owner-occupied` | `حساب من`, `ساختمان`, the water row, bill, back |
+
+Also linked: navigation tabs, back buttons, correct and cancel for expenses and payments, account menu, unit switcher, and the settings rows. The boards are static, so a click on a field stands for typing in it. A saved result shows the sample data of the target board, not what was clicked.
