@@ -29,6 +29,7 @@ Anti-goal: a process that costs more effort than the work it tracks.
 | Where the squad runs | Claude Code subagents; Multica agents; humans plus AI | Subagents | Simplest. Roles are versioned with the code. |
 | Platform | GitLab; GitHub | GitHub | Your decision. |
 | Where state lives | `status:` labels; Projects `Status` field | Projects `Status` field | Board view and one status per issue. Needs an extra login scope. |
+| Design tool | HTML mockups; Penpot | Penpot | Your decision. |
 
 ## Workflow
 
@@ -49,8 +50,8 @@ The main session is the coordinator. It alone creates issues, changes `Status`, 
 
 No development starts on an issue with a user interface until you approve its design.
 
-- The designer provides an HTML mockup of each screen, which you open in a browser, and a short note on user flow and screen states. Both are saved in `docs/design/`.
-- The coordinator links them on the issue and waits.
+- The designer draws each screen and state on a Penpot page named `issue-<number>`, which you open in Penpot. A note in `docs/design/` describes the screens and user flow.
+- The coordinator links both on the issue and waits.
 - You approve, or say what to change. The designer revises until you approve.
 - The coordinator records your approval as a comment on the issue, then moves it to Ready.
 - If the design has to change after approval, the coordinator asks you again.
@@ -60,7 +61,7 @@ No development starts on an issue with a user interface until you approve its de
 | Role | Does | Tools |
 |---|---|---|
 | planner | Turns a feature into issues with acceptance criteria and a short technical note | Read and search only |
-| designer | Product and UI/UX design: user flows, screen layouts, states (empty, error, loading), accessibility. Saves it in `docs/design/` and summarizes it on the issue | Read, search, edit (design files only, by instruction) |
+| designer | Product and UI/UX design: user flows, screen layouts, states (empty, error, loading), accessibility. Designs screens in Penpot, saves notes in `docs/design/`, and summarizes them on the issue | Read, search, edit (design files only, by instruction), Penpot MCP |
 | developer | Implements one issue on branch `issue-<number>-<slug>`, with tests | Read, edit, shell |
 | reviewer | Checks the diff against the acceptance criteria and the design; reports only problems that affect correctness | Read and search only |
 | tester | Runs tests and checks each acceptance criterion and designed screen state | Read, search, shell |
@@ -69,6 +70,11 @@ No development starts on an issue with a user interface until you approve its de
 
 - Tool: `gh` CLI, logged in as `poursh`.
 - One-time setup by you: `gh auth refresh -s project` (opens a browser).
+
+## Binding to Penpot
+
+- Remote MCP server `https://design.penpot.app/mcp/stream`, declared in `.mcp.json`. You sign in with `/mcp`.
+- Before design work you keep a design file open in Penpot with the MCP plugin connected.
 
 ## Proposed by Claude, please check
 

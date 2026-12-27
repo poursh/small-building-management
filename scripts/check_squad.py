@@ -11,14 +11,14 @@ ROOT = Path(__file__).resolve().parent.parent
 
 ROLES = {
     "planner": "Read, Grep, Glob",
-    "designer": "Read, Grep, Glob, Edit, Write",
+    "designer": "Read, Grep, Glob, Edit, Write, mcp__penpot__*",
     "developer": "Read, Grep, Glob, Edit, Write, Bash",
     "reviewer": "Read, Grep, Glob",
     "tester": "Read, Grep, Glob, Bash",
 }
 MUST_CONTAIN = {
     "planner": ["Acceptance criteria", "User interface: yes"],
-    "designer": ["docs/design/", "HTML mockup", "empty", "error", "loading"],
+    "designer": ["docs/design/", "Penpot", "not connected", "empty", "error", "loading"],
     "developer": ["issue-<number>-<slug>", "failing test"],
     "reviewer": [".squad/", "correctness", "empty diff", "BLOCKED"],
     "tester": ["no test command", "BLOCKED"],

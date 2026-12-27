@@ -99,14 +99,14 @@ Expected: `Backlog,Design,Ready,In progress,Review,Testing,Approval,Done`
 ```python
 ROLES = {
     "planner":   "Read, Grep, Glob",
-    "designer":  "Read, Grep, Glob, Edit, Write",
+    "designer":  "Read, Grep, Glob, Edit, Write, mcp__penpot__*",
     "developer": "Read, Grep, Glob, Edit, Write, Bash",
     "reviewer":  "Read, Grep, Glob",
     "tester":    "Read, Grep, Glob, Bash",
 }
 MUST_CONTAIN = {
     "planner":   ["Acceptance criteria", "User interface: yes"],
-    "designer":  ["docs/design/", "HTML mockup", "empty", "error", "loading"],
+    "designer":  ["docs/design/", "Penpot", "not connected", "empty", "error", "loading"],
     "developer": ["issue-<number>-<slug>", "failing test"],
     "reviewer":  [".squad/", "correctness", "empty diff", "BLOCKED"],
     "tester":    ["no test command", "BLOCKED"],
@@ -125,7 +125,7 @@ Expected: exit 1, five missing files.
 
 Each has `name`, `description`, `tools` frontmatter and a short system prompt. Required behavior beyond the strings above:
 - planner: returns issue drafts (title, acceptance criteria, technical note, `User interface: yes` or `no`). It does not create issues.
-- designer: writes only under `docs/design/issue-<number>/`: HTML mockups that open without a server, and `notes.md` with user flow, screen states, and accessibility.
+- designer: draws each screen and state on Penpot page `issue-<number>`, writes `docs/design/issue-<number>/notes.md` with screen descriptions, user flow, and accessibility, and stops if Penpot is not connected. `.mcp.json` declares server `penpot` at `https://design.penpot.app/mcp/stream`.
 - developer: works on the branch it is given, writes a failing test first, commits, and reports the branch. It does not open pull requests or change GitHub.
 - reviewer: reads `.squad/pr-<number>.diff`, the acceptance criteria, and the design. Reports only correctness problems. An empty diff is `BLOCKED`.
 - tester: checks each acceptance criterion and designed screen state, with the command output as evidence. With no test command, or a criterion it cannot check, the verdict is `BLOCKED`.
@@ -201,7 +201,7 @@ It then states: the check command; `Project number:` with the real number; the w
 - If a gh command fails, stop and report it.
 - At the start of a session, list board items. Move items whose pull request is merged to `Done`. Resume the others from `Status` and the latest comments. Set `Backlog` on items with no status.
 - Stop 1 needs explicit approval. An unclear reply is not approval. Record the approval as an issue comment before setting `Ready`.
-- UI issues: after planning, set `Design`. Commit the design on the issue branch, push, and link it on the issue. The developer continues on that branch. A changed design needs approval again.
+- UI issues: after planning, set `Design`. Commit the design notes on the issue branch, push, and link them and the Penpot page on the issue. The developer continues on that branch. A changed design needs approval again.
 - Before review, save the diff: `gh pr diff <pr> > .squad/pr-<number>.diff`.
 - A `FAIL` sends the issue back to `In progress`, with a comment `Return <count>`. When an issue is returned twice, stop and ask the user. A `BLOCKED` verdict goes to the user at once.
 - The coordinator opens the pull request with `Closes #<number>`, and will never merge it.
