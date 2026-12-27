@@ -75,7 +75,7 @@ Persian only, right to left, Jalali dates, usable on a phone browser.
 
 ## Technology
 
-- ASP.NET Core Blazor Web App on the installed .NET 10 SDK, static server-side rendering by default, ASP.NET Core Identity for sign-in.
+- ASP.NET Core Blazor Web App on the installed .NET 11 SDK, the latest version, static server-side rendering by default, ASP.NET Core Identity for sign-in.
 - SQLite database; bill images stored as files. Runs in a Docker container. Hosting is decided later.
 - Automated tests with `dotnet test`. The money rules and the access rules must be covered.
 
