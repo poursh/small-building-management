@@ -4,8 +4,8 @@ namespace BuildingApp.Tests;
 
 public class LockoutTests
 {
-    private const string Wrong = "شماره تلفن یا رمز درست نیست.";
-    private const string Locked = "ورود به مدت ۱۵ دقیقه بسته شد";
+    private const string Wrong = "شماره موبایل یا رمز عبور درست نیست.";
+    private const string Locked = "پس از ۵ رمز اشتباه، ورود تا ۱۵ دقیقه بسته است. بعد دوباره تلاش کنید.";
 
     [Theory]
     [InlineData(TestApp.Resident)]

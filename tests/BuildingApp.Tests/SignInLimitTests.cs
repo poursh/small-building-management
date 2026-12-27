@@ -11,8 +11,8 @@ namespace BuildingApp.Tests;
 /// <summary>The bounds on counting wrong passwords and on waiting to sign in.</summary>
 public class SignInLimitTests
 {
-    private const string Wrong = "شماره تلفن یا رمز درست نیست.";
-    private const string Locked = "ورود به مدت ۱۵ دقیقه بسته شد";
+    private const string Wrong = "شماره موبایل یا رمز عبور درست نیست.";
+    private const string Locked = "ورود تا ۱۵ دقیقه بسته است";
     private const string Busy = "کمی بعد دوباره تلاش کنید";
     private const int Capacity = 3;
 

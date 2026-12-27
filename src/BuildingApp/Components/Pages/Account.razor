@@ -3,10 +3,10 @@
 @inject NavigationManager Navigation
 @using Microsoft.AspNetCore.Identity
 
-<PageHeader Title="حساب" Back="@(residentView ? "/" : "/manager")" />
+<PageHeader Title="حساب کاربری" Back="@(residentView ? "/" : "/manager")" />
 
 <dl class="card">
-    <dt>شماره تلفن</dt>
+    <dt>شماره موبایل</dt>
     <dd><bdi dir="ltr">@Digits.ToPersian(HttpContext.User.Identity!.Name!)</bdi></dd>
     <dt>نقش</dt>
     <dd>@roles</dd>
@@ -26,7 +26,7 @@
 
 <form method="post" @formname="sign-out" @onsubmit="SignOutAsync">
     <AntiforgeryToken />
-    <button type="submit" class="button danger">خروج</button>
+    <button type="submit" class="button danger">خروج از حساب</button>
 </form>
 
 @code {

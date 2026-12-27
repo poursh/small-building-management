@@ -51,7 +51,10 @@ public class LayoutTests
 
         Assert.Contains(role, html);
         Assert.Contains(Domain.Digits.ToPersian(visitor), html);
-        Assert.Contains("خروج", html);
+        Assert.Contains("<h1>حساب کاربری</h1>", html);
+        Assert.Contains("<dt>شماره موبایل</dt>", html);
+        Assert.Contains("<dt>نقش</dt>", html);
+        Assert.Contains(">خروج از حساب</button>", html);
         Assert.DoesNotContain("رفتن به نمای", html);
     }
 }

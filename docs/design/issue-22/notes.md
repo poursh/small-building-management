@@ -9,7 +9,7 @@ Source: `docs/superpowers/specs/2026-12-27-building-app-design.md`. All names, p
 - Persian only, right to left. Width 390 px. Taller boards scroll; on a device the bottom navigation stays fixed.
 - Dates are Jalali, written `۱۴۰۵/۱۰/۰۶`. "Today" in the mockups is 6 Dey 1405.
 - Digits are Persian. Inputs accept Persian, Arabic and Latin digits. The card number is shown in Latin digits, left to right, so its groups do not reorder.
-- Amounts are whole rials with thousands separators. **No minus sign is used.** A balance is a positive number followed by `بدهکار` (owes), `بستانکار` (credit) or `تسویه` (zero), with red, green or grey.
+- Amounts are whole rials with thousands separators. The separator is the Persian `٬`, not the comma drawn on the boards (user's decision). **No minus sign is used.** A balance is a positive number followed by `بدهکار` (owes), `بستانکار` (credit) or `تسویه` (zero), with red, green or grey.
 - Pages render on the server. Confirmations are separate pages, not pop-ups. A successful save shows a green message on the next page.
 
 ## Shared parts

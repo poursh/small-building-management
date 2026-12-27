@@ -18,19 +18,36 @@ public sealed class TestApp : IAsyncDisposable
 
     private readonly TempFolder folder = new();
 
-    public TestApp(TimeProvider? clock = null, Action<IServiceCollection>? services = null) =>
+    private readonly bool kestrel;
+
+    public TestApp(TimeProvider? clock = null, Action<IServiceCollection>? services = null, bool kestrel = false)
+    {
+        this.kestrel = kestrel;
         Factory = new AppFactory(folder.Path, clock, services);
+        if (kestrel)
+        {
+            // The real server, on a free port: it refuses headers that the test server lets through.
+            Factory.UseKestrel(0);
+            Factory.StartServer();
+        }
+    }
 
     public AppFactory Factory { get; }
 
     public string DataFolder => folder.Path;
 
     public HttpClient Client(string baseAddress = "http://localhost") =>
-        Factory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false,
-            BaseAddress = new Uri(baseAddress),
-        });
+        kestrel
+            // The factory's client does not reach a real server with these options.
+            ? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            {
+                BaseAddress = Factory.ClientOptions.BaseAddress,
+            }
+            : Factory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                BaseAddress = new Uri(baseAddress),
+            });
 
     public async Task AddUser(string phone, string password, params string[] roles)
     {

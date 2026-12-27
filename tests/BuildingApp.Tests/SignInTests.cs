@@ -4,7 +4,7 @@ namespace BuildingApp.Tests;
 
 public class SignInTests
 {
-    private const string Wrong = "شماره تلفن یا رمز درست نیست.";
+    private const string Wrong = "شماره موبایل یا رمز عبور درست نیست.";
 
     [Fact]
     public async Task Sign_in_page_is_Persian_right_to_left_and_sized_for_a_phone()
@@ -15,9 +15,14 @@ public class SignInTests
 
         Assert.Contains("<html lang=\"fa\" dir=\"rtl\">", html);
         Assert.Contains("width=device-width", html);
-        Assert.Contains("شماره تلفن", html);
-        Assert.Contains("رمز", html);
-        Assert.Contains("مدیر ساختمان", html);
+        Assert.Contains("<h1>مدیریت ساختمان</h1>", html);
+        Assert.Contains("<title>ورود</title>", html);
+        Assert.Contains("با شماره موبایل و رمز عبور وارد شوید.", html);
+        Assert.Contains(">شماره موبایل</label>", html);
+        Assert.Contains("placeholder=\"مثال: ۰۹۰۰۰۰۰۰۰۰۰\"", html);
+        Assert.Contains(">رمز عبور</label>", html);
+        Assert.Contains(">ورود</button>", html);
+        Assert.Contains("رمز را فراموش کرده‌اید؟ از مدیر ساختمان رمز تازه بگیرید.", html);
         Assert.DoesNotContain("lang=\"en\"", html);
     }
 
@@ -79,8 +84,8 @@ public class SignInTests
 
         var html = await TestApp.Read(await TestApp.SignIn(app.Client(), "", ""));
 
-        Assert.Contains("شماره تلفن را وارد کنید.", html);
-        Assert.Contains("رمز را وارد کنید.", html);
+        Assert.Contains("شماره موبایل را وارد کنید.", html);
+        Assert.Contains("رمز عبور را وارد کنید.", html);
         Assert.Contains("aria-invalid=\"true\"", html);
         Assert.DoesNotContain(Wrong, html);
     }

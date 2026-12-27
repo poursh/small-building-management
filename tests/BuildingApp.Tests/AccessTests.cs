@@ -107,6 +107,23 @@ public class AccessTests
     }
 
     [Fact]
+    public async Task The_not_found_and_error_pages_use_the_approved_words()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Resident);
+
+        var notFound = await TestApp.Read(await client.GetAsync("/no-such-page"));
+        var error = await TestApp.Read(await client.GetAsync("/Error"));
+
+        Assert.Contains("<h1>صفحه پیدا نشد</h1>", notFound);
+        Assert.Contains(">→ بازگشت</a>", notFound);
+        Assert.Contains("<h2>این صفحه در دسترس نیست</h2>", notFound);
+        Assert.Contains("نشانی درست نیست یا اجازه دیدن آن را ندارید.", notFound);
+        Assert.Contains(">رفتن به صفحه اصلی</a>", notFound);
+        Assert.Contains(">رفتن به صفحه اصلی</a>", error);
+    }
+
+    [Fact]
     public async Task Every_page_is_listed_here_and_only_these_are_open()
     {
         await using var app = new TestApp();

@@ -8,7 +8,8 @@
 <PageTitle>ورود</PageTitle>
 
 <div class="sign-in">
-    <h1>ورود</h1>
+    <h1>مدیریت ساختمان</h1>
+    <p class="help">با شماره موبایل و رمز عبور وارد شوید.</p>
 
     @if (failure is not null)
     {
@@ -18,8 +19,8 @@
     <form method="post" @formname="sign-in" @onsubmit="SubmitAsync" novalidate>
         <AntiforgeryToken />
 
-        <label for="phone">شماره تلفن</label>
-        <input id="phone" name="Input.Phone" type="tel" dir="ltr" autocomplete="username" value="@Input!.Phone"
+        <label for="phone">شماره موبایل</label>
+        <input id="phone" name="Input.Phone" type="tel" dir="ltr" autocomplete="username" placeholder="مثال: ۰۹۰۰۰۰۰۰۰۰۰" value="@Input!.Phone"
                aria-invalid="@(phoneError is null ? null : "true")"
                aria-describedby="@(phoneError is null ? null : "phone-error")" />
         @if (phoneError is not null)
@@ -27,7 +28,7 @@
             <p id="phone-error" class="field-error">@phoneError</p>
         }
 
-        <label for="password">رمز</label>
+        <label for="password">رمز عبور</label>
         <input id="password" name="Input.Password" type="password" dir="ltr" autocomplete="current-password"
                aria-invalid="@(passwordError is null ? null : "true")"
                aria-describedby="@(passwordError is null ? null : "password-error")" />
@@ -39,7 +40,7 @@
         <button type="submit" class="button primary">ورود</button>
     </form>
 
-    <p class="help">برای گرفتن رمز تازه، به مدیر ساختمان بگویید.</p>
+    <p class="help">رمز را فراموش کرده‌اید؟ از مدیر ساختمان رمز تازه بگیرید.</p>
 </div>
 
 @code {
@@ -60,8 +61,8 @@
 
     private async Task SubmitAsync()
     {
-        phoneError = string.IsNullOrWhiteSpace(Input!.Phone) ? "شماره تلفن را وارد کنید." : null;
-        passwordError = string.IsNullOrEmpty(Input.Password) ? "رمز را وارد کنید." : null;
+        phoneError = string.IsNullOrWhiteSpace(Input!.Phone) ? "شماره موبایل را وارد کنید." : null;
+        passwordError = string.IsNullOrEmpty(Input.Password) ? "رمز عبور را وارد کنید." : null;
         if (phoneError is not null || passwordError is not null)
         {
             return;
@@ -73,15 +74,15 @@
         {
             failure = outcome switch
             {
-                SignInOutcome.Locked => "پس از ۵ رمز نادرست، ورود به مدت ۱۵ دقیقه بسته شد. بعد از آن دوباره تلاش کنید.",
+                SignInOutcome.Locked => "پس از ۵ رمز اشتباه، ورود تا ۱۵ دقیقه بسته است. بعد دوباره تلاش کنید.",
                 SignInOutcome.Busy => "اکنون ورود ممکن نیست. کمی بعد دوباره تلاش کنید.",
-                _ => "شماره تلفن یا رمز درست نیست.",
+                _ => "شماره موبایل یا رمز عبور درست نیست.",
             };
             return;
         }
 
         var home = await Users.IsInRoleAsync(user!, RoleNames.Manager) ? "/manager" : "/";
-        Navigation.NavigateTo(LocalAddress.IsLocal(ReturnUrl) ? ReturnUrl! : home);
+        Navigation.NavigateTo(LocalAddress.IsLocal(ReturnUrl) ? LocalAddress.Encode(ReturnUrl!) : home);
     }
 
     private sealed class Credentials

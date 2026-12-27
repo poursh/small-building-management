@@ -5,17 +5,21 @@
 @using Microsoft.AspNetCore.Diagnostics
 @inject NavigationManager Navigation
 
-<PageTitle>@title</PageTitle>
+<PageHeader Title="@title" Back="/" />
 
 <div class="message-page">
-    <h1>@title</h1>
+    @if (heading is not null)
+    {
+        <h2>@heading</h2>
+    }
     <p>@text</p>
-    <a class="button secondary" href="/">رفتن به صفحهٔ نخست</a>
+    <a class="button secondary" href="/">رفتن به صفحه اصلی</a>
 </div>
 
 @code {
     private string title = "صفحه پیدا نشد";
-    private string text = "این نشانی وجود ندارد یا برای شما در دسترس نیست.";
+    private string? heading = "این صفحه در دسترس نیست";
+    private string text = "نشانی درست نیست یا اجازه دیدن آن را ندارید.";
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = null!;
@@ -32,6 +36,7 @@
         if (HttpContext.Response.StatusCode == StatusCodes.Status400BadRequest)
         {
             title = "درخواست انجام نشد";
+            heading = null;
             text = "صفحه را دوباره باز کنید و دوباره تلاش کنید.";
         }
     }

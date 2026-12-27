@@ -42,6 +42,9 @@ public static class SignInSetup
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             options.ExpireTimeSpan = TimeSpan.FromDays(14);
             options.SlidingExpiration = true;
+            // The sign-in page redirects to the return address itself; the handler would put
+            // the address into the header as it was typed.
+            options.Events.OnRedirectToReturnUrl = _ => Task.CompletedTask;
             // A refusal, answered by the not-found page, which does not say why.
             options.Events.OnRedirectToAccessDenied = context =>
             {

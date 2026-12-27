@@ -54,6 +54,12 @@ h1:focus {
     outline: none;
 }
 
+h2 {
+    margin: 0 0 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+}
+
 a {
     color: var(--primary);
 }
@@ -139,6 +145,12 @@ input {
     font-size: 1rem;
     text-align: right;
 }
+
+    /* The phone field is typed left to right; its Persian example is not. */
+    input::placeholder {
+        direction: rtl;
+        color: var(--muted);
+    }
 
     input[aria-invalid="true"] {
         border: 2px solid var(--danger);
