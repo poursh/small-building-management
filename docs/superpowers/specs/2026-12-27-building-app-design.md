@@ -1,7 +1,7 @@
 # Building management application, first version
 
 Date: 2026-12-27
-Status: awaiting approval
+Status: approved 2026-12-27
 
 ## Intent
 
