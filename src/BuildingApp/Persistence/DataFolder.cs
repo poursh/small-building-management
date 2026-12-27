@@ -1,7 +1,8 @@
 namespace BuildingApp.Persistence;
 
 /// <summary>
-/// The one folder that holds everything the application stores: the database and the bill images.
+/// The one folder that holds everything the application stores: the database, the bill images and the
+/// keys that protect sign-in.
 /// </summary>
 public class DataFolder
 {
@@ -17,4 +18,6 @@ public class DataFolder
     public string Database => Path.Combine(Root, "building.db");
 
     public string BillImages => Path.Combine(Root, "bills");
+
+    public string Keys => Path.Combine(Root, "keys");
 }

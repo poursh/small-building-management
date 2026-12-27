@@ -1,0 +1,5 @@
+@page "/my-account"
+@attribute [Authorize(Roles = RoleNames.Resident)]
+
+<PageHeader Title="حساب من" AccountAddress="/account?view=resident" />
+<NotBuiltYet />

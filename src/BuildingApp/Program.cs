@@ -1,14 +1,23 @@
+using BuildingApp;
 using BuildingApp.Components;
 using BuildingApp.Persistence;
+using BuildingApp.Security;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+// A server command does its work and ends. Its arguments are not read as settings.
+var isCommand = args is [ManagerCommand.Name, ..];
+var builder = WebApplication.CreateBuilder(isCommand ? [] : args);
+if (isCommand)
+{
+    builder.Logging.ClearProviders();
+}
 
 // Add services to the container.
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton<DataFolder>();
 builder.Services.AddDbContext<AppDbContext>((services, options) =>
     options.UseSqlite($"Data Source={services.GetRequiredService<DataFolder>().Database}"));
+builder.Services.AddSignIn();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
@@ -19,14 +28,25 @@ using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
 
+if (isCommand)
+{
+    return await ManagerCommand.RunAsync(app.Services, args[1..], Console.Out);
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.MapStaticAssets();
-app.MapHealthChecks("/health");
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+app.UsePersianAntiforgeryRefusal();
+
+app.MapStaticAssets().AllowAnonymous();
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapRazorComponents<App>();
 
 app.Run();
+return 0;
