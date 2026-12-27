@@ -41,15 +41,6 @@ public static class ManagerCommand
         {
             var token = await users.GeneratePasswordResetTokenAsync(user);
             result = await users.ResetPasswordAsync(user, token, password);
-            if (result.Succeeded)
-            {
-                result = await users.SetLockoutEndDateAsync(user, null);
-            }
-
-            if (result.Succeeded)
-            {
-                result = await users.ResetAccessFailedCountAsync(user);
-            }
         }
 
         if (result.Succeeded && !await users.IsInRoleAsync(user, RoleNames.Manager))
@@ -67,6 +58,7 @@ public static class ManagerCommand
             return 1;
         }
 
+        await scope.ServiceProvider.GetRequiredService<SignInFailures>().ClearAsync(phone);
         output.WriteLine(isNew
             ? $"Manager account {phone} created."
             : $"Password of {phone} reset. The account is a manager.");

@@ -18,7 +18,8 @@ public sealed class TestApp : IAsyncDisposable
 
     private readonly TempFolder folder = new();
 
-    public TestApp(TimeProvider? clock = null) => Factory = new AppFactory(folder.Path, clock);
+    public TestApp(TimeProvider? clock = null, Action<IServiceCollection>? services = null) =>
+        Factory = new AppFactory(folder.Path, clock, services);
 
     public AppFactory Factory { get; }
 
@@ -65,15 +66,19 @@ public sealed class TestApp : IAsyncDisposable
 
     /// <summary>Opens the page and posts its form with the hidden fields the page gave.</summary>
     public static async Task<HttpResponseMessage> Submit(
-        HttpClient client, string address, Dictionary<string, string> fields)
+        HttpClient client, string address, Dictionary<string, string> fields) =>
+        await Post(client, address, await client.GetStringAsync(address), fields);
+
+    public static Task<HttpResponseMessage> Post(
+        HttpClient client, string address, string page, Dictionary<string, string> fields,
+        CancellationToken cancellation = default)
     {
-        var page = await client.GetStringAsync(address);
         foreach (Match hidden in Regex.Matches(page, "<input type=\"hidden\" name=\"([^\"]+)\" value=\"([^\"]*)\""))
         {
             fields[hidden.Groups[1].Value] = WebUtility.HtmlDecode(hidden.Groups[2].Value);
         }
 
-        return await client.PostAsync(address, new FormUrlEncodedContent(fields));
+        return client.PostAsync(address, new FormUrlEncodedContent(fields), cancellation);
     }
 
     /// <summary>The page as a reader sees it: character references turned back into letters.</summary>

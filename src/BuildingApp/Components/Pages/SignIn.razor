@@ -47,6 +47,9 @@
     private string? phoneError;
     private string? passwordError;
 
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
     [SupplyParameterFromForm]
     private Credentials? Input { get; set; }
 
@@ -64,12 +67,16 @@
             return;
         }
 
-        var (outcome, user) = await SignIns.SignInAsync(Input.Phone!, Input.Password!);
+        var (outcome, user) = await SignIns.SignInAsync(
+            Input.Phone!, Input.Password!, HttpContext.RequestAborted);
         if (outcome != SignInOutcome.SignedIn)
         {
-            failure = outcome == SignInOutcome.Locked
-                ? "پس از ۵ رمز نادرست، ورود به مدت ۱۵ دقیقه بسته شد. بعد از آن دوباره تلاش کنید."
-                : "شماره تلفن یا رمز درست نیست.";
+            failure = outcome switch
+            {
+                SignInOutcome.Locked => "پس از ۵ رمز نادرست، ورود به مدت ۱۵ دقیقه بسته شد. بعد از آن دوباره تلاش کنید.",
+                SignInOutcome.Busy => "اکنون ورود ممکن نیست. کمی بعد دوباره تلاش کنید.",
+                _ => "شماره تلفن یا رمز درست نیست.",
+            };
             return;
         }
 

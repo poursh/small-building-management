@@ -9,10 +9,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 {
     public DbSet<Setting> Settings => Set<Setting>();
 
+    public DbSet<SignInFailure> SignInFailures => Set<SignInFailure>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<Setting>().HasKey(setting => setting.Key);
+        modelBuilder.Entity<SignInFailure>().HasKey(failure => failure.Phone);
         modelBuilder.Entity<IdentityRole>().HasData(Role(RoleNames.Manager), Role(RoleNames.Resident));
     }
 

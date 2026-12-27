@@ -20,7 +20,7 @@ public static class SignInSetup
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
-                options.Lockout.AllowedForNewUsers = true;
+                // Read by SignInFailures, which counts in place of Identity.
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
@@ -28,7 +28,8 @@ public static class SignInSetup
             .AddDefaultTokenProviders();
         services.AddScoped<IPasswordHasher<IdentityUser>, DigitPasswordHasher>();
         services.AddScoped<PhoneSignIn>();
-        services.AddSingleton<SignInGate>();
+        services.AddSingleton<SignInQueue>();
+        services.AddScoped<SignInFailures>();
         services.AddSingleton(TimeProvider.System);
 
         // The container is reached over plain HTTP, so a cookie is marked secure only when the

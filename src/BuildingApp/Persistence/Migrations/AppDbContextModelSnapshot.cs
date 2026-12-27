@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227204430_AddSignIn";
+    public override string LastMigrationId => "20261227205252_AddSignInFailures";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -34,6 +34,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Key");
 
                 b.ToTable("Settings");
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.SignInFailure", b =>
+            {
+                b.Property<string>("Phone")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Count")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("LastFailure")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("LockedUntil")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Phone");
+
+                b.ToTable("SignInFailures");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>

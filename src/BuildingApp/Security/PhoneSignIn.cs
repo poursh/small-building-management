@@ -1,6 +1,5 @@
 using BuildingApp.Domain;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
 
 namespace BuildingApp.Security;
 
@@ -9,6 +8,7 @@ public enum SignInOutcome
     SignedIn,
     Wrong,
     Locked,
+    Busy,
 }
 
 /// <summary>Signs in with a phone number and a password.</summary>
@@ -16,52 +16,45 @@ public class PhoneSignIn(
     SignInManager<IdentityUser> signIns,
     UserManager<IdentityUser> users,
     IPasswordHasher<IdentityUser> hasher,
-    IOptions<IdentityOptions> options,
-    SignInGate gate)
+    SignInQueue queue,
+    SignInFailures failures)
 {
     private static readonly IdentityUser Nobody = new();
     private static string? nobodysHash;
 
-    public async Task<(SignInOutcome Outcome, IdentityUser? User)> SignInAsync(string phone, string password)
+    public async Task<(SignInOutcome Outcome, IdentityUser? User)> SignInAsync(
+        string phone, string password, CancellationToken cancellation)
     {
         if (PhoneNumber.Read(phone) is not { } number)
         {
             return (SignInOutcome.Wrong, null);
         }
 
-        await gate.Turn.WaitAsync();
-        try
+        using var turn = await queue.EnterAsync(cancellation);
+        if (turn is null)
         {
-            if (await users.FindByNameAsync(number) is not { } user)
-            {
-                return (RefuseUnknown(number, password), null);
-            }
-
-            var result = await signIns.PasswordSignInAsync(user, password, isPersistent: true, lockoutOnFailure: true);
-            return result.Succeeded
-                ? (SignInOutcome.SignedIn, user)
-                : (result.IsLockedOut ? SignInOutcome.Locked : SignInOutcome.Wrong, null);
-        }
-        finally
-        {
-            gate.Turn.Release();
-        }
-    }
-
-    private SignInOutcome RefuseUnknown(string number, string password)
-    {
-        if (gate.IsLocked(number))
-        {
-            return SignInOutcome.Locked;
+            return (SignInOutcome.Busy, null);
         }
 
-        // The same work as for a real account, so the time taken does not tell them apart.
-        nobodysHash ??= hasher.HashPassword(Nobody, Guid.NewGuid().ToString());
-        hasher.VerifyHashedPassword(Nobody, nobodysHash, password);
+        if (await failures.RefusalAsync(number) is { } refusal)
+        {
+            return (refusal, null);
+        }
 
-        var lockout = options.Value.Lockout;
-        return gate.Fail(number, lockout.MaxFailedAccessAttempts, lockout.DefaultLockoutTimeSpan)
-            ? SignInOutcome.Locked
-            : SignInOutcome.Wrong;
+        var user = await users.FindByNameAsync(number);
+        if (user is null)
+        {
+            // A wrong password costs one hash check and one write whether or not the number has
+            // an account. The times are alike, not proven equal.
+            nobodysHash ??= hasher.HashPassword(Nobody, Guid.NewGuid().ToString());
+            hasher.VerifyHashedPassword(Nobody, nobodysHash, password);
+        }
+        else if ((await signIns.PasswordSignInAsync(user, password, isPersistent: true, lockoutOnFailure: false)).Succeeded)
+        {
+            await failures.ClearAsync(number);
+            return (SignInOutcome.SignedIn, user);
+        }
+
+        return (await failures.RecordAsync(number), null);
     }
 }
