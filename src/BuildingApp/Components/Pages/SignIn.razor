@@ -74,8 +74,8 @@
         {
             failure = outcome switch
             {
-                SignInOutcome.Locked => "پس از ۵ رمز اشتباه، ورود تا ۱۵ دقیقه بسته است. بعد دوباره تلاش کنید.",
-                SignInOutcome.Busy => "اکنون ورود ممکن نیست. کمی بعد دوباره تلاش کنید.",
+                SignInOutcome.Locked => Refusals.Locked,
+                SignInOutcome.Busy => Refusals.Busy,
                 _ => "شماره موبایل یا رمز عبور درست نیست.",
             };
             return;

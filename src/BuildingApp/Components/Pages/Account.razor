@@ -12,6 +12,8 @@
     <dd>@roles</dd>
 </dl>
 
+<a class="button secondary" href="@View.Address("/account/password", residentView)">تغییر رمز عبور</a>
+
 @if (HttpContext.User.IsInRole(RoleNames.Manager) && HttpContext.User.IsInRole(RoleNames.Resident))
 {
     @if (residentView)

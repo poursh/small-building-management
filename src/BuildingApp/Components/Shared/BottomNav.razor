@@ -33,7 +33,7 @@
         tabs = user.Identity?.IsAuthenticated != true ? null : path switch
         {
             "" or "my-account" or "building" when user.IsInRole(RoleNames.Resident) => Resident,
-            "account" => View.IsResident(user, HttpContext.Request.Query["view"]) ? Resident
+            "account" or "account/password" => View.IsResident(user, HttpContext.Request.Query["view"]) ? Resident
                 : user.IsInRole(RoleNames.Manager) ? Manager : null,
             _ when (path == "manager" || path.StartsWith("manager/")) && user.IsInRole(RoleNames.Manager) => Manager,
             _ => null,

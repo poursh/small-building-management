@@ -28,6 +28,7 @@ public static class SignInSetup
             .AddDefaultTokenProviders();
         services.AddScoped<IPasswordHasher<IdentityUser>, DigitPasswordHasher>();
         services.AddScoped<PhoneSignIn>();
+        services.AddScoped<PasswordChange>();
         services.AddSingleton<SignInQueue>();
         services.AddScoped<SignInFailures>();
         services.AddSingleton(TimeProvider.System);

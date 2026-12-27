@@ -19,6 +19,7 @@ public class AccessTests
         ["/my-account"] = (Ok, Refused, Ok),
         ["/building"] = (Ok, Refused, Ok),
         ["/account"] = (Ok, Ok, Ok),
+        ["/account/password"] = (Ok, Ok, Ok),
         ["/manager"] = (Refused, Ok, Ok),
         ["/manager/expenses"] = (Refused, Ok, Ok),
         ["/manager/payments"] = (Refused, Ok, Ok),
