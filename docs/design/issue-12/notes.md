@@ -106,6 +106,51 @@ Record a month: `هزینه‌ها` (or overview), `ثبت هزینه تازه`,
 - **Contrast:** approved pairs. **Meaning without colour:** statuses and the missing owner are words.
 - **Small screens:** one column, no horizontal scroll down to 320 px; long amounts and names wrap; controls at least 44 px.
 
+## Confirm pages of the change-of-holder screens
+
+Once expenses exist, a change of tenant or owner can move shares from one person to another. Each confirm page of issue 9 then says so, as the **last line of its consequences**. The other lines stay as built.
+
+### Sentence
+
+`سهم هزینه‌های <حساب> واحد <بازه> از <از کسی> به <به کسی> می‌رود.`
+
+| Part | Text |
+|---|---|
+| `<حساب>` | `ماهانه`, `عمرانی`, or `ماهانه و عمرانی` |
+| `<بازه>`, open | `از ۱۴۰۵/۱۰/۰۳ به بعد` |
+| `<بازه>`, between two dates | `از ۱۴۰۵/۱۰/۰۱ تا پیش از ۱۴۰۵/۱۰/۰۳` (the first date moves, the second does not) |
+| `<از کسی>`, `<به کسی>` | The person's name. An owner who takes the monthly account, or gives it up, is named `<name> (مالک)` |
+
+- The line shows only when at least one share of a not cancelled expense really moves. Otherwise the page is unchanged. No amount is shown.
+- The accounts, dates and names come from the shares that would move. If they differ (two receivers, or different ranges for the two accounts), write one sentence for each.
+
+### Where it applies
+
+| Confirm page | Sentence |
+|---|---|
+| Add tenant from a date | `سهم هزینه‌های ماهانه واحد از <تاریخ تحویل> به بعد از <مالک> (مالک) به <مستأجر تازه> می‌رود.` |
+| Change tenant | `سهم هزینه‌های ماهانه واحد از <تاریخ تحویل> به بعد از <مستأجر پیشین> به <مستأجر تازه> می‌رود.` |
+| Change tenant, no new tenant | Same, to `<مالک> (مالک)` |
+| Change owner, unit has a tenant | `سهم هزینه‌های عمرانی واحد از <تاریخ انتقال> به بعد از <مالک پیشین> به <مالک تازه> می‌رود.` |
+| Change owner, no tenant | The same with `ماهانه و عمرانی` |
+| Correct tenant, date moved earlier | `سهم هزینه‌های ماهانه واحد از <تاریخ درست> تا پیش از <تاریخ ثبت‌شده> از <دارنده پیشین> به <مستأجر> می‌رود.` |
+| Correct tenant, date moved later | `… از <تاریخ ثبت‌شده> تا پیش از <تاریخ درست> از <مستأجر> به <دارنده پیشین> می‌رود.` The receiver is the previous tenant, or the owner `(مالک)` |
+| Correct the date of a departure | Between the two dates: moved later, from `<مالک> (مالک)` to `<مستأجر پیشین>`; moved earlier, the other way |
+| Correct owner, date | Between the two dates, from the owner who loses those days to the one who gains them; `عمرانی`, plus `ماهانه` for the days the monthly account moves too |
+| Correct tenant or owner, person only | No new line. The built line `هرچه برای این دوره ثبت شده به نام <name> می‌شود.` covers it |
+| Correct person and date together | The built line, then the date sentence with the right person's name |
+| Undo a tenant who came | `سهم هزینه‌های ماهانه واحد از <تاریخ> به بعد از <مستأجر> به <کسی که حساب به او برمی‌گردد> می‌رود.` (`(مالک)` when it is the owner) |
+| Undo a departure | `… از <تاریخ خروج> به بعد از <مالک> (مالک) به <مستأجر> می‌رود.` |
+| Undo a change of owner | `سهم هزینه‌های <عمرانی، یا ماهانه و عمرانی> واحد از <تاریخ انتقال> به بعد از <مالک تازه> به <مالک پیشین> می‌رود.` |
+
+`ثبت مالک` for a unit without owner has no confirm page and gets no line.
+
+In `مستأجر تازه با مانده صفر شروع می‌کند.` the zero is the start; the moved shares are then charged to that person.
+
+Boards: `manager / units / change tenant confirm with shares` (open range), `manager / units / correct tenant date confirm with shares` (between two dates). The other pages use the same place and style.
+
+The part for correct and undo, and for past dates, applies as soon as expenses exist, so it is built with this issue.
+
 ## For testing
 
 A renamed category (issue 10) shows its new name in the list and detail.
@@ -122,5 +167,5 @@ A renamed category (issue 10) shows its new name in the list and detail.
 4. The detail page names who is charged for each share.
 5. Save and next keeps only the date.
 6. Description at most 200 characters.
-7. Change of tenant or owner confirm pages should add `سهم هزینه‌ها از این تاریخ به نام <name> می‌رود.` when such shares exist (not drawn).
+7. The new sentence on the change, correct and undo confirm pages, shown only when shares move.
 8. Nothing about bills until issue 14.
