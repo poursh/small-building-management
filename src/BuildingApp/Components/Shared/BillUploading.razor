@@ -1,0 +1,30 @@
+@* What shows while a form with a file is sent; app.js fills it and takes the hidden mark off. *@
+<div class="card uploading" data-uploading hidden>
+    <progress aria-label="در حال بارگذاری قبض…"></progress>
+    <p>در حال بارگذاری قبض…</p>
+    <p>صفحه را نبندید.</p>
+    <dl class="facts">
+        <div>
+            <dt>دسته</dt>
+            <dd data-row="category"><bdi>@Category</bdi></dd>
+        </div>
+        <div>
+            <dt>مبلغ</dt>
+            <dd data-row="amount">@Amount</dd>
+        </div>
+        <div>
+            <dt>فایل</dt>
+            <dd data-row="file"></dd>
+        </div>
+    </dl>
+</div>
+<p class="visually-hidden" role="status" data-announce="در حال بارگذاری قبض… صفحه را نبندید."></p>
+
+@code {
+    /// <summary>Of a saved expense; on a form of an expense the script reads what is typed.</summary>
+    [Parameter]
+    public string? Category { get; set; }
+
+    [Parameter]
+    public string? Amount { get; set; }
+}

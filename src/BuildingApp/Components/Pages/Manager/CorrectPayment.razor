@@ -1,0 +1,142 @@
+@page "/manager/payments/{Id:int}/correct"
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+@if (payment is not null)
+{
+    <PageHeader Title="اصلاح پرداخت" Back="@PaymentText.Detail(Id)" />
+
+    @if (unchanged)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>چیزی تغییر نکرده است.</div>
+    }
+    else if (errors.Any)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>@UnitText.NotSaved</div>
+    }
+
+    <div class="alert info">
+        <p>با ذخیره، پرداخت قبلی لغو و پرداخت تازه به جای آن ثبت می‌شود.</p>
+    </div>
+
+    <form method="post" @formname="payment" @onsubmit="SaveAsync" novalidate>
+        <AntiforgeryToken />
+        <input type="hidden" name="Input.Token" value="@token" />
+
+        <PaymentFields Input="Input!" Errors="errors" Units="units" Payers="payers" />
+
+        <button type="submit" class="button primary" disabled="@payers.NoOwner">ذخیره اصلاح</button>
+        <a class="button secondary" href="@PaymentText.Detail(Id)">انصراف</a>
+    </form>
+}
+
+@code {
+    private PaymentEntry? payment;
+    private IReadOnlyList<Unit> units = [];
+    private PayerList payers = PayerList.None;
+    private string token = "";
+    private PaymentErrors errors = PaymentErrors.None;
+    private bool unchanged;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "payment")]
+    private PaymentInput? Input { get; set; }
+
+    protected override void OnInitialized()
+    {
+        payment = Database.Payments.AsNoTracking().SingleOrDefault(p => p.Id == Id);
+        if (payment is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        // A sent form is answered where it is saved: it may be the one that cancelled this payment.
+        if (Input is null && payment.CancelledOn is not null)
+        {
+            Navigation.NavigateTo(PaymentText.Detail(Id));
+        }
+
+        units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
+        Input ??= Filled(payment);
+        token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
+        payers = PayerList.Of(Database, Input, units, Clock, payment);
+    }
+
+    // The fields filled with what is stored.
+    private PaymentInput Filled(PaymentEntry stored) => new()
+    {
+        Unit = stored.UnitId.ToString(),
+        Kind = PaymentInput.KindValue(stored.Kind),
+        Date = HandoverDate.Show(stored.Date),
+        Payer = Database.Holdings.Where(holding => holding.Id == stored.HoldingId)
+            .Select(holding => holding.PersonId).SingleOrDefault(),
+        For = PayerList.KeyOf(stored.UnitId, stored.Kind, stored.Date),
+        Amount = Rials.Format(stored.Amount),
+        Description = stored.Description,
+    };
+
+    private async Task SaveAsync()
+    {
+        if (Input!.Show)
+        {
+            return;
+        }
+
+        // Holds the write lock from here, so that a form sent twice at once makes one replacement.
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        var key = Guid.Parse(token);
+        var saved = await Database.Payments.AsNoTracking().SingleOrDefaultAsync(p => p.Token == key);
+        if (saved is not null)
+        {
+            Navigation.NavigateTo($"{PaymentText.Detail(saved.Id)}?done=corrected");
+            return;
+        }
+
+        var old = await Database.Payments.SingleAsync(p => p.Id == Id);
+        if (old.CancelledOn is not null)
+        {
+            Navigation.NavigateTo(PaymentText.Detail(Id));
+            return;
+        }
+
+        payers = PayerList.Of(Database, Input, units, Clock, old);
+        var values = PaymentValues.Read(Input, payers, Clock);
+        errors = values.Errors;
+        if (errors.Any || payers.Chosen is null)
+        {
+            return;
+        }
+
+        var holding = payers.Chosen.Payer.Holding;
+        var person = await Database.Holdings.Where(h => h.Id == old.HoldingId).Select(h => h.PersonId).SingleAsync();
+        unchanged = (payers.Unit!.Id, Input.Account, values.Date, values.Amount, values.Description, payers.Chosen.Payer.Person)
+            == (old.UnitId, old.Kind, old.Date, old.Amount, old.Description, person);
+        if (unchanged)
+        {
+            return;
+        }
+
+        var replacement = new PaymentEntry
+        {
+            UnitId = payers.Unit.Id,
+            Kind = Input.Account,
+            HoldingId = holding,
+            Date = values.Date,
+            Amount = values.Amount,
+            Description = values.Description,
+            Token = key,
+            ReplacesId = old.Id,
+        };
+        old.CancelledOn = JalaliDate.Today(Clock).ToDateOnly();
+        Database.Payments.Add(replacement);
+        await Database.SaveChangesAsync();
+        await transaction.CommitAsync();
+        Navigation.NavigateTo($"{PaymentText.Detail(replacement.Id)}?done=corrected");
+    }
+}

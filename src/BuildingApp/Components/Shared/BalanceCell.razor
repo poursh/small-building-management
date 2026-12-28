@@ -1,0 +1,9 @@
+@* A balance as a number and its word, in the colour of the word. *@
+<dd class="@Balance.Status.ToString().ToLowerInvariant()">@Balance.Amount @Balance.Word</dd>
+
+@code {
+    private BalanceText Balance => Rials.Balance(Amount);
+
+    [Parameter, EditorRequired]
+    public long Amount { get; set; }
+}

@@ -352,13 +352,16 @@ form:has(#no-new:checked) .new-person {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        gap: 1rem;
+        column-gap: 1rem;
+    }
+
+    .card .facts dt {
+        flex: none;
+        max-width: 100%;
     }
 
     .card .facts dd {
         margin: 0;
-        min-width: 0;
-        text-align: end;
     }
 
 .sign-in, .message-page {
@@ -510,3 +513,222 @@ form + form {
         flex: 1 1 6rem;
         min-width: 0;
     }
+
+/* Expenses, docs/design/issue-12/notes.md. */
+.choice {
+    min-width: 0;
+    margin: 1rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+    .choice legend {
+        padding: 0;
+        font-size: 0.8125rem;
+        font-weight: 500;
+    }
+
+    .choice .check {
+        margin: 0;
+        font-size: 0.875rem;
+        font-weight: 400;
+    }
+
+/* The unit is only chosen for an expense of one unit; without :has it is always there. */
+form:has(#split-all:checked) .one-unit {
+    display: none;
+}
+
+/* A label and its value, or a name and an amount, side by side. Words and numbers stay whole: the
+   value goes to the next line when its longest word does not fit beside the label, and only a word
+   wider than the whole line is broken. The minimum width of each part is its longest word, but at
+   most the line. */
+.card .facts div, .list-row:has(> .amount), .card.shares li {
+    flex-wrap: wrap;
+    overflow-wrap: break-word;
+}
+
+.card .facts dd, .list-row:has(> .amount) > span:first-child, .card.shares li > span:first-child {
+    flex: 1 1 0%;
+    min-width: auto;
+    max-width: 100%;
+}
+
+.card .facts dd, .list-row > .amount, .card.shares li > span:last-child {
+    max-width: 100%;
+    margin-inline-start: auto;
+    text-align: end;
+}
+
+.list-row > .amount, .card.shares li > span:last-child {
+    flex: none;
+}
+
+/* The facts of an expense keep their distance from a message above them. */
+.card.expense {
+    margin-top: 1rem;
+}
+
+/* Payments and balances, docs/design/issue-15/notes.md. The submit button that Enter presses is not
+   seen. */
+.default-submit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.button:disabled {
+    background: var(--divider);
+    border-color: var(--divider);
+    color: var(--muted);
+    cursor: default;
+}
+
+.month-total, .card.payment {
+    margin-top: 1rem;
+}
+
+.card.consequences h2 + .facts dd {
+    font-weight: 700;
+}
+
+.owes, .list-row .detail.owes {
+    color: var(--danger);
+}
+
+.credit, .list-row .detail.credit {
+    color: var(--success);
+}
+
+.settled, .list-row .detail.settled {
+    color: var(--muted);
+}
+
+.card dd.owes { color: var(--danger); }
+.card dd.credit { color: var(--success); }
+.card dd.settled { color: var(--muted); }
+
+/* Two buttons on one row; below a width of 320 px they stack. docs/design/issue-13/notes.md. */
+.button-row {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+}
+
+    .button-row .button {
+        flex: 1 1 8rem;
+        width: auto;
+    }
+
+.card.shares {
+    margin-top: 1rem;
+}
+
+    .card.shares ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .card.shares li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.5rem 0;
+    }
+
+        .card.shares li + li {
+            border-top: 1px solid var(--divider);
+        }
+
+    .card.shares .detail {
+        display: block;
+        color: var(--muted);
+        font-size: 0.75rem;
+    }
+
+        .card.shares .detail.warning {
+            color: var(--warn);
+        }
+
+/* Bill files, docs/design/issue-14/notes.md. */
+.card.bill {
+    margin-top: 1rem;
+}
+
+    .card.bill p {
+        margin: 0;
+    }
+
+    .card.bill h3 {
+        margin: 1rem 0 0;
+        font-size: 0.875rem;
+        font-weight: 700;
+    }
+
+/* The second label stands for the field, which stays in the Tab order. BillField.razor shows the field
+   itself again when scripts are off. */
+.file-field input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    opacity: 0;
+}
+
+.file-field .file-choose {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 0.25rem;
+    min-height: 3rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px dashed var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: var(--primary);
+    cursor: pointer;
+}
+
+.file-field input:focus-visible + .file-choose {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.file-field input[aria-invalid="true"] + .file-choose {
+    border: 2px solid var(--danger);
+}
+
+.card.uploading {
+    margin-top: 1rem;
+}
+
+    .card.uploading progress {
+        width: 100%;
+        accent-color: var(--primary);
+    }
+
+.bill-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1rem auto 0;
+    background: var(--image-bg);
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

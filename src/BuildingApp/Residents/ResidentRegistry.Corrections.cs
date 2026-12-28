@@ -8,10 +8,9 @@ namespace BuildingApp.Residents;
 /// keeps its identity, so that what is attached to it stays too. Call these in a transaction.
 /// </summary>
 /// <remarks>
-/// When payments, opening balances and shares attach to holdings: a date correction moves the
-/// stored shares dated between the old and new date to the other holding, an undo moves the shares
-/// of a removed holding to the reopened one, and a holding with a payment or an opening balance
-/// is never removed.
+/// Shares of expenses are not attached to holdings, so they follow these changes by themselves;
+/// see <see cref="ExpenseShare"/>. A holding with an opening balance, or with a payment that is not
+/// cancelled, is never removed.
 /// </remarks>
 public partial class ResidentRegistry
 {
@@ -98,7 +97,7 @@ public partial class ResidentRegistry
 
         var previous = change.Previous;
         var tenant = previous is not null && history.HandedOn(previous);
-        database.Holdings.Remove(change.Holding);
+        Remove(change.Holding);
         await database.SaveChangesAsync();
         if (tenant)
         {
@@ -168,7 +167,7 @@ public partial class ResidentRegistry
         var previous = change.Previous ?? throw new InvalidOperationException("The first owner cannot be undone.");
         Trim([.. history.Monthly.Where(
             holding => holding.PersonId == change.Holding.PersonId && holding.From >= change.Date)], change.Date, null);
-        database.Holdings.Remove(change.Holding);
+        Remove(change.Holding);
         await database.SaveChangesAsync();
         previous.Until = null;
         await database.SaveChangesAsync();
@@ -190,7 +189,7 @@ public partial class ResidentRegistry
             }
             else if (End(period.Until) <= End(until))
             {
-                database.Holdings.Remove(period);
+                Remove(period);
             }
             else
             {
@@ -235,7 +234,7 @@ public partial class ResidentRegistry
         if (before is not null && after is not null)
         {
             var (end, left) = (after.Until, after.TenantLeft);
-            database.Holdings.Remove(after);
+            Join(before, after);
             await database.SaveChangesAsync();
             before.Until = end;
             before.TenantLeft = left;
