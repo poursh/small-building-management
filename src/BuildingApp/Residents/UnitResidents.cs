@@ -92,6 +92,13 @@ public static class ResidentQueries
         var taken = holdings.Where(holding => holding.Kind == changed
             // A change of owner also moves, or passes by, the old owner's monthly account.
             || (changed == AccountKind.Project && holding.PersonId == owner.PersonId));
+        var monthly = holdings.Single(holding => holding.Kind == AccountKind.Monthly && holding.Until == null);
+        if (changed == AccountKind.Monthly && !ownerMovesIn && monthly.PersonId == owner.PersonId)
+        {
+            // A new tenant can take the owner's own period from its first day.
+            return (monthly.From > owner.From ? monthly.From : owner.From).AddDays(-1);
+        }
+
         var days = taken.Select(holding => holding.Until?.AddDays(-1) ?? holding.From);
         // The owner who takes back the monthly account must have been the owner on that day.
         return (ownerMovesIn ? days.Append(owner.From.AddDays(-1)) : days).Max();
@@ -111,18 +118,5 @@ public static class ResidentQueries
                 group.Key.Id, group.Key.Number, group.Any(holding => holding.Kind == AccountKind.Project)));
 
         return UnitNumber.InOrder(units, unit => unit.Number, unit => unit.Id);
-    }
-
-    /// <summary>
-    /// Whether a first tenant can be recorded from the start of the records: one owner has held
-    /// both accounts all along. Later changes are a change of tenant.
-    /// </summary>
-    public static bool CanAddFirstTenant(this AppDbContext database, int unit)
-    {
-        var holdings = database.Holdings.AsNoTracking().Where(holding => holding.UnitId == unit).ToList();
-        return holdings is [var one, var other]
-            && one.Kind != other.Kind
-            && one.PersonId == other.PersonId
-            && holdings.All(holding => holding.From == Holding.BooksStart && holding.Until == null);
     }
 }

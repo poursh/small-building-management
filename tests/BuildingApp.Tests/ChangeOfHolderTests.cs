@@ -70,7 +70,7 @@ public class ChangeOfHolderTests
         foreach (var part in new[]
         {
             "پیش از ثبت، بررسی کنید.", "تاریخ تحویل", Handover, "مستأجر پیشین", TenantName, "مستأجر تازه", NextName,
-            $"مانده حساب نزد <bdi>{TenantName}</bdi> می‌ماند.", "مستأجر تازه با مانده صفر شروع می‌کند.",
+            $"آنچه تا این تاریخ به نام <bdi>{TenantName}</bdi> است نزد او می‌ماند.", "مستأجر تازه با مانده صفر شروع می‌کند.",
             $"<bdi>{TenantName}</bdi> دیگر به واحد ۳ دسترسی ندارد؛ اگر واحد دیگری نداشته باشد نمی‌تواند وارد شود.",
             ">ثبت تغییر</button>", ">برگشت و اصلاح</button>",
         })
@@ -225,14 +225,13 @@ public class ChangeOfHolderTests
             await world.Holdings());
         var html = await world.Page(world.Unit);
         Assert.Contains("مستأجر ندارد. مالک ساکن است.", html);
-        // A first tenant from the start of the records would now overlap the old one.
-        Assert.DoesNotContain("افزودن مستأجر", html);
+        Assert.Contains("افزودن مستأجر", html);
         Assert.Equal(3, await world.Accounts());
     }
 
     [Theory]
-    [InlineData("", "تاریخ را وارد کنید.")]
-    [InlineData("۱۴۰۵/۱۳/۰۱", "تاریخ را مانند ۱۴۰۵/۱۰/۰۶ بنویسید.")]
+    [InlineData("", "تاریخ را به شکل ۱۴۰۵/۱۰/۰۶ بنویسید.")]
+    [InlineData("۱۴۰۵/۱۳/۰۱", "تاریخ را به شکل ۱۴۰۵/۱۰/۰۶ بنویسید.")]
     [InlineData("۱۴۰۵/۰۸/۳۰", "تاریخ پیش از ۱ آذر ۱۴۰۵ پذیرفته نمی‌شود.")]
     [InlineData("۱۴۰۵/۱۰/۰۷", "تاریخ آینده پذیرفته نمی‌شود.")]
     [InlineData("۱۴۰۵/۰۹/۰۱", "تاریخ باید پس از ۱۴۰۵/۰۹/۰۱ باشد.")]
@@ -311,7 +310,7 @@ public class ChangeOfHolderTests
         foreach (var part in new[]
         {
             "تاریخ انتقال", "مالک پیشین", "مالک تازه با مانده صفر شروع می‌کند.",
-            $"مانده حساب نزد <bdi>{OwnerName}</bdi> می‌ماند.",
+            $"آنچه تا این تاریخ به نام <bdi>{OwnerName}</bdi> است نزد او می‌ماند.",
         })
         {
             Assert.Contains(part, confirm);
@@ -353,10 +352,13 @@ public class ChangeOfHolderTests
 
         Assert.Contains((AccountKind.Monthly, tenant, Start, null), await world.Holdings());
         Assert.Contains((AccountKind.Project, tenant, Changed, null), await world.Holdings());
-        var html = await world.Page(world.Unit);
-        // Adding a first tenant would take the monthly account they have held from the start.
-        Assert.DoesNotContain("افزودن مستأجر", html);
-        Assert.Equal(HttpStatusCode.NotFound, (await world.Manager.GetAsync($"{world.Unit}/tenant")).StatusCode);
+        // A tenant from before the sale would take the months they rented.
+        var early = await TestApp.Read(await TestApp.Submit(world.Manager, $"{world.Unit}/tenant", new()
+        {
+            ["Input.Date"] = "۱۴۰۵/۰۹/۰۱", ["Input.Name"] = NextName, ["Input.Phone"] = Next,
+            ["Input.Password"] = Fresh,
+        }));
+        Assert.Contains($"تاریخ باید {Handover} یا پس از آن باشد.", early);
     }
 
     [Fact]
@@ -465,11 +467,7 @@ public class ChangeOfHolderTests
             world.Unit = $"{List}/{world.unitId}";
             if (tenant)
             {
-                await TestApp.Submit(world.Manager, $"{world.Unit}/tenant", new()
-                {
-                    ["Input.Name"] = TenantName, ["Input.Phone"] = Tenant, ["Input.Password"] = First,
-                    ["Input.Confirmed"] = "true",
-                });
+                await world.Change("tenant", "۱۴۰۵/۰۹/۰۱", TenantName, Tenant, First);
             }
 
             return world;

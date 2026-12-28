@@ -19,6 +19,8 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
     options.UseSqlite($"Data Source={services.GetRequiredService<DataFolder>().Database}"));
 builder.Services.AddSignIn();
 builder.Services.AddScoped<BuildingApp.Residents.ResidentRegistry>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<BuildingApp.Components.Shared.Confirmations>();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();

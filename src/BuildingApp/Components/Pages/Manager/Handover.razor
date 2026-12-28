@@ -1,15 +1,19 @@
 @page "/manager/units/{Id:int}/change-tenant"
 @page "/manager/units/{Id:int}/change-owner"
 @using BuildingApp.Persistence
-@using Microsoft.AspNetCore.DataProtection
-@using System.Security.Cryptography
 @inject AppDbContext Database
 @inject ResidentRegistry Registry
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
-@inject IDataProtectionProvider Protection
+@inject Confirmations Confirmations
 
-@if (unit is not null && holder is not null)
+@if (stale)
+{
+    <form method="post" @formname="handover" @onsubmit="Leave">
+        <AntiforgeryToken />
+    </form>
+}
+else if (unit is not null && holder is not null)
 {
     <PageHeader Title="@($"تغییر {Role} · {UnitText.Name(unit.Number)}")" Back="@($"/manager/units/{Id}")" />
 
@@ -18,14 +22,14 @@
         <p>پیش از ثبت، بررسی کنید.</p>
         <dl class="card">
             <dt>@DateLabel</dt>
-            <dd>@date</dd>
+            <dd>@HandoverDate.Show(day)</dd>
             <dt>@Role پیشین</dt>
             <dd><bdi>@holder.Name</bdi></dd>
             <dt>@Role تازه</dt>
             <dd><bdi>@(Input!.NoNew ? "ندارد" : candidate!.Name)</bdi></dd>
         </dl>
         <ul>
-            <li>مانده حساب نزد <bdi>@holder.Name</bdi> می‌ماند.</li>
+            <li>آنچه تا این تاریخ به نام <bdi>@holder.Name</bdi> است نزد او می‌ماند.</li>
             <li>@(Input.NoNew ? "حساب ماهانه از این تاریخ به نام مالک است و از صفر شروع می‌شود." : $"{Role} تازه با مانده صفر شروع می‌کند.")</li>
             <li><bdi>@holder.Name</bdi> دیگر به @UnitText.Name(unit.Number) دسترسی ندارد؛ اگر واحد دیگری نداشته باشد نمی‌تواند وارد شود.</li>
         </ul>
@@ -37,7 +41,8 @@
             <input type="hidden" name="Input.Name" value="@Input.Name" />
             <input type="hidden" name="Input.Phone" value="@Input.Phone" />
             <input type="hidden" name="Input.Secret" value="@secret" />
-            <input type="hidden" name="Input.Held" value="@held" />
+            <input type="hidden" name="Input.Stamp" value="@stamp" />
+            <input type="hidden" name="Input.Confirmation" value="@Guid.NewGuid()" />
             <button type="submit" name="Input.Step" value="save" class="button primary">ثبت تغییر</button>
             <button type="submit" name="Input.Step" value="back" class="button secondary">برگشت و اصلاح</button>
         </form>
@@ -84,13 +89,13 @@
 @code {
     private bool ownerChange;
     private bool confirming;
+    private bool stale;
     private Unit? unit;
     private Resident? holder;
-    // The holding to end, as the page shows it; a confirmation sent twice changes once.
-    private int held;
     private Candidate? candidate;
-    private JalaliDate? date;
+    private DateOnly day;
     private string? secret;
+    private string? stamp;
     private PersonErrors errors = new();
     private string? dateError;
 
@@ -106,73 +111,49 @@
 
     private AccountKind Changed => ownerChange ? AccountKind.Project : AccountKind.Monthly;
 
-    // The password waits on the confirmation page, which must not show it.
-    private IDataProtector Protector => Protection.CreateProtector("BuildingApp.Handover.Password");
-
     protected override void OnInitialized()
     {
         Input ??= new();
-        ownerChange = new Uri(Navigation.Uri).AbsolutePath.EndsWith("/change-owner", StringComparison.OrdinalIgnoreCase);
+        ownerChange = HandoverDate.IsOwnerPage(Navigation.Uri);
         unit = Database.Units.Find(Id);
-        var residents = Database.ResidentsOf(Id);
-        holder = ownerChange ? residents.Owner : residents.Tenant;
-        if (unit is not null && holder is not null)
+        stale = unit is not null && Input.Stamp is not null && Input.Stamp != Confirmations.Stamp(Id);
+        if (stale)
         {
             return;
         }
 
-        // A confirmation sent twice may find no tenant left. No form is shown then, so
-        // SubmitAsync is not reached.
-        if (unit is not null && !ownerChange && Input.Step == "save")
+        var residents = Database.ResidentsOf(Id);
+        holder = ownerChange ? residents.Owner : residents.Tenant;
+        if (unit is null || holder is null)
         {
-            Leave(Current().From);
-        }
-        else
-        {
+            unit = null;
             Navigation.NotFound();
         }
-
-        unit = null;
     }
 
-    // The holding that a change here would end.
-    private (int Id, DateOnly From) Current() => Database.Holdings
-        .Where(holding => holding.UnitId == Id && holding.Kind == Changed && holding.Until == null)
-        .Select(holding => new ValueTuple<int, DateOnly>(holding.Id, holding.From))
-        .Single();
-
-    // Changed since the confirmation was shown; by this form, when it was sent twice.
-    private void Leave(DateOnly from)
-    {
-        var same = JalaliDate.TryParse(Input!.Date, out var sent) && sent!.ToDateOnly() == from;
-        Navigation.NavigateTo($"/manager/units/{Id}{(same ? Saved : "")}");
-    }
+    // Changed since the confirmation was shown; by this form itself, when it was sent twice.
+    private void Leave() => Navigation.NavigateTo(
+        $"/manager/units/{Id}{(Confirmations.WasSaved(Input!.Confirmation) ? Saved : "")}");
 
     private async Task SubmitAsync()
     {
-        if (unit is null)
+        if (unit is null || Input!.Step == "back")
         {
             return;
         }
 
-        var saving = Input!.Step == "save";
-        if (Input.Step == "back")
-        {
-            return;
-        }
-
+        var saving = Input.Step == "save";
         Input.NoNew &= !ownerChange;
         await using var transaction = await Database.Database.BeginTransactionAsync();
-        // Read inside the transaction, so that nothing changes in between.
-        var (current, from) = Current();
-        if (saving && Input.Held != current)
+        stamp = Confirmations.Stamp(Id);
+        if (saving && Input.Stamp != stamp)
         {
-            Leave(from);
+            Leave();
             return;
         }
 
-        dateError = CheckDate();
-        var password = saving ? Unprotect(Input.Secret) : Input.Password;
+        dateError = HandoverDate.Read(Input.Date, Clock, out day) ?? TakenError();
+        var password = saving ? Confirmations.Unprotect(Input.Secret) : Input.Password;
         if (!Input.NoNew)
         {
             candidate = await Registry.CheckAsync(Input.Name, Input.Phone, password);
@@ -197,65 +178,31 @@
         if (!saving)
         {
             confirming = true;
-            held = current;
-            secret = Input.NoNew ? null : Protector.Protect(candidate!.Password);
+            secret = Input.NoNew ? null : Confirmations.Protect(candidate!.Password);
             return;
         }
 
         var person = Input.NoNew ? null : await Registry.SaveAsync(candidate!);
         if (ownerChange)
         {
-            await Registry.ChangeOwnerAsync(unit, person!, date!.ToDateOnly());
+            await Registry.ChangeOwnerAsync(unit, person!, day);
         }
         else
         {
-            await Registry.ChangeTenantAsync(unit, person, date!.ToDateOnly());
+            await Registry.ChangeTenantAsync(unit, person, day);
         }
 
+        Confirmations.Saved(Input.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo($"/manager/units/{Id}{Saved}");
     }
 
     private string Saved => ownerChange ? "?saved=change-owner" : "?saved=change-tenant";
 
-    private string? CheckDate()
+    private string? TakenError()
     {
-        if (string.IsNullOrWhiteSpace(Input!.Date))
-        {
-            return "تاریخ را وارد کنید.";
-        }
-
-        if (!JalaliDate.TryParse(Input.Date, out date))
-        {
-            return "تاریخ را مانند ۱۴۰۵/۱۰/۰۶ بنویسید.";
-        }
-
-        var day = date!.ToDateOnly();
-        if (day < Holding.BooksStart)
-        {
-            return "تاریخ پیش از ۱ آذر ۱۴۰۵ پذیرفته نمی‌شود.";
-        }
-
-        // The pages show who holds a unit now, and the old holder keeps access until the handover.
-        if (day > JalaliDate.Today(Clock).ToDateOnly())
-        {
-            return "تاریخ آینده پذیرفته نمی‌شود.";
-        }
-
-        var taken = Database.LastTakenDay(Id, Changed, Input.NoNew);
-        return day > taken ? null : $"تاریخ باید پس از {JalaliDate.FromDateOnly(taken)} باشد.";
-    }
-
-    private string Unprotect(string? sent)
-    {
-        try
-        {
-            return string.IsNullOrEmpty(sent) ? "" : Protector.Unprotect(sent);
-        }
-        catch (CryptographicException)
-        {
-            return "";
-        }
+        var taken = Database.LastTakenDay(Id, Changed, Input!.NoNew);
+        return day > taken ? null : $"تاریخ باید پس از {HandoverDate.Show(taken)} باشد.";
     }
 
     private sealed class Fields : PersonInput
@@ -268,6 +215,8 @@
 
         public string? Secret { get; set; }
 
-        public int Held { get; set; }
+        public string? Stamp { get; set; }
+
+        public string? Confirmation { get; set; }
     }
 }

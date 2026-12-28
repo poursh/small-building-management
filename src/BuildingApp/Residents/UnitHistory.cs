@@ -1,0 +1,85 @@
+using BuildingApp.Domain;
+using BuildingApp.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace BuildingApp.Residents;
+
+/// <summary>The last change of the tenant or of the owner of a unit, which can be corrected or undone.</summary>
+/// <param name="Holding">The period the change began, or for a departure the one it ended.</param>
+/// <param name="Previous">The period before, of the same account; null for a departure.</param>
+/// <param name="Date">The handover date as recorded.</param>
+/// <param name="Earliest">The first day the date can be moved to.</param>
+public sealed record LastChange(Holding Holding, Holding? Previous, bool Departure, DateOnly Date, DateOnly Earliest);
+
+/// <summary>Every holding of one unit, which has an owner.</summary>
+public sealed class UnitHistory(IReadOnlyList<Holding> holdings)
+{
+    public IEnumerable<Holding> Monthly => holdings.Where(holding => holding.Kind == AccountKind.Monthly);
+
+    public IEnumerable<Holding> Project => holdings.Where(holding => holding.Kind == AccountKind.Project);
+
+    public Holding Current(AccountKind kind) =>
+        holdings.Single(holding => holding.Kind == kind && holding.Until == null);
+
+    public string Owner => Current(AccountKind.Project).PersonId;
+
+    public bool Owned(string person, DateOnly day) => Project.Any(owned =>
+        owned.PersonId == person && owned.From <= day && (owned.Until == null || day < owned.Until));
+
+    /// <summary>Whether a monthly period began as the owner's own, not as a tenancy.</summary>
+    public bool BeganAsOwners(Holding monthly) => Owned(monthly.PersonId, monthly.From);
+
+    /// <summary>Whether a monthly period ended, or goes on, as the owner's own.</summary>
+    public bool EndedAsOwners(Holding monthly) => monthly.Until is { } until
+        ? Owned(monthly.PersonId, until.AddDays(-1))
+        : monthly.PersonId == Owner;
+
+    /// <summary>A tenant who came, or one who left with nothing recorded since; null if neither.</summary>
+    public LastChange? LastTenantChange()
+    {
+        var monthly = Current(AccountKind.Monthly);
+        if (monthly.PersonId != Owner)
+        {
+            var previous = Before(monthly);
+            // The owner's own period can be replaced from its first day; a tenancy is never emptied.
+            var earliest = previous is null ? Holding.BooksStart
+                : BeganAsOwners(previous) ? previous.From
+                : previous.From.AddDays(1);
+            return new(monthly, previous, false, monthly.From, earliest);
+        }
+
+        // A period that began or ended as a tenancy; a former owner may have stayed on as tenant.
+        var tenancy = Monthly.Where(holding => !BeganAsOwners(holding) || !EndedAsOwners(holding))
+            .MaxBy(holding => holding.From);
+        return tenancy?.Until is { } left && !EndedAsOwners(tenancy)
+            ? new(tenancy, null, true, left, tenancy.From.AddDays(1))
+            : null;
+    }
+
+    /// <summary>
+    /// Who had the account before the last change. Correcting to them would mean the change never
+    /// happened, which is an undo. A period of the owner's own does not count for the tenant.
+    /// </summary>
+    public string? PreviousHolder(LastChange change) => change.Previous is { } previous
+        && (previous.Kind == AccountKind.Project || !EndedAsOwners(previous))
+            ? previous.PersonId
+            : null;
+
+    /// <summary>The current ownership; without a previous one, the first owner's.</summary>
+    public LastChange LastOwnerChange()
+    {
+        var project = Current(AccountKind.Project);
+        var previous = Before(project);
+        return new(project, previous, false, project.From, previous?.From.AddDays(1) ?? project.From);
+    }
+
+    private Holding? Before(Holding holding) =>
+        holdings.SingleOrDefault(other => other.Kind == holding.Kind && other.Until == holding.From);
+}
+
+public static class UnitHistoryQueries
+{
+    /// <summary>The holdings of a unit as they are now, for reading only.</summary>
+    public static UnitHistory HistoryOf(this AppDbContext database, int unit) =>
+        new(database.Holdings.AsNoTracking().Where(holding => holding.UnitId == unit).ToList());
+}

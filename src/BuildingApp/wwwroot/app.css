@@ -256,6 +256,33 @@ form:has(#no-new:checked) .new-person {
     display: none;
 }
 
+/* The right person, on the page that corrects an entry. */
+.right-person {
+    min-width: 0;
+    margin: 1.5rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+    .right-person legend {
+        padding: 0;
+        font-size: 0.9375rem;
+        font-weight: 700;
+    }
+
+/* What a confirmation will do. */
+.card.consequences {
+    margin-top: 0.5rem;
+}
+
+    .card.consequences p {
+        margin: 0;
+    }
+
+        .card.consequences p + p {
+            margin-top: 0.5rem;
+        }
+
 .field-help {
     margin: 0.25rem 0 0;
     color: var(--muted);

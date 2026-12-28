@@ -22,7 +22,7 @@ public sealed record Candidate(
 /// The accounts of owners and tenants and the accounts of units they hold. A phone number has at
 /// most one account, whatever the person holds.
 /// </summary>
-public class ResidentRegistry(
+public partial class ResidentRegistry(
     AppDbContext database,
     UserManager<IdentityUser> users,
     SignInManager<IdentityUser> signIns,
@@ -99,22 +99,6 @@ public class ResidentRegistry(
     {
         database.Holdings.AddRange(
             FromTheStart(unit, AccountKind.Monthly, person), FromTheStart(unit, AccountKind.Project, person));
-        await database.SaveChangesAsync();
-    }
-
-    /// <summary>
-    /// Records the tenant a unit has had from the start of the records, in place of the owner on
-    /// the monthly account. Only where <see cref="ResidentQueries.CanAddFirstTenant"/> allows it.
-    /// </summary>
-    public async Task AddFirstTenantAsync(Unit unit, string person)
-    {
-        // Removed and added, not changed: anything attached to the owner's holding by then must
-        // stop this, and not move to the tenant.
-        database.Holdings.Remove(database.Holdings.Single(
-            holding => holding.UnitId == unit.Id && holding.Kind == AccountKind.Monthly));
-        await database.SaveChangesAsync();
-        database.Holdings.Add(FromTheStart(unit.Id, AccountKind.Monthly, person));
-        unit.IsEmpty = false;
         await database.SaveChangesAsync();
     }
 
@@ -217,12 +201,20 @@ public class ResidentRegistry(
         }
     }
 
-    // Ended, never removed: what is attached to a holding stays with whoever held the account.
+    // Ended, never removed: what is attached to a holding stays with whoever held the account. A
+    // holding that began on the handover date is the owner's, replaced that day; it covers no day.
     private async Task HandOverAsync(Holding[] ended, string person, DateOnly date)
     {
         foreach (var holding in ended)
         {
-            holding.Until = date;
+            if (holding.From == date)
+            {
+                database.Holdings.Remove(holding);
+            }
+            else
+            {
+                holding.Until = date;
+            }
         }
 
         // Saved first: an account has one current holder at any moment.
