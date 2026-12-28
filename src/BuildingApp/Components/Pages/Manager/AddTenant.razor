@@ -36,6 +36,10 @@ else if (unit is not null)
             <p>حساب عمرانی با <bdi>@owner.Name</bdi> می‌ماند.</p>
             <p>آنچه پیش از این تاریخ است به نام مستأجر تازه نمی‌رود.</p>
             <p>مستأجر تازه با مانده صفر شروع می‌کند.</p>
+            @foreach (var move in moves)
+            {
+                <p><ShareMoveText Move="move" /></p>
+            }
         </div>
 
         <form method="post" @formname="tenant" @onsubmit="SubmitAsync">
@@ -85,6 +89,7 @@ else if (unit is not null)
     private Unit? unit;
     private Resident? owner;
     private bool confirming;
+    private IReadOnlyList<ShareMove> moves = [];
     private bool stale;
     private Candidate? candidate;
     private DateOnly day;
@@ -160,6 +165,8 @@ else if (unit is not null)
         {
             confirming = true;
             secret = Confirmations.Protect(candidate.Password);
+            moves = await Database.MovesOfAsync(Id, tenantChange: true,
+                async () => await Registry.ChangeTenantAsync(unit, await Registry.SaveAsync(candidate), day));
             return;
         }
 

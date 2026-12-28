@@ -49,6 +49,10 @@ else if (unit is not null && change is not null)
                     <p><bdi>@recorded.Name</bdi> @NoAccess</p>
                 }
             }
+            @foreach (var move in moves)
+            {
+                <p><ShareMoveText Move="move" /></p>
+            }
         </div>
 
         <form method="post" @formname="undo" @onsubmit="UndoAsync">
@@ -93,6 +97,10 @@ else if (unit is not null && change is not null)
             else
             {
                 <p>آغاز دوره از @HandoverDate.Show(change.Date) به @HandoverDate.Show(day) می‌رود.</p>
+            }
+            @foreach (var move in moves)
+            {
+                <p><ShareMoveText Move="move" /></p>
             }
         </div>
 
@@ -207,6 +215,7 @@ else if (unit is not null && change is not null)
     // The person of the period the last change began or ended.
     private Resident? recorded;
     private bool confirming;
+    private IReadOnlyList<ShareMove> moves = [];
     // The form a stale confirmation was sent from.
     private string? staleForm;
     private bool confirmingUndo;
@@ -347,23 +356,25 @@ else if (unit is not null && change is not null)
             confirming = true;
             secret = candidate is null ? null : Confirmations.Protect(candidate.Password);
             losesAccess = !HoldsAnotherPart(recorded!.Id);
+            // A wrong person is put right first: only what the date moves is named, with the right one.
+            moves = await Database.MovesOfAsync(Id, tenantChange: !ownerSide,
+                change: () => day == change.Date ? Task.CompletedTask : ApplyAsync(null, day),
+                first: candidate is null ? null
+                    : async () => await ApplyAsync(await Registry.SaveAsync(candidate), change.Date));
             return;
         }
 
-        var person = candidate is null ? null : await Registry.SaveAsync(candidate);
-        if (ownerSide)
-        {
-            await Registry.CorrectOwnerAsync(unit, person, day);
-        }
-        else
-        {
-            await Registry.CorrectTenantAsync(unit, person, day);
-        }
-
+        await ApplyAsync(candidate is null ? null : await Registry.SaveAsync(candidate), day);
         Confirmations.Saved(Input.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo($"/manager/units/{Id}?saved=correction");
     }
+
+    private Task ApplyAsync(string? person, DateOnly date) => ownerSide
+        ? Registry.CorrectOwnerAsync(unit!, person, date)
+        : Registry.CorrectTenantAsync(unit!, person, date);
+
+    private Task UndoChangeAsync() => ownerSide ? Registry.UndoOwnerAsync(unit!) : Registry.UndoTenantAsync(unit!);
 
     private async Task UndoAsync()
     {
@@ -391,18 +402,11 @@ else if (unit is not null && change is not null)
         if (!saving)
         {
             DescribeUndo();
+            moves = await Database.MovesOfAsync(Id, tenantChange: !ownerSide, UndoChangeAsync);
             return;
         }
 
-        if (ownerSide)
-        {
-            await Registry.UndoOwnerAsync(unit);
-        }
-        else
-        {
-            await Registry.UndoTenantAsync(unit);
-        }
-
+        await UndoChangeAsync();
         Confirmations.Saved(Undo.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo($"/manager/units/{Id}?saved=undo");
