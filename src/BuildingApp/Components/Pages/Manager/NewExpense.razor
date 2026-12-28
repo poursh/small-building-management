@@ -4,6 +4,7 @@
 @inject AppDbContext Database
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject BillFiles Bills
 
 <PageHeader Title="هزینه تازه" Back="@ExpenseText.List" />
 
@@ -17,9 +18,9 @@
 }
 else
 {
-    @if (errors.Any)
+    @if (billError is not null || errors.Any)
     {
-        <div class="alert error" role="alert" tabindex="-1" autofocus>@UnitText.NotSaved</div>
+        <div class="alert error" role="alert" tabindex="-1" autofocus>@(billError is null ? UnitText.NotSaved : BillText.FormRefused)</div>
     }
     else if (previous is not null)
     {
@@ -29,13 +30,15 @@ else
         </div>
     }
 
-    <form method="post" @formname="expense" @onsubmit="SaveAsync" novalidate>
+    <form method="post" enctype="multipart/form-data" data-busy="در حال ذخیره…" @formname="expense" @onsubmit="SaveAsync" novalidate>
         <AntiforgeryToken />
         <input type="hidden" name="Input.Token" value="@token" />
 
         <ExpenseFields Input="Input!" Errors="errors" Categories="categories" Units="units" Owned="owned"
-                       FocusFirst="@(!errors.Any)"
+                       FocusFirst="@(!errors.Any && billError is null)"
                        StartDate="@(previous is null ? JalaliDate.Today(Clock).ToString() : HandoverDate.Show(previous.Date))" />
+        <BillField Error="@billError" Again="chosen" />
+        <BillUploading />
 
         <button type="submit" class="button primary">ذخیره</button>
         <button type="submit" name="Input.Next" value="true" class="button secondary">ذخیره و ثبت بعدی</button>
@@ -51,6 +54,16 @@ else
     private ExpenseEntry? previous;
     private string? previousCategory;
     private ExpenseErrors errors = ExpenseErrors.None;
+    private string? billError;
+    // A file was chosen on a form that was not saved.
+    private bool chosen;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    /// <summary>The form that was sent was too large to be read.</summary>
+    [SupplyParameterFromQuery]
+    private string? TooLarge { get; set; }
 
     [SupplyParameterFromForm(FormName = "expense")]
     private ExpenseInput? Input { get; set; }
@@ -63,6 +76,7 @@ else
     {
         // A sent form keeps its token; a fresh one gets its own.
         var sent = Input is not null;
+        billError = !sent && TooLarge == "true" ? BillFiles.TooLarge : null;
         Input ??= new();
         token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
         units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
@@ -96,8 +110,18 @@ else
 
         var values = Input!.Read(categories, units, Clock);
         errors = values.Errors;
-        if (errors.Any)
+        var file = BillFiles.Chosen(HttpContext.Request);
+        chosen = file is not null;
+        billError = file is null ? null : await BillFiles.RefusalAsync(file);
+        if (errors.Any || billError is not null)
         {
+            return;
+        }
+
+        var bill = file is null ? null : await Bills.SaveAsync(file);
+        if (bill?.Error is not null)
+        {
+            billError = bill.Error;
             return;
         }
 
@@ -106,9 +130,13 @@ else
             : ExpenseSplit.Shared(
                 values.Amount, units.ToDictionary(u => u.Id, u => u.Weight), [.. units.Select(u => u.Id)]);
         var expense = values.Entry(split, key);
+        expense.Bill = bill?.Name;
         Database.Expenses.Add(expense);
-        await Database.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await Bills.KeepIfSavedAsync(bill?.Name, async () =>
+        {
+            await Database.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
         Leave(expense);
     }
 
