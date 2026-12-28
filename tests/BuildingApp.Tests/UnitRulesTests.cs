@@ -37,7 +37,6 @@ public class UnitRulesTests
     [InlineData("واحد \u200C\u200Cب", "واحد ب")]
     [InlineData("انب\u0640\u0640ار", "انبار")] // Tatweel only stretches a word.
     [InlineData("انب\u200Dار", "انبار")]
-    [InlineData("انب\u034F\uFE0Fار", "انبار")]
     [InlineData("\u0627\u0653ب", "\u0622ب")] // Alef and a separate maddah.
     [InlineData("\u0627\u200B\u0653ب", "\u0622ب")]
     [InlineData("مستو\u0649", "مستو\u06CC")] // Alef maksura looks like the Persian yeh.
@@ -52,15 +51,79 @@ public class UnitRulesTests
     [Theory]
     [InlineData("نیم\u200Cطبقه", "نیمطبقه", true)]
     [InlineData("a1", "A1", true)]
-    [InlineData("é", "É", true)]
     [InlineData("1 2", "12", false)]
     [InlineData("نیم طبقه", "نیم\u200Cطبقه", false)]
     public void Two_spellings_are_one_number_when_their_keys_match(string first, string second, bool same) =>
         Assert.Equal(same, UnitNumber.Key(UnitNumber.Normalize(first)) == UnitNumber.Key(UnitNumber.Normalize(second)));
 
-    [Fact]
-    public void Text_that_is_not_valid_Unicode_is_still_read() =>
-        Assert.EndsWith("3", UnitNumber.Normalize("\uD800\uFFFE\uFFFF3"));
+    [Theory]
+    [InlineData("پارکینگ")]
+    [InlineData("نیم\u200Cطبقه")]
+    [InlineData("مغازه ۲")]
+    [InlineData("B-1")]
+    [InlineData("۱/۲")]
+    [InlineData("(الف)")]
+    [InlineData("A.2 (b)")]
+    [InlineData("ءآأإؤئابپتث")] // The whole alphabet, in three parts.
+    [InlineData("جچحخدذرزژسشص")]
+    [InlineData("ضطظعغفقکگلم")]
+    [InlineData("ن و ه ة ی ي ك ى")]
+    [InlineData("abcdefghijklm")]
+    [InlineData("NOPQRSTUVWXYZ")]
+    [InlineData("۰۱۲٣٤٥６７89")]
+    public void An_ordinary_number_or_name_is_accepted(string typed) =>
+        Assert.Equal(NumberProblem.None, UnitNumber.Check(UnitNumber.Normalize(typed)));
+
+    // Each beside an ordinary digit, so that only the character itself can be the reason.
+    [Theory]
+    [InlineData(0x3164)] // Hangul filler.
+    [InlineData(0x115F)] // Hangul choseong filler.
+    [InlineData(0x2800)] // Blank braille pattern.
+    [InlineData(0xE0100)] // Variation selector.
+    [InlineData(0x180B)] // Mongolian variation selector.
+    [InlineData(0x17B4)] // Khmer inherent vowel.
+    [InlineData(0x0001)]
+    [InlineData(0x034F)]
+    [InlineData(0xFE0F)]
+    [InlineData(0x2061)] // Invisible function application.
+    [InlineData(0xFFFE)]
+    [InlineData(0xD800)] // Half of a surrogate pair.
+    [InlineData(0x064E)] // Arabic vowel marks and other diacritics.
+    [InlineData(0x0651)]
+    [InlineData(0x0654)]
+    [InlineData(0x06C0)]
+    [InlineData(0x00E9)] // A letter of another alphabet.
+    [InlineData(0x0967)] // A digit of another script.
+    [InlineData('_')]
+    [InlineData('#')]
+    [InlineData(0x2013)] // A dash that is not the hyphen.
+    public void Any_other_character_is_refused(int character)
+    {
+        var text = character is >= 0xD800 and <= 0xDFFF
+            ? ((char)character).ToString()
+            : char.ConvertFromUtf32(character);
+
+        foreach (var typed in new[] { text + "3", "3" + text })
+        {
+            Assert.Equal(NumberProblem.NotAllowed, UnitNumber.Check(UnitNumber.Normalize(typed)));
+        }
+    }
+
+    [Theory]
+    [InlineData("", NumberProblem.Missing)]
+    [InlineData("-", NumberProblem.Missing)]
+    [InlineData("( / )", NumberProblem.Missing)]
+    [InlineData(".\u200C.", NumberProblem.Missing)]
+    [InlineData("123456789012345678901", NumberProblem.TooLong)]
+    public void A_number_needs_a_letter_or_digit_and_is_short(string typed, NumberProblem problem) =>
+        Assert.Equal(problem, UnitNumber.Check(UnitNumber.Normalize(typed)));
+
+    // A half-space is inside a word only between two letters.
+    [Theory]
+    [InlineData("(\u200Cالف\u200C)", "(الف)")]
+    [InlineData("ب\u200C-\u200Cج", "ب-ج")]
+    public void A_half_space_beside_a_sign_is_dropped(string typed, string stored) =>
+        Assert.Equal(stored, UnitNumber.Normalize(typed));
 
     [Theory]
     [InlineData("1", "1")]

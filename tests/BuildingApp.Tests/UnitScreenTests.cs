@@ -206,6 +206,50 @@ public class UnitScreenTests
             .ExecuteSqlRawAsync("ALTER TABLE Units RENAME TO Elsewhere");
     }
 
+    [Theory]
+    [InlineData("\u3164")]
+    [InlineData("\u115F")]
+    [InlineData("\u2800")]
+    [InlineData("\U000E0100")]
+    [InlineData("\u180B")]
+    [InlineData("\u17B4")]
+    [InlineData("\u0001")]
+    [InlineData("\u064E")]
+    public async Task A_number_with_another_character_is_not_saved(string character)
+    {
+        const string message = "فقط حرف، رقم، فاصله و نشانه‌های - / . ( ) پذیرفته می‌شود.";
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("3", 1m));
+
+        var added = await TestApp.Read(await Add(client, "3" + character, "1"));
+        var renamed = await TestApp.Read(await Rename(client, (await Units(app))[0].Id, "4" + character));
+
+        Assert.Contains(message, added);
+        Assert.Contains(message, renamed);
+        Assert.Equal("3", Assert.Single(await Units(app)).Number);
+    }
+
+    // Without an isolate, a right-to-left page shows the parts of such a name in another order.
+    [Theory]
+    [InlineData("1-2", "\u2068۱-۲\u2069")]
+    [InlineData("1 2", "\u2068۱ ۲\u2069")]
+    [InlineData("B-1", "\u2068B-۱\u2069")]
+    [InlineData("(الف)", "\u2068(الف)\u2069")]
+    public async Task A_name_of_several_parts_is_isolated_and_read_in_its_own_direction(string number, string shown)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, (number, 1m));
+        var id = (await Units(app))[0].Id;
+
+        Assert.Contains($"واحد {shown}<", await Page(client, List));
+        var detail = await Page(client, $"{List}/{id}");
+        Assert.Contains($"<h1>واحد {shown}</h1>", detail);
+        Assert.Matches("<input[^>]*name=\"Rename.Number\"[^>]*dir=\"auto\"", detail);
+        Assert.Matches("<input[^>]*name=\"Input.Number\"[^>]*dir=\"auto\"", await Page(client, New));
+    }
+
     [Fact]
     public async Task The_database_itself_refuses_a_second_unit_with_the_same_number()
     {

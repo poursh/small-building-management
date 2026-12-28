@@ -13,7 +13,7 @@
 <form method="post" @formname="new-unit" @onsubmit="SubmitAsync" novalidate>
     <AntiforgeryToken />
 
-    <TextField Id="number" Name="Input.Number" Label="@UnitText.Numbers" Value="@Input!.Number"
+    <TextField Id="number" Name="Input.Number" Label="@UnitText.Numbers" Direction="auto" Value="@Input!.Number"
                Error="@numberError" />
     <TextField Id="weight" Name="Input.Weight" Label="@UnitText.Weights" InputMode="decimal"
                Value="@(submitted ? Input.Weight : UnitWeight.Format(1m))"

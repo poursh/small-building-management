@@ -44,7 +44,7 @@ else if (unit is not null)
     <form method="post" @formname="unit-number" @onsubmit="SaveNumberAsync" novalidate>
         <AntiforgeryToken />
 
-        <TextField Id="number" Name="Rename.Number" Label="@UnitText.Numbers"
+        <TextField Id="number" Name="Rename.Number" Label="@UnitText.Numbers" Direction="auto"
                    Value="@(numberSubmitted ? Rename!.Number : Digits.ToPersian(unit.Number))"
                    Error="@numberError" />
 

@@ -1,26 +1,44 @@
-using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace BuildingApp.Domain;
+
+/// <summary>Why a typed number or name of a unit is not accepted.</summary>
+public enum NumberProblem
+{
+    None,
+    Missing,
+    NotAllowed,
+    TooLong,
+}
 
 /// <summary>The number or name of a unit, and the order of the units.</summary>
 public static partial class UnitNumber
 {
     public const int MaxLength = 20;
 
+
+
     private const string HalfSpace = "\u200C";
+
+    // Written out, so that nothing unseen gets in with a Unicode category. ي, ك and ى are not
+    // here: they are folded to the Persian letters first.
+    private const string PersianLetters = "ءآأإؤئابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهةی";
+    private const string LatinLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    private const string Digits = "0123456789";
+    private const string Signs = "-/.()";
 
     /// <summary>
     /// The one spelling a typed number or name is stored and shown in, so that text which looks
-    /// the same is the same: composed letters and plain digits (NFKC), Latin digits, no invisible
-    /// characters or tatweel, single spaces, Persian yeh and kaf, and no leading zeros on a
-    /// number. A half-space is kept only inside a word.
+    /// the same is the same: composed letters and plain digits (NFKC), Latin digits, no paste
+    /// noise or tatweel, single spaces, Persian yeh and kaf, and no leading zeros on a number.
+    /// A half-space is kept only between two letters. Other characters stay, for
+    /// <see cref="Check"/> to refuse.
     /// </summary>
     public static string Normalize(string? typed)
     {
         // Composed again after the removal: an invisible character can keep a letter from its mark.
-        var composed = Visible(Visible(typed ?? "").Normalize(NormalizationForm.FormKC))
+        var composed = WithoutNoise(WithoutNoise(typed ?? "").Normalize(NormalizationForm.FormKC))
             .Normalize(NormalizationForm.FormKC);
         var letters = TypedText.Normalize(composed)
             .Replace('\u064A', '\u06CC')
@@ -32,6 +50,28 @@ public static partial class UnitNumber
         var text = Spaces().Replace(halfSpaced, " ").Trim();
 
         return IsNumber(text) ? WithoutLeadingZeros(text) : text;
+    }
+
+    /// <summary>What is wrong with a normalized number or name by itself.</summary>
+    public static NumberProblem Check(string number)
+    {
+        const string letters = PersianLetters + LatinLetters + Digits;
+        if (number.Length == 0)
+        {
+            return NumberProblem.Missing;
+        }
+
+        if (number.Any(c => !letters.Contains(c) && !Signs.Contains(c) && c != ' ' && c != HalfSpace[0]))
+        {
+            return NumberProblem.NotAllowed;
+        }
+
+        if (!number.Any(letters.Contains))
+        {
+            return NumberProblem.Missing;
+        }
+
+        return number.Length > MaxLength ? NumberProblem.TooLong : NumberProblem.None;
     }
 
     /// <summary>
@@ -54,24 +94,27 @@ public static partial class UnitNumber
             .ThenBy(id),
     ];
 
-    // Without tatweel and what is not drawn, other than the half-space. Reading by rune also
-    // replaces broken surrogates, which cannot be normalized.
-    private static string Visible(string text)
+    // What comes along unseen with copied text and can be left out without changing the name:
+    // direction marks, byte order mark, soft hyphen, zero width space and joiners, and tatweel,
+    // which only stretches a word.
+    private static string WithoutNoise(string text)
     {
-        var visible = new StringBuilder(text.Length);
+        var kept = new StringBuilder(text.Length);
+        // By rune, which turns half a surrogate pair into the replacement character.
         foreach (var rune in text.EnumerateRunes())
         {
-            var hidden = rune.Value is 0x0640 or 0x034F or (>= 0xFE00 and <= 0xFE0F)
-                // Noncharacters, which cannot be normalized either.
-                || (rune.Value & 0xFFFE) == 0xFFFE || rune.Value is >= 0xFDD0 and <= 0xFDEF
-                || (rune.Value != HalfSpace[0] && Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format);
-            if (!hidden)
+            if (rune.Value is 0x00AD or 0x061C or 0x0640 or 0x200B or 0x200D or 0x200E or 0x200F
+                or (>= 0x202A and <= 0x202E) or 0x2060 or (>= 0x2066 and <= 0x2069) or 0xFEFF)
             {
-                visible.Append(rune.ToString());
+                continue;
             }
+
+            // A noncharacter cannot be normalized; it is refused like the replacement character.
+            var broken = (rune.Value & 0xFFFE) == 0xFFFE || rune.Value is >= 0xFDD0 and <= 0xFDEF;
+            kept.Append((broken ? Rune.ReplacementChar : rune).ToString());
         }
 
-        return visible.ToString();
+        return kept.ToString();
     }
 
     private static bool IsNumber(string text) => text.Length > 0 && text.All(char.IsAsciiDigit);
@@ -82,8 +125,8 @@ public static partial class UnitNumber
     [GeneratedRegex("\u200C{2,}")]
     private static partial Regex RepeatedHalfSpaces();
 
-    // At an end, or beside a space or a digit, a half-space changes nothing that is seen.
-    [GeneratedRegex(@"(?<![^\s\d])\u200C|\u200C(?![^\s\d])")]
+    // Anywhere but between two letters, a half-space is not inside a word.
+    [GeneratedRegex(@"(?<!\p{L})\u200C|\u200C(?!\p{L})")]
     private static partial Regex LooseHalfSpaces();
 
     [GeneratedRegex(@"\s+")]
