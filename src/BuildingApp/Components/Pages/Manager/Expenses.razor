@@ -56,10 +56,27 @@ else
                             {
                                 <span class="detail"><bdi>@row.Description</bdi></span>
                             }
+                            @if (row.Corrected)
+                            {
+                                <span class="detail">اصلاح شد</span>
+                            }
+                            @if (row.Replaces)
+                            {
+                                <span class="detail">جایگزین یک هزینه لغوشده</span>
+                            }
                         </span>
                         <span class="amount">
                             <strong>@ExpenseText.Amount(row.Amount)</strong>
-                            <span class="detail">@ExpenseText.Status(row.Paid)</span>
+                            <span class="detail">
+                                @if (row.Cancelled)
+                                {
+                                    <text><span aria-hidden="true">✕</span> @ExpenseText.Cancelled</text>
+                                }
+                                else
+                                {
+                                    @ExpenseText.Status(row.Paid)
+                                }
+                            </span>
                         </span>
                     </a>
                 </li>
@@ -101,11 +118,14 @@ else
                 .ToList();
             var categories = Database.ExpenseCategories.ToDictionary(category => category.Id, category => category.Name);
             var units = Database.Units.ToDictionary(unit => unit.Id, unit => unit.Number);
+            var corrected = Database.Expenses.Where(expense => expense.ReplacesId != null)
+                .Select(expense => expense.ReplacesId!.Value).ToHashSet();
 
             rows = [.. expenses.Select(expense => new Row(
                 expense.Id, categories[expense.CategoryId], JalaliDate.FromDateOnly(expense.Date), expense.Kind,
                 expense.Shares is [{ Weight: null } only] ? UnitText.Name(units[only.UnitId]) : "همه واحدها",
-                expense.Description, expense.Amount, expense.Paid))];
+                expense.Description, expense.Amount, expense.Paid, expense.CancelledOn is not null,
+                corrected.Contains(expense.Id), expense.ReplacesId is not null))];
         }
         catch (DbException exception)
         {
@@ -115,5 +135,5 @@ else
 
     private sealed record Row(
         int Id, string Category, JalaliDate Date, AccountKind Kind, string Scope, string? Description, long Amount,
-        bool Paid);
+        bool Paid, bool Cancelled, bool Corrected, bool Replaces);
 }

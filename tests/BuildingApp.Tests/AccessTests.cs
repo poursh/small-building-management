@@ -27,6 +27,8 @@ public class AccessTests
         ["/manager/expenses"] = (Refused, Ok, Ok),
         ["/manager/expenses/new"] = (Refused, Ok, Ok),
         ["/manager/expenses/{Id:int}"] = (Refused, Ok, Ok),
+        ["/manager/expenses/{Id:int}/cancel"] = (Refused, Ok, Ok),
+        ["/manager/expenses/{Id:int}/correct"] = (Refused, Ok, Ok),
         ["/manager/payments"] = (Refused, Ok, Ok),
         ["/manager/units"] = (Refused, Ok, Ok),
         ["/manager/units/new"] = (Refused, Ok, Ok),

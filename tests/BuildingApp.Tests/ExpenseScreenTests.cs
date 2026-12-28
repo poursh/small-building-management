@@ -385,7 +385,6 @@ public class ExpenseScreenTests
             Assert.Contains(part, before);
         }
 
-        Assert.DoesNotContain("<button", before);
         Assert.DoesNotContain("<nav", before);
         Assert.Equal(
             [("واحد ۳", $"{SettingsWorld.OwnerName} (مالک)", "۵۰۱ ریال"), ("واحد ۵", "مالک ثبت نشده", "۵۰۰ ریال")],
