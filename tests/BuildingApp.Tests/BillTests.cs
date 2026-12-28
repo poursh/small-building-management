@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using BuildingApp.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BuildingApp.Tests;
 
@@ -198,6 +199,109 @@ public class BillTests
         Assert.Contains("قبض بارگذاری نشد.", html);
         Assert.Contains($">{TooLarge}</p>", html);
         Assert.Empty(Directory.GetFiles(Path.Combine(app.DataFolder, "bills")));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("wrong")]
+    public async Task An_oversized_form_without_the_right_antiforgery_token_is_refused(string? token)
+    {
+        await using var app = new TestApp(kestrel: true);
+        var manager = await Manager(app);
+        var fields = Hidden(Upload(await manager.GetStringAsync(New)), ExpenseScreenTests.Fields(amount: "100"));
+        fields.Remove("__RequestVerificationToken");
+        if (token is not null)
+        {
+            fields["__RequestVerificationToken"] = token;
+        }
+
+        var response = await Post(manager, New, "", fields, "bill.pdf", new byte[31_000_000]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("صفحه", await TestApp.Read(response));
+        await NothingStored(app);
+    }
+
+    [Theory]
+    [InlineData(TestApp.Resident, HttpStatusCode.Forbidden)]
+    [InlineData("", HttpStatusCode.Found)]
+    public async Task An_oversized_form_of_someone_who_is_not_a_manager_is_refused(
+        string visitor, HttpStatusCode expected)
+    {
+        await using var app = new TestApp(kestrel: true);
+        await Manager(app);
+        var client = visitor.Length == 0 ? app.Client() : await app.SignedIn(visitor);
+        // The body is only sent when the server asks for it.
+        client.DefaultRequestHeaders.ExpectContinue = true;
+
+        var response = await Post(client, New, "", new() { ["_handler"] = "expense" }, "bill.pdf",
+            new byte[31_000_000]);
+
+        Assert.Equal(expected, response.StatusCode);
+        await NothingStored(app);
+    }
+
+    [Theory]
+    // Cut off: no closing boundary.
+    [InlineData("--edge\r\nContent-Disposition: form-data; name=\"Input.File\"; filename=\"a.pdf\"\r\n\r\n", "")]
+    // Headers of a part longer than any browser writes.
+    [InlineData("--edge\r\nX-Long: ", "\r\n--edge--\r\n")]
+    // No part at all where the boundary says there are parts.
+    [InlineData("", "")]
+    public async Task A_broken_oversized_body_is_refused(string start, string end)
+    {
+        await using var app = new TestApp(kestrel: true);
+        var manager = await Manager(app);
+        var bytes = Encoding.ASCII.GetBytes(start + new string('a', 31_000_000) + end);
+        var body = new ByteArrayContent(bytes);
+        body.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=edge");
+
+        var response = await manager.PostAsync(New, body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await NothingStored(app);
+    }
+
+    [Theory]
+    [InlineData("same")]
+    [InlineData("other")]
+    public async Task An_oversized_form_with_more_parts_than_any_form_has_is_refused(string names)
+    {
+        await using var app = new TestApp(kestrel: true);
+        var manager = await Manager(app);
+        var page = Upload(await manager.GetStringAsync(New));
+        var body = new MultipartFormDataContent();
+        foreach (var (key, value) in Hidden(page, ExpenseScreenTests.Fields(amount: "100")))
+        {
+            body.Add(new StringContent(value), $"\"{key}\"");
+        }
+
+        for (var part = 0; part < 200; part++)
+        {
+            body.Add(new StringContent("x"), names == "same" ? "extra" : $"extra{part}");
+        }
+
+        body.Add(new ByteArrayContent(new byte[31_000_000]), "\"Input.File\"", "bill.pdf");
+
+        var response = await manager.PostAsync(New, body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await NothingStored(app);
+    }
+
+    [Fact]
+    public async Task A_body_larger_than_the_application_reads_is_refused()
+    {
+        await using var app = new TestApp(kestrel: true);
+        var manager = await Manager(app);
+        var page = Upload(await manager.GetStringAsync(New));
+        manager.DefaultRequestHeaders.ExpectContinue = true;
+
+        var response = await Post(manager, New, page, ExpenseScreenTests.Fields(amount: "100"), "bill.pdf",
+            new byte[110_000_000]);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+        await NothingStored(app);
     }
 
     [Fact]
@@ -543,6 +647,30 @@ public class BillTests
         Assert.Equal(Pdf, await client.GetByteArrayAsync(Address(1)));
     }
 
+    private static async Task<HttpClient> Manager(TestApp app)
+    {
+        var manager = await app.SignedIn(TestApp.Manager);
+        await UnitScreenTests.Seed(app, ("1", 1m));
+        return manager;
+    }
+
+    private static Dictionary<string, string> Hidden(string form, Dictionary<string, string> fields)
+    {
+        foreach (Match hidden in Regex.Matches(form, "<input type=\"hidden\" name=\"([^\"]+)\" value=\"([^\"]*)\""))
+        {
+            fields[hidden.Groups[1].Value] = WebUtility.HtmlDecode(hidden.Groups[2].Value);
+        }
+
+        return fields;
+    }
+
+    private static async Task NothingStored(TestApp app)
+    {
+        using var scope = app.Factory.Services.CreateScope();
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<AppDbContext>().Expenses.ToListAsync());
+        Assert.Empty(Directory.GetFiles(Path.Combine(app.DataFolder, "bills")));
+    }
+
     private static string Address(int expense) => $"/expenses/{expense}/bill";
 
     private static byte[] Content(string extension) => extension switch
@@ -605,12 +733,8 @@ public class BillTests
         byte[] content)
     {
         var body = new MultipartFormDataContent();
-        var all = new Dictionary<string, string>(fields);
         var form = page.Contains("<form") && page.Contains("multipart/form-data") ? Upload(page) : page;
-        foreach (Match hidden in Regex.Matches(form, "<input type=\"hidden\" name=\"([^\"]+)\" value=\"([^\"]*)\""))
-        {
-            all[hidden.Groups[1].Value] = WebUtility.HtmlDecode(hidden.Groups[2].Value);
-        }
+        var all = Hidden(form, new(fields));
 
         foreach (var (key, value) in all)
         {
