@@ -12,6 +12,14 @@
 }
 else
 {
+    var missing = (balancesSaved ? 0 : 1) + (payment is null ? 1 : 0);
+    @if (missing > 0)
+    {
+        <div class="alert info">
+            <p>@(missing == 2 ? "دو" : "یک") مورد هنوز کامل نشده است.</p>
+        </div>
+    }
+
     <ul class="list">
         <li>
             <a class="list-row" href="/manager/settings/categories">
@@ -22,17 +30,61 @@ else
                 <span class="action">باز کردن <span aria-hidden="true">‹</span></span>
             </a>
         </li>
+        <li>
+            <a class="list-row" href="@OpeningBalanceText.Address">
+                <span>
+                    <strong>@OpeningBalanceText.Title</strong>
+                    @if (balancesSaved)
+                    {
+                        <span class="detail">ثبت شده تا پایان آبان ۱۴۰۵</span>
+                    }
+                    else
+                    {
+                        <span class="detail warning">ثبت نشده</span>
+                    }
+                </span>
+                <span class="action">باز کردن <span aria-hidden="true">‹</span></span>
+            </a>
+        </li>
+        <li>
+            <a class="list-row" href="/manager/settings/payment-instructions">
+                <span>
+                    <strong>روش پرداخت</strong>
+                    @if (payment is null)
+                    {
+                        <span class="detail warning">ثبت نشده</span>
+                    }
+                    else if (payment.CardHolder is null)
+                    {
+                        <span class="detail">ثبت شده</span>
+                    }
+                    else
+                    {
+                        <span class="detail">کارت به نام <bdi>@payment.CardHolder</bdi></span>
+                    }
+                </span>
+                <span class="action">باز کردن <span aria-hidden="true">‹</span></span>
+            </a>
+        </li>
     </ul>
 }
 
 @code {
-    // How many categories there are; null when they could not be read.
+    // How many categories there are; null when the settings could not be read.
     private int? categories;
+    private bool balancesSaved;
+    // Null while there are no payment instructions.
+    private Instructions? payment;
 
     protected override void OnInitialized()
     {
         try
         {
+            balancesSaved = Database.Value(BuildingSettings.OpeningFundKey) is not null;
+            var text = Database.Value(BuildingSettings.PaymentTextKey);
+            var card = Database.Value(BuildingSettings.CardNumberKey);
+            var name = Database.Value(BuildingSettings.CardHolderKey);
+            payment = text is null && card is null && name is null ? null : new(card is null ? null : name);
             categories = Database.ExpenseCategories.Count();
         }
         catch (DbException exception)
@@ -40,4 +92,7 @@ else
             Log.LogError(exception, "The settings could not be read.");
         }
     }
+
+    /// <param name="CardHolder">Null without a card.</param>
+    private sealed record Instructions(string? CardHolder);
 }

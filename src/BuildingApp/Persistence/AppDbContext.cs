@@ -20,6 +20,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
 
+    public DbSet<OpeningBalance> OpeningBalances => Set<OpeningBalance>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -51,6 +53,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             holding.HasIndex(h => new { h.UnitId, h.Kind }).IsUnique().HasFilter("\"Until\" IS NULL");
             holding.ToTable(table => table.HasCheckConstraint("CK_Holdings_Period",
                 $"\"From\" >= '{booksStart}' AND (\"Until\" IS NULL OR \"Until\" > \"From\")"));
+        });
+        modelBuilder.Entity<OpeningBalance>(balance =>
+        {
+            balance.HasKey(b => b.HoldingId);
+            balance.HasOne<Holding>().WithOne().HasForeignKey<OpeningBalance>(b => b.HoldingId)
+                .OnDelete(DeleteBehavior.Restrict);
+            balance.ToTable(table => table.HasCheckConstraint("CK_OpeningBalances_Amount", "\"Amount\" <> 0"));
         });
         modelBuilder.Entity<IdentityRole>().HasData(Role(RoleNames.Manager), Role(RoleNames.Resident));
     }

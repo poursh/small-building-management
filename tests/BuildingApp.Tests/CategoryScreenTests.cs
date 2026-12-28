@@ -51,7 +51,7 @@ public class CategoryScreenTests
     }
 
     [Fact]
-    public async Task The_settings_index_has_one_row_with_the_real_count()
+    public async Task The_settings_index_shows_the_real_count()
     {
         await using var app = new TestApp();
         var client = await app.SignedIn(TestApp.Manager);
@@ -64,7 +64,6 @@ public class CategoryScreenTests
         Assert.Contains("دسته‌های هزینه", html);
         Assert.Contains("۱۲ دسته", html);
         Assert.Contains("باز کردن <span aria-hidden=\"true\">‹</span>", html);
-        Assert.Single(Regex.Matches(html, "class=\"list-row\""));
         Assert.Matches("href=\"/manager/settings\" aria-current=\"page\"", html);
         Assert.DoesNotContain("این بخش هنوز آماده نیست.", html);
 
