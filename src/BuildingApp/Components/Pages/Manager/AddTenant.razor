@@ -32,15 +32,19 @@ else if (unit is not null)
             <dd><bdi>@owner!.Name</bdi></dd>
         </dl>
         <div class="card consequences">
+            @if (after!.GiverBalance != 0)
+            {
+                <p>@(after.GiverBalance < 0 ? "بدهی" : "بستانکاری") قبلی نزد <bdi>@owner.Name</bdi> می‌ماند.</p>
+            }
             <p>حساب ماهانه @UnitText.Name(unit.Number) از این تاریخ به نام <bdi>@candidate.Name</bdi> است.</p>
             <p>حساب عمرانی با <bdi>@owner.Name</bdi> می‌ماند.</p>
             <p>آنچه پیش از این تاریخ است به نام مستأجر تازه نمی‌رود.</p>
-            <p>مستأجر تازه با مانده صفر شروع می‌کند.</p>
             @foreach (var move in moves)
             {
                 <p><ShareMoveText Move="move" /></p>
             }
         </div>
+        <BalancesAfterCard After="after" />
 
         <form method="post" @formname="tenant" @onsubmit="SubmitAsync">
             <AntiforgeryToken />
@@ -73,6 +77,10 @@ else if (unit is not null)
                        Value="@(Input!.Date ?? JalaliDate.Today(Clock).ToString())"
                        Help="@($"روزی که واحد تحویل مستأجر شد. اگر از آغاز ثبت‌ها در واحد است، {HandoverDate.Show(Holding.BooksStart)} بنویسید.")"
                        Error="@dateError" />
+            @if (blocked is not null)
+            {
+                <PaymentBlockedLink Blocked="blocked" />
+            }
             @if (balanceRefused)
             {
                 <p class="field-help">اگر مستأجر از آغاز ثبت‌ها در واحد بوده است: اول مانده ماهانه @UnitText.Name(unit.Number) را صفر کنید، مستأجر را ثبت کنید و سپس مانده را دوباره وارد کنید.</p>
@@ -99,6 +107,8 @@ else if (unit is not null)
     private string? dateError;
     // The owner's period that this date would remove has an opening balance.
     private bool balanceRefused;
+    private PaymentBlockedException? blocked;
+    private BalancesAfter? after;
 
     [Parameter]
     public int Id { get; set; }
@@ -163,17 +173,50 @@ else if (unit is not null)
 
         if (!saving)
         {
-            confirming = true;
             secret = Confirmations.Protect(candidate.Password);
-            moves = await Database.MovesOfAsync(Id, tenantChange: true,
-                async () => await Registry.ChangeTenantAsync(unit, await Registry.SaveAsync(candidate), day));
+            var tenant = "";
+            try
+            {
+                moves = await Database.MovesOfAsync(Id, tenantChange: true,
+                    async () => await Registry.ChangeTenantAsync(unit, tenant = await Registry.SaveAsync(candidate), day),
+                    look: () =>
+                    {
+                        var ledger = new UnitLedger(Database, Id);
+                        after = new(AccountKind.Monthly, owner!.Name, ledger.Balance(owner.Id, AccountKind.Monthly),
+                            candidate.Name, ledger.Balance(tenant, AccountKind.Monthly));
+                    });
+                confirming = true;
+            }
+            catch (PaymentBlockedException refused)
+            {
+                Refuse(refused);
+            }
+
             return;
         }
 
-        await Registry.ChangeTenantAsync(unit, await Registry.SaveAsync(candidate), day);
+        try
+        {
+            await Registry.ChangeTenantAsync(unit, await Registry.SaveAsync(candidate), day);
+        }
+        catch (PaymentBlockedException refused)
+        {
+            await transaction.RollbackAsync();
+            Database.ChangeTracker.Clear();
+            Refuse(refused);
+            return;
+        }
+
         Confirmations.Saved(Input.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo(Saved);
+    }
+
+    // The owner's period that this date would remove has a payment.
+    private void Refuse(PaymentBlockedException refused)
+    {
+        blocked = refused;
+        dateError = PaymentText.DateRefused(Database.PayerName(refused), refused, day);
     }
 
     // A tenant from the first day of the records replaces the owner's period, which must stay when

@@ -103,7 +103,10 @@ internal sealed class SettingsWorld : IAsyncDisposable
     public async Task Change(
         string address, string date, string name = "", string phone = "", bool noNew = false)
     {
-        var response = await Save(address, await Review(address, date, name, phone, noNew));
+        var review = await Review(address, date, name, phone, noNew);
+        // A refused form saves nothing, and sending it again redirects as a save does.
+        Assert.Contains("name=\"Input.Step\" value=\"save\"", review);
+        var response = await Save(address, review);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
     }
 
