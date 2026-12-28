@@ -292,6 +292,11 @@ input {
         color: var(--primary);
     }
 
+/* The heading of a further part of a page, such as the owner of a unit. */
+h2.section {
+    margin-top: 2rem;
+}
+
 /* A second form on a page, set apart from the first. */
 form + form {
     margin-top: 2rem;

@@ -7,6 +7,7 @@ public static class UnitText
 {
     public const string Numbers = "شماره واحد";
     public const string Weights = "وزن سهم";
+    public const string NotSaved = "ذخیره نشد. موارد زیر را درست کنید.";
 
     public static string Name(string number) => $"واحد {Isolated(Digits.ToPersian(number), number)}";
 

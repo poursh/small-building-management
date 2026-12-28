@@ -1,4 +1,7 @@
 using System.Net;
+using BuildingApp.Domain;
+using BuildingApp.Persistence;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Endpoints;
 using Microsoft.AspNetCore.Routing;
@@ -26,6 +29,10 @@ public class AccessTests
         ["/manager/units"] = (Refused, Ok, Ok),
         ["/manager/units/new"] = (Refused, Ok, Ok),
         ["/manager/units/{Id:int}"] = (Refused, Ok, Ok),
+        ["/manager/units/{Id:int}/owner"] = (Refused, Ok, Ok),
+        ["/manager/units/{Id:int}/tenant"] = (Refused, Ok, Ok),
+        ["/manager/units/{Id:int}/people/{PersonId}/password"] = (Refused, Ok, Ok),
+        ["/manager/units/{Id:int}/people/{PersonId}/edit"] = (Refused, Ok, Ok),
         ["/manager/settings"] = (Refused, Ok, Ok),
         ["/not-found"] = (Ok, Ok, Ok),
         ["/Error"] = (Ok, Ok, Ok),
@@ -149,14 +156,34 @@ public class AccessTests
         Assert.Equal(["/Error", "/not-found", "/sign-in"], openPages.Order(StringComparer.Ordinal));
     }
 
-    private static string Asked(string pattern) => pattern.Replace("{Id:int}", "1");
+    // Unit 1 has an owner, unit 2 has none, so that every page has something to show.
+    private static string Asked(string pattern) => pattern
+        .Replace("{Id:int}", pattern.EndsWith("/owner") ? "2" : "1")
+        .Replace("{PersonId}", Sample);
+
+    private const string Sample = "sample-person";
+
+    private static async Task SeedOwner(TestApp app)
+    {
+        using var scope = app.Factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        database.Users.Add(new IdentityUser { Id = Sample, UserName = "09120000011", SecurityStamp = Sample });
+        database.People.Add(new Person { Id = Sample, Name = "سارا نمونه" });
+        foreach (var kind in new[] { AccountKind.Monthly, AccountKind.Project })
+        {
+            database.Holdings.Add(new Holding { UnitId = 1, Kind = kind, PersonId = Sample, From = Holding.BooksStart });
+        }
+
+        await database.SaveChangesAsync();
+    }
 
     private static async Task Gets(string visitor, string address, HttpStatusCode expected)
     {
         await using var app = new TestApp();
         var client = visitor == SignedOut ? app.Client() : await app.SignedIn(visitor);
         // The first unit, so that the page of one unit has a unit to show.
-        await UnitScreenTests.Seed(app, ("1", 1m));
+        await UnitScreenTests.Seed(app, ("1", 1m), ("2", 1m));
+        await SeedOwner(app);
 
         var response = await client.GetAsync(Asked(address));
 

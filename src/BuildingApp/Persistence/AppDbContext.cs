@@ -13,6 +13,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<Unit> Units => Set<Unit>();
 
+    public DbSet<Person> People => Set<Person>();
+
+    public DbSet<Holding> Holdings => Set<Holding>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -24,6 +28,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             // Whole hundredths: SQLite has no exact decimal type.
             unit.Property(u => u.Weight).HasConversion(
                 weight => (long)(weight * 100), hundredths => hundredths / 100m);
+        });
+        modelBuilder.Entity<Person>()
+            .HasOne<IdentityUser>().WithOne().HasForeignKey<Person>(person => person.Id)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Holding>(holding =>
+        {
+            holding.HasOne<Unit>().WithMany().HasForeignKey(h => h.UnitId).OnDelete(DeleteBehavior.Restrict);
+            holding.HasOne<Person>().WithMany().HasForeignKey(h => h.PersonId).OnDelete(DeleteBehavior.Restrict);
+            // One current holder for each account of a unit.
+            holding.HasIndex(h => new { h.UnitId, h.Kind }).IsUnique().HasFilter("\"Until\" IS NULL");
+            holding.ToTable(table => table.HasCheckConstraint("CK_Holdings_Period",
+                $"\"From\" >= '{Holding.BooksStart:yyyy-MM-dd}' AND (\"Until\" IS NULL OR \"Until\" > \"From\")"));
         });
         modelBuilder.Entity<IdentityRole>().HasData(Role(RoleNames.Manager), Role(RoleNames.Resident));
     }

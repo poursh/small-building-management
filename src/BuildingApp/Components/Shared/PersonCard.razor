@@ -1,0 +1,11 @@
+<dl class="card">
+    <dt>نام</dt>
+    <dd><bdi>@Person.Name</bdi></dd>
+    <dt>موبایل</dt>
+    <dd><bdi dir="ltr">@Digits.ToPersian(Person.Phone)</bdi></dd>
+</dl>
+
+@code {
+    [Parameter, EditorRequired]
+    public Resident Person { get; set; } = null!;
+}

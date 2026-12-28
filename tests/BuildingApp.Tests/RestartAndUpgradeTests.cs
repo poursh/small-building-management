@@ -76,4 +76,25 @@ public class RestartAndUpgradeTests
         database.ChangeTracker.Clear();
         Assert.Equal(1.25m, (await database.Units.SingleAsync()).Weight);
     }
+
+    [Fact]
+    public async Task A_data_folder_from_before_residents_is_upgraded_and_keeps_its_units()
+    {
+        using var folder = new TempFolder();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite($"Data Source={Path.Combine(folder.Path, "building.db")}").Options;
+        await using (var old = new AppDbContext(options))
+        {
+            await old.GetService<IMigrator>().MigrateAsync("20261228065259_AddUnits");
+            await old.Database.ExecuteSqlRawAsync("INSERT INTO Units (Number, Key, Weight) VALUES ('3', '3', 150)");
+        }
+
+        await using var app = new AppFactory(folder.Path);
+        using var scope = app.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var unit = await database.Units.SingleAsync();
+        Assert.Equal(("3", 1.5m, false), (unit.Number, unit.Weight, unit.IsEmpty));
+        Assert.Empty(await database.Holdings.ToListAsync());
+    }
 }

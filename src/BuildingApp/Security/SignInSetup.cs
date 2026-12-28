@@ -53,6 +53,9 @@ public static class SignInSetup
                 return Task.CompletedTask;
             };
         });
+        // The account is read again at each request, so that a new password or number ends its
+        // other sessions at once, and a new role applies at once.
+        services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
         services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
 
         // Every address needs a signed-in user unless it says otherwise.

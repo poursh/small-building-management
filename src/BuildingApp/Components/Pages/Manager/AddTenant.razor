@@ -1,0 +1,77 @@
+@page "/manager/units/{Id:int}/tenant"
+@using BuildingApp.Persistence
+@inject AppDbContext Database
+@inject ResidentRegistry Registry
+@inject NavigationManager Navigation
+
+@if (unit is not null)
+{
+    <PageHeader Title="@($"افزودن مستأجر · {UnitText.Name(unit.Number)}")" Back="@($"/manager/units/{Id}")" />
+
+    @if (errors.Any)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>@UnitText.NotSaved</div>
+    }
+
+    <form method="post" @formname="tenant" @onsubmit="SubmitAsync" novalidate>
+        <AntiforgeryToken />
+
+        <h2>مستأجر تازه</h2>
+        <p class="field-help">مستأجر از @JalaliDate.FromDateOnly(Holding.BooksStart) ثبت می‌شود.</p>
+        <PersonFields Name="@Input!.Name" Phone="@Input.Phone" Errors="errors" />
+
+        <button type="submit" class="button primary">ذخیره مستأجر</button>
+    </form>
+}
+
+@code {
+    private Unit? unit;
+    private PersonErrors errors = new();
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "tenant")]
+    private PersonInput? Input { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        unit = Database.Units.Find(Id);
+        if (unit is null || !Database.CanAddFirstTenant(Id))
+        {
+            unit = null;
+            Navigation.NotFound();
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (unit is null)
+        {
+            return;
+        }
+
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        // Sent twice, the second finds the tenant added by the first.
+        if (Database.CanAddFirstTenant(Id))
+        {
+            var candidate = await Registry.CheckAsync(Input!.Name, Input.Phone, Input.Password);
+            errors = candidate.Errors;
+            if (candidate.Account is not null && candidate.Account.Id == Database.ResidentsOf(Id).Owner!.Id)
+            {
+                errors = errors with { Phone = "این شماره مالک همین واحد است." };
+            }
+
+            if (errors.Any)
+            {
+                return;
+            }
+
+            await Registry.AddFirstTenantAsync(unit, await Registry.SaveAsync(candidate));
+            await transaction.CommitAsync();
+        }
+
+        Navigation.NavigateTo($"/manager/units/{Id}?saved=tenant");
+    }
+}

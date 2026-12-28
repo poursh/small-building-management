@@ -18,6 +18,7 @@ builder.Services.AddSingleton<DataFolder>();
 builder.Services.AddDbContext<AppDbContext>((services, options) =>
     options.UseSqlite($"Data Source={services.GetRequiredService<DataFolder>().Database}"));
 builder.Services.AddSignIn();
+builder.Services.AddScoped<BuildingApp.Residents.ResidentRegistry>();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
