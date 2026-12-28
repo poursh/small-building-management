@@ -117,6 +117,23 @@ public class PaymentHolderTests
     }
 
     [Fact]
+    public async Task An_owner_date_moved_past_a_period_with_a_payment_is_refused_without_an_earliest_date()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await world.Unit("3");
+        await world.Change($"{Units(unit)}/change-owner", "1405/10/01", NextName, Next);
+        await world.Change($"{Units(unit)}/tenant", "1405/10/03", TenantName, Tenant);
+        await Pay(world, unit, date: "1405/10/01");
+        var holdings = await Periods(world);
+
+        var html = WebUtility.HtmlDecode(await world.Review($"{Units(unit)}/correct-owner", "1405/10/04"));
+
+        Assert.Contains($"{Refused(NextName)}</p>", html);
+        Assert.Contains("دیدن پرداخت ۱۴۰۵/۱۰/۰۱", html);
+        Assert.Equal(holdings, await Periods(world));
+    }
+
+    [Fact]
     public async Task A_cancelled_payment_does_not_block_and_keeps_its_payer()
     {
         await using var world = await SettingsWorld.Create();
