@@ -31,7 +31,7 @@ public static class ShareMoves
         var charged = (
             from share in database.ExpenseShares
             join expense in database.Expenses on share.ExpenseId equals expense.Id
-            where share.UnitId == unit && share.Amount > 0
+            where share.UnitId == unit && share.Amount > 0 && expense.CancelledOn == null
             select new { expense.Kind, expense.Date })
             .ToList()
             .ToLookup(expense => expense.Kind, expense => expense.Date);

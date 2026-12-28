@@ -23,9 +23,20 @@ public class ExpenseEntry
     /// <summary>The token of the form it was entered in, so that the form saves once.</summary>
     public Guid Token { get; set; }
 
+    /// <summary>The day it was cancelled. A cancelled expense counts nowhere and is never removed.</summary>
+    public DateOnly? CancelledOn { get; set; }
+
+    /// <summary>The cancelled expense that this one corrects.</summary>
+    public int? ReplacesId { get; set; }
+
     public List<ExpenseShare> Shares { get; set; } = [];
 
     public long Amount => Shares.Sum(share => share.Amount);
+
+    /// <summary>The expense as the sums of money take it, with units named by their id.</summary>
+    public Expense ToExpense() => new(Kind, JalaliDate.FromDateOnly(Date),
+        new ExpenseSplit(Shares.Select(share => new Share(share.UnitId, share.Weight, share.Amount))),
+        Paid, CancelledOn is not null);
 }
 
 /// <summary>

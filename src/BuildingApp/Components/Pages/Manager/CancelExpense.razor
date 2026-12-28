@@ -1,0 +1,87 @@
+@page "/manager/expenses/{Id:int}/cancel"
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+@if (expense is not null)
+{
+    <PageHeader Title="لغو هزینه" Back="@Detail" />
+
+    <div class="alert warning">
+        <p>این هزینه لغو شود؟ @(consequence)</p>
+        <p>ردیف حذف نمی‌شود و برای شما دیده می‌شود. لغو برگشت‌پذیر نیست.</p>
+    </div>
+
+    <section class="card consequences">
+        <dl class="facts">
+            <div>
+                <dt>هزینه</dt>
+                <dd><bdi>@category</bdi></dd>
+            </div>
+            <div>
+                <dt>مبلغ</dt>
+                <dd>@ExpenseText.Amount(expense.Amount)</dd>
+            </div>
+            <div>
+                <dt>تاریخ</dt>
+                <dd>@HandoverDate.Show(expense.Date)</dd>
+            </div>
+        </dl>
+    </section>
+
+    <form method="post" @formname="cancel" @onsubmit="CancelAsync">
+        <AntiforgeryToken />
+        <input type="hidden" name="Input.Confirmed" value="true" />
+        <button type="submit" class="button danger">بله، لغو شود</button>
+        <a class="button secondary" href="@Detail">انصراف</a>
+    </form>
+}
+
+@code {
+    private ExpenseEntry? expense;
+    private string category = "";
+    private string consequence = "";
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm(Name = "Input.Confirmed", FormName = "cancel")]
+    private string? Confirmed { get; set; }
+
+    private string Detail => $"{ExpenseText.List}/{Id}";
+
+    protected override void OnInitialized()
+    {
+        expense = Database.Expenses.AsNoTracking().Include(e => e.Shares).SingleOrDefault(e => e.Id == Id);
+        if (expense is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        // A sent form is answered where it is saved.
+        if (Confirmed is null && expense.CancelledOn is not null)
+        {
+            Navigation.NavigateTo(Detail);
+        }
+
+        category = Database.ExpenseCategories.Find(expense.CategoryId)!.Name;
+        var units = expense.Shares is [{ Weight: null } only]
+            ? UnitText.Name(Database.Units.Find(only.UnitId)!.Number)
+            : "همه واحدها";
+        // Only a paid expense was taken from the fund.
+        consequence = $"سهم {units} برمی‌گردد{(expense.Paid ? " و مبلغ آن دیگر از صندوق کم نمی‌شود" : "")}.";
+    }
+
+    private async Task CancelAsync()
+    {
+        var today = JalaliDate.Today(Clock).ToDateOnly();
+        await Database.Expenses.Where(e => e.Id == Id && e.CancelledOn == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(e => e.CancelledOn, today));
+        // A corrected expense was cancelled by its correction, not here.
+        var corrected = await Database.Expenses.AnyAsync(e => e.ReplacesId == Id);
+        Navigation.NavigateTo(corrected ? Detail : $"{Detail}?done=cancelled");
+    }
+}

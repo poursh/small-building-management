@@ -1,0 +1,152 @@
+@page "/manager/expenses/{Id:int}/correct"
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+@if (expense is not null)
+{
+    <PageHeader Title="اصلاح هزینه" Back="@Detail(Id)" />
+
+    @if (unchanged)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>چیزی تغییر نکرده است.</div>
+    }
+    else if (errors.Any)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>@Summary</div>
+    }
+
+    <div class="alert info">
+        <p>با ذخیره، هزینه قبلی لغو و هزینه تازه به جای آن ثبت می‌شود. @(expense.Shares is [{ Weight: null }] && shared is null
+            ? "این هزینه تقسیم ثبت‌شده‌ای ندارد؛ با وزن فعلی واحدها تقسیم می‌شود."
+            : "وزن واحدها همان وزن ثبت اول می‌ماند.")</p>
+    </div>
+
+    <form method="post" @formname="expense" @onsubmit="SaveAsync" novalidate>
+        <AntiforgeryToken />
+        <input type="hidden" name="Input.Token" value="@token" />
+
+        <ExpenseFields Input="Input!" Errors="errors" Categories="categories" Units="units" Owned="owned" />
+
+        <button type="submit" class="button primary">ذخیره اصلاح</button>
+        <a class="button secondary" href="@Detail(Id)">انصراف</a>
+    </form>
+}
+
+@code {
+    private ExpenseEntry? expense;
+    // The first shared save of this expense and those it replaces: its units and weights are kept.
+    private ExpenseEntry? shared;
+    private IReadOnlyList<Unit> units = [];
+    private IReadOnlyList<ExpenseCategory> categories = [];
+    private HashSet<int> owned = [];
+    private string token = "";
+    private ExpenseErrors errors = ExpenseErrors.None;
+    private bool unchanged;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "expense")]
+    private ExpenseInput? Input { get; set; }
+
+    // The design has a summary of its own for a wrong amount.
+    private string Summary => errors with { Amount = null } == ExpenseErrors.None
+        ? "اصلاح ذخیره نشد. مبلغ را درست کنید."
+        : UnitText.NotSaved;
+
+    private static string Detail(int id) => $"{ExpenseText.List}/{id}";
+
+    protected override void OnInitialized()
+    {
+        expense = Stored().AsNoTracking().SingleOrDefault(e => e.Id == Id);
+        if (expense is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        // A sent form is answered where it is saved: it may be the one that cancelled this expense.
+        if (Input is null && expense.CancelledOn is not null)
+        {
+            Navigation.NavigateTo($"{Detail(Id)}?done=already");
+        }
+
+        Input ??= ExpenseInput.Of(expense);
+        token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
+        units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
+        categories = Database.ExpenseCategories.OrderBy(category => category.Id).ToList();
+        owned = [.. Database.Holdings.Where(holding => holding.Until == null).Select(holding => holding.UnitId)];
+
+        for (var entry = expense; entry is not null;
+            entry = entry.ReplacesId is int old ? Stored().AsNoTracking().Single(e => e.Id == old) : null)
+        {
+            if (entry.Shares is not [{ Weight: null }])
+            {
+                shared = entry;
+            }
+        }
+    }
+
+    private IQueryable<ExpenseEntry> Stored() => Database.Expenses.Include(e => e.Shares);
+
+    private async Task SaveAsync()
+    {
+        // Holds the write lock from here, so that a form sent twice at once makes one replacement.
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        var key = Guid.Parse(token);
+        var saved = await Database.Expenses.AsNoTracking().SingleOrDefaultAsync(e => e.Token == key);
+        if (saved is not null)
+        {
+            Navigation.NavigateTo($"{Detail(saved.Id)}?done=corrected");
+            return;
+        }
+
+        var old = await Stored().SingleAsync(e => e.Id == Id);
+        if (old.CancelledOn is not null)
+        {
+            Navigation.NavigateTo($"{Detail(Id)}?done=already");
+            return;
+        }
+
+        var values = Input!.Read(categories, units, Clock);
+        errors = values.Errors;
+        if (errors.Any)
+        {
+            return;
+        }
+
+        var oneUnit = old.Shares is [{ Weight: null } only] ? only.UnitId : (int?)null;
+        unchanged = (values.Category, values.Kind, values.Unit, values.Amount, values.Date, values.Description,
+                values.Paid)
+            == (old.CategoryId, old.Kind, oneUnit, old.Amount, old.Date, old.Description, old.Paid);
+        if (unchanged)
+        {
+            return;
+        }
+
+        var replacement = values.Entry(Split(values), key);
+        replacement.ReplacesId = old.Id;
+        old.CancelledOn = JalaliDate.Today(Clock).ToDateOnly();
+        Database.Expenses.Add(replacement);
+        await Database.SaveChangesAsync();
+        await transaction.CommitAsync();
+        Navigation.NavigateTo($"{Detail(replacement.Id)}?done=corrected");
+    }
+
+    private ExpenseSplit Split(ExpenseValues values)
+    {
+        if (values.Unit is int unit)
+        {
+            return ExpenseSplit.OneUnit(values.Amount, unit);
+        }
+
+        int[] order = [.. units.Select(u => u.Id)];
+        // With no shared save there are no stored weights, so the units share as they weigh now.
+        return shared is null
+            ? ExpenseSplit.Shared(values.Amount, units.ToDictionary(u => u.Id, u => u.Weight), order)
+            : shared.ToExpense().Split.WithAmount(values.Amount, order);
+    }
+}

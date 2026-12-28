@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228120219_AddExpenses";
+    public override string LastMigrationId => "20261228131201_AddExpenseCorrections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -50,6 +50,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
+                b.Property<DateOnly?>("CancelledOn")
+                    .HasColumnType("TEXT");
+
                 b.Property<int>("CategoryId")
                     .HasColumnType("INTEGER");
 
@@ -65,12 +68,18 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("Paid")
                     .HasColumnType("INTEGER");
 
+                b.Property<int?>("ReplacesId")
+                    .HasColumnType("INTEGER");
+
                 b.Property<Guid>("Token")
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
 
                 b.HasIndex("CategoryId");
+
+                b.HasIndex("ReplacesId")
+                    .IsUnique();
 
                 b.HasIndex("Token")
                     .IsUnique();
@@ -444,6 +453,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CategoryId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+
+                b.HasOne("BuildingApp.Persistence.ExpenseEntry", null)
+                    .WithOne()
+                    .HasForeignKey("BuildingApp.Persistence.ExpenseEntry", "ReplacesId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("BuildingApp.Persistence.ExpenseShare", b =>

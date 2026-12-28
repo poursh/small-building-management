@@ -49,6 +49,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             expense.HasOne<ExpenseCategory>().WithMany().HasForeignKey(e => e.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
             expense.HasIndex(e => e.Token).IsUnique();
+            // An expense is corrected once.
+            expense.HasOne<ExpenseEntry>().WithOne().HasForeignKey<ExpenseEntry>(e => e.ReplacesId)
+                .OnDelete(DeleteBehavior.Restrict);
             expense.HasMany(e => e.Shares).WithOne().HasForeignKey(s => s.ExpenseId);
         });
         modelBuilder.Entity<ExpenseShare>(share =>

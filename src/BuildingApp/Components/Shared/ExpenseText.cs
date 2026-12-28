@@ -16,6 +16,9 @@ public static class ExpenseText
 
     public static string Status(bool paid) => paid ? "پرداخت‌شده" : "پرداخت‌نشده";
 
+    /// <summary>The word of a cancelled expense, shown after a ✕ that is not read out.</summary>
+    public const string Cancelled = "لغوشده";
+
     /// <summary>A month as it is written in the address of the list.</summary>
     public static string MonthValue(JalaliMonth month) =>
         string.Create(CultureInfo.InvariantCulture, $"{month.Year:0000}-{month.Month:00}");

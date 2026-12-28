@@ -198,6 +198,18 @@ public class MovedShareTests
     private static string Sentence(string accounts, string range, string from, string to) =>
         $"سهم هزینه‌های {accounts} واحد {range} از {from} به {to} می‌رود.";
 
+    [Fact]
+    public async Task A_cancelled_expense_moves_nothing()
+    {
+        await using var world = await World.Create();
+        await world.Expense("1405/10/04");
+        await TestApp.Submit(world.Settings.Manager, "/manager/expenses/1/cancel", []);
+
+        var html = await world.Review("tenant", "1405/10/03", Tenant, SettingsWorld.Tenant);
+
+        Assert.Empty(Sentences(html));
+    }
+
     private static List<string> Sentences(string html) => Regex
         .Matches(WebUtility.HtmlDecode(html), "سهم هزینه‌های [^\n]*?می‌رود\\.")
         .Select(match => Regex.Replace(match.Value, "</?bdi>", ""))
