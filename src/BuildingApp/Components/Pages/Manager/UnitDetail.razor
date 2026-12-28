@@ -54,7 +54,7 @@ else if (unit is not null)
                    Value="@(weightSubmitted ? Input!.Weight : UnitWeight.Format(unit.Weight))"
                    Help="تغییر وزن، ماه‌های گذشته را عوض نمی‌کند." Error="@weightError" />
 
-        <button type="submit" class="button primary">ذخیره وزن</button>
+        <button type="submit" class="button secondary">ذخیره وزن</button>
     </form>
 
     <form method="post" @formname="unit-number" @onsubmit="SaveNumberAsync" novalidate>
@@ -67,39 +67,46 @@ else if (unit is not null)
         <button type="submit" class="button secondary">ذخیره شماره</button>
     </form>
 
-    <h2 class="section">مالک</h2>
-    @if (residents.Owner is null)
-    {
-        <p>مالک ثبت نشده است.</p>
-        <a class="button primary" href="/manager/units/@Id/owner">ثبت مالک</a>
-    }
-    else
-    {
-        <PersonCard Person="residents.Owner" />
-        <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/password">تعیین رمز</a>
-        <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/edit">ویرایش نام و موبایل</a>
-
-        <h2 class="section">مستأجر</h2>
-        @if (residents.Tenant is null)
+    <section class="card party">
+        <h2>مالک</h2>
+        @if (residents.Owner is null)
         {
-            <p>@(unit.IsEmpty ? "مستأجر ندارد. واحد خالی است." : "مستأجر ندارد. مالک ساکن است.")</p>
-            @if (canAddTenant)
-            {
-                <a class="button secondary" href="/manager/units/@Id/tenant">افزودن مستأجر</a>
-            }
-
-            <form method="post" @formname="unit-occupancy" @onsubmit="SaveOccupancyAsync">
-                <AntiforgeryToken />
-                <input type="hidden" name="Occupancy.Empty" value="@(unit.IsEmpty ? "false" : "true")" />
-                <button type="submit" class="button secondary">@(unit.IsEmpty ? "ثبت سکونت مالک" : "ثبت خالی بودن واحد")</button>
-            </form>
+            <p>مالک ثبت نشده است.</p>
+            <a class="button primary" href="/manager/units/@Id/owner">ثبت مالک</a>
         }
         else
         {
-            <PersonCard Person="residents.Tenant" />
-            <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/password">تعیین رمز</a>
-            <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/edit">ویرایش نام و موبایل</a>
+            <PersonCard Person="residents.Owner" Class="facts" />
+            <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/password">تعیین رمز</a>
+            <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/edit">ویرایش نام و موبایل</a>
         }
+    </section>
+
+    @if (residents.Owner is not null)
+    {
+        <section class="card party">
+            <h2>مستأجر</h2>
+            @if (residents.Tenant is null)
+            {
+                <p>@(unit.IsEmpty ? "مستأجر ندارد. واحد خالی است." : "مستأجر ندارد. مالک ساکن است.")</p>
+                @if (canAddTenant)
+                {
+                    <a class="button secondary" href="/manager/units/@Id/tenant">افزودن مستأجر</a>
+                }
+
+                <form method="post" @formname="unit-occupancy" @onsubmit="SaveOccupancyAsync">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="Occupancy.Empty" value="@(unit.IsEmpty ? "false" : "true")" />
+                    <button type="submit" class="button secondary">@(unit.IsEmpty ? "ثبت سکونت مالک" : "ثبت خالی بودن واحد")</button>
+                </form>
+            }
+            else
+            {
+                <PersonCard Person="residents.Tenant" Class="facts" />
+                <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/password">تعیین رمز</a>
+                <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/edit">ویرایش نام و موبایل</a>
+            }
+        </section>
     }
 
     @if (formerHolders.Count > 0)
@@ -108,9 +115,11 @@ else if (unit is not null)
         <ul class="list">
             @foreach (var former in formerHolders)
             {
-                <li class="card">
-                    <strong><bdi>@former.Name</bdi></strong>
-                    <p class="field-help">@(former.Owner ? "مالک" : "مستأجر") · @JalaliDate.FromDateOnly(former.From) تا @JalaliDate.FromDateOnly(former.Until)</p>
+                <li class="list-row">
+                    <span>
+                        <strong><bdi>@former.Name</bdi></strong>
+                        <span class="detail">@(former.Owner ? "مالک" : "مستأجر") تا @JalaliDate.FromDateOnly(former.Until)</span>
+                    </span>
                 </li>
             }
         </ul>

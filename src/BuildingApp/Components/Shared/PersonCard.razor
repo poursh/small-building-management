@@ -1,11 +1,19 @@
-<dl class="card">
-    <dt>نام</dt>
-    <dd><bdi>@Person.Name</bdi></dd>
-    <dt>موبایل</dt>
-    <dd><bdi dir="ltr">@Digits.ToPersian(Person.Phone)</bdi></dd>
+<dl class="@Class">
+    <div>
+        <dt>نام</dt>
+        <dd><bdi>@Person.Name</bdi></dd>
+    </div>
+    <div>
+        <dt>موبایل</dt>
+        <dd><bdi dir="ltr">@Digits.ToPersian(Person.Phone)</bdi></dd>
+    </div>
 </dl>
 
 @code {
     [Parameter, EditorRequired]
     public Resident Person { get; set; } = null!;
+
+    /// <summary>"facts" puts each label and value on one row, inside a card that is already there.</summary>
+    [Parameter]
+    public string Class { get; set; } = "card";
 }

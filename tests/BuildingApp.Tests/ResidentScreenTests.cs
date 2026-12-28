@@ -180,7 +180,6 @@ public class ResidentScreenTests
         var page = await Page(client, $"{List}/{id}/tenant");
         Assert.Contains("<h1>افزودن مستأجر · واحد ۳</h1>", page);
         Assert.Contains("<h2>مستأجر تازه</h2>", page);
-        Assert.Contains("مستأجر از ۱۴۰۵/۰۹/۰۱ ثبت می‌شود.", page);
         Assert.Contains("دست‌کم ۸ نویسه", page);
 
         var response = await AddPerson(client, $"{List}/{id}/tenant", TenantName, Tenant, First);
@@ -206,6 +205,172 @@ public class ResidentScreenTests
         Assert.Contains($"<bdi>{TenantName}</bdi>", menu);
         Assert.Contains("مستأجر واحد ۳", menu);
     }
+
+    [Fact]
+    public async Task The_tenant_form_warns_and_asks_for_a_tick_that_is_not_there_yet()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await AddUnit(client, "3", OwnerName, Owner, First);
+
+        var html = await Page(client, $"{List}/{await UnitId(app, "3")}/tenant");
+
+        var box = Regex.Match(html, "<div id=\"tenant-warning\" class=\"alert warning\">.*?</div>", RegexOptions.Singleline).Value;
+        Assert.Equal(
+            [
+                "مستأجر از ۱۴۰۵/۰۹/۰۱ ثبت می‌شود.",
+                "حساب ماهانه واحد از این تاریخ به نام مستأجر است و حساب عمرانی با مالک می‌ماند.",
+                "اگر مستأجر بعد از این تاریخ آمده است، هنوز او را ثبت نکنید.",
+                "پس از ذخیره، برداشتن مستأجر فعلاً ممکن نیست؛ فقط نام و موبایل را می‌شود ویرایش کرد.",
+            ],
+            Regex.Matches(box, "<p>(.*?)</p>").Select(match => match.Groups[1].Value));
+        Assert.True(html.IndexOf("مستأجر تازه</h2>", StringComparison.Ordinal) < html.IndexOf("tenant-warning", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("id=\"tenant-warning\"", StringComparison.Ordinal) < html.IndexOf("name=\"Input.Name\"", StringComparison.Ordinal));
+        Assert.Contains("<label class=\"check\">", html);
+        Assert.Contains("بررسی کردم: مستأجر از ۱۴۰۵/۰۹/۰۱ در این واحد است.", html);
+        var tick = Tick(html);
+        Assert.Contains("aria-describedby=\"tenant-warning\"", tick);
+        Assert.DoesNotContain("checked", tick);
+        Assert.DoesNotContain("aria-invalid", tick);
+        Assert.True(html.IndexOf("name=\"Input.Password\"", StringComparison.Ordinal) < html.IndexOf("name=\"Input.Confirmed\"", StringComparison.Ordinal));
+        Assert.DoesNotContain("برای ذخیره، این گزینه را علامت بزنید.", html);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("false")]
+    public async Task A_tenant_is_not_saved_without_the_tick(string? sent)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await AddUnit(client, "3", OwnerName, Owner, First);
+        var address = $"{List}/{await UnitId(app, "3")}/tenant";
+        var before = await Holdings(app);
+        var fields = new Dictionary<string, string>
+        {
+            ["Input.Name"] = TenantName, ["Input.Phone"] = Tenant, ["Input.Password"] = First,
+        };
+        if (sent is not null)
+        {
+            fields["Input.Confirmed"] = sent;
+        }
+
+        var html = await TestApp.Read(await TestApp.Submit(client, address, fields));
+
+        Assert.Contains(Summary, html);
+        Assert.Contains("<p id=\"confirmed-error\" class=\"field-error\">برای ذخیره، این گزینه را علامت بزنید.</p>", html);
+        Assert.Contains("aria-describedby=\"tenant-warning confirmed-error\"", Tick(html));
+        Assert.Contains("aria-invalid=\"true\"", Tick(html));
+        Assert.Contains($"value=\"{TenantName}\"", html);
+        Assert.Equal(before, await Holdings(app));
+        Assert.Equal(2, await Count(app, database => database.Users));
+    }
+
+    [Fact]
+    public async Task A_tick_stays_after_another_error()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await AddUnit(client, "3", OwnerName, Owner, First);
+
+        var response = await AddPerson(client, $"{List}/{await UnitId(app, "3")}/tenant", "", Tenant, First);
+
+        var html = await TestApp.Read(response);
+        Assert.Contains(NameMissing, html);
+        Assert.Contains("checked", Tick(html));
+        Assert.DoesNotContain("برای ذخیره، این گزینه را علامت بزنید.", html);
+    }
+
+    [Fact]
+    public async Task The_owner_and_edit_forms_say_what_they_do()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await UnitScreenTests.Seed(app, ("5", 1m));
+        var id = await UnitId(app, "5");
+
+        var owner = await Page(client, $"{List}/{id}/owner");
+        await AddPerson(client, $"{List}/{id}/owner", OwnerName, Owner, First);
+        var edit = await Page(client, $"{List}/{id}/people/{(await Account(app, Owner)).Id}/edit");
+
+        Assert.Contains("مالک از ۱۴۰۵/۰۹/۰۱ ثبت می‌شود. عوض کردن مالک فعلاً ممکن نیست؛ نام و موبایل را می‌شود ویرایش کرد.", owner);
+        var help = edit.IndexOf("این نام و موبایل در همه واحدهای این شخص به‌کار می‌رود.", StringComparison.Ordinal);
+        Assert.InRange(help, 0, edit.IndexOf("name=\"Input.Name\"", StringComparison.Ordinal));
+        Assert.Contains("با تغییر شماره، ورود با شماره تازه است. رمز عوض نمی‌شود.", edit);
+    }
+
+    [Fact]
+    public async Task The_owner_and_tenant_are_cards_with_their_buttons_and_only_adding_an_owner_is_primary()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await UnitScreenTests.Seed(app, ("5", 1m));
+        var address = $"{List}/{await UnitId(app, "5")}";
+
+        var without = await Page(client, address);
+
+        var card = Assert.Single(Cards(without));
+        Assert.Contains("مالک</h2>", card);
+        Assert.Contains("مالک ثبت نشده است.", card);
+        Assert.Contains("ثبت مالک</a>", card);
+        Assert.Equal(["ثبت مالک"], Primary(without));
+
+        await AddPerson(client, $"{address}/owner", OwnerName, Owner, First);
+        var owned = await Page(client, address);
+
+        var cards = Cards(owned);
+        Assert.Equal(2, cards.Count);
+        foreach (var part in new[] { "مالک</h2>", "<dl class=\"facts\">", "<dt>نام</dt>", "<dt>موبایل</dt>", "تعیین رمز</a>", "ویرایش نام و موبایل</a>" })
+        {
+            Assert.Contains(part, cards[0]);
+        }
+
+        foreach (var part in new[] { "مستأجر</h2>", "مستأجر ندارد. مالک ساکن است.", "افزودن مستأجر</a>", "ثبت خالی بودن واحد</button>" })
+        {
+            Assert.Contains(part, cards[1]);
+        }
+
+        Assert.Empty(Primary(owned));
+        Assert.Contains("<button type=\"submit\" class=\"button secondary\">ذخیره وزن</button>", owned);
+    }
+
+    [Fact]
+    public async Task A_unit_without_an_owner_is_marked_in_the_warning_colour()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await UnitScreenTests.Seed(app, ("5", 1m));
+
+        Assert.Contains("<span class=\"detail warning\">مالک ثبت نشده</span>", await Page(client, List));
+    }
+
+    // Colours are properties, so that each has a light and a dark value.
+    [Theory]
+    [InlineData(@"\.alert\.warning", "background: var(--warn-soft);")]
+    [InlineData(@"\.alert\.warning", "color: var(--warn);")]
+    [InlineData(@"\.alert\.warning", "border: 1px solid var(--warn);")]
+    [InlineData(@"\.list-row \.detail\.warning", "color: var(--warn);")]
+    [InlineData(@"\.check", "min-height: 2.75rem;")]
+    [InlineData(@"\.check input", "accent-color: var(--primary);")]
+    public void The_stylesheet_has_the_warning_and_checkbox_styles(string selector, string declaration)
+    {
+        var css = File.ReadAllText(Path.Combine(RepositoryFolder.Root, "src", "BuildingApp", "wwwroot", "app.css"));
+
+        Assert.Contains(declaration, Regex.Match(css, selector + @"\s*\{[^}]*\}").Value);
+    }
+
+    private static string Tick(string html) => Regex.Match(html, "<input[^>]*type=\"checkbox\"[^>]*>").Value;
+
+    private static List<string> Cards(string html) =>
+    [
+        .. Regex.Matches(html, "<section class=\"card party\">.*?</section>", RegexOptions.Singleline)
+            .Select(match => match.Value),
+    ];
+
+    private static List<string> Primary(string html) =>
+    [
+        .. Regex.Matches(html, "class=\"button primary\"[^>]*>([^<]*)<").Select(match => match.Groups[1].Value),
+    ];
 
     [Fact]
     public async Task The_owner_of_a_unit_is_not_added_as_its_tenant()
@@ -313,7 +478,10 @@ public class ResidentScreenTests
 
         Assert.Contains(">پیشین‌ها</h2>", html);
         Assert.Contains($"<bdi>{TenantName}</bdi>", html);
-        Assert.Contains("مستأجر · ۱۴۰۵/۰۹/۰۱ تا ۱۴۰۵/۱۰/۰۱", html);
+        var row = Regex.Match(html, "<li class=\"list-row\">.*?</li>", RegexOptions.Singleline).Value;
+        Assert.Contains(TenantName, row);
+        Assert.Contains("<span class=\"detail\">مستأجر تا ۱۴۰۵/۱۰/۰۱</span>", row);
+        Assert.DoesNotContain("<a ", row);
         var resident = app.Client();
         await TestApp.SignIn(resident, Tenant, First);
         Assert.DoesNotContain("واحد", Regex.Match(await Page(resident, "/account"), "<dl.*?</dl>", RegexOptions.Singleline)
@@ -598,6 +766,7 @@ public class ResidentScreenTests
         var person = new Dictionary<string, string>
         {
             ["Input.Name"] = "نام دیگر", ["Input.Phone"] = "09120000019", ["Input.Password"] = Fresh,
+            ["Input.Confirmed"] = "true",
         };
 
         foreach (var (address, form, fields) in new[]
@@ -694,6 +863,7 @@ public class ResidentScreenTests
         TestApp.Submit(client, address, new()
         {
             ["Input.Name"] = name, ["Input.Phone"] = phone, ["Input.Password"] = password,
+            ["Input.Confirmed"] = "true", // The box of the tenant form; the owner form has none.
         });
 
     private static Task<HttpResponseMessage> SetPassword(HttpClient client, string address, string password) =>

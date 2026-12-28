@@ -19,7 +19,7 @@ public sealed record UnitResidents(Resident? Owner, Resident? Tenant)
 }
 
 /// <summary>Someone who held an account of a unit and holds none of it now.</summary>
-public sealed record FormerHolder(string Name, bool Owner, DateOnly From, DateOnly Until);
+public sealed record FormerHolder(string Name, bool Owner, DateOnly Until);
 
 /// <summary>A unit a person holds an account of, and as what.</summary>
 public sealed record HeldUnit(int Id, string Number, bool Owner);
@@ -69,7 +69,7 @@ public static class ResidentQueries
                 .GroupBy(holding => new { holding.Id, holding.Name, holding.From, holding.Until })
                 .Select(group => new FormerHolder(
                     group.Key.Name, group.Any(holding => holding.Kind == AccountKind.Project),
-                    group.Key.From, group.Key.Until!.Value))
+                    group.Key.Until!.Value))
                 .OrderByDescending(former => former.Until)
         ];
     }

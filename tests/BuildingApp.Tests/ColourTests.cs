@@ -56,7 +56,8 @@ public class ColourTests
         Assert.Contains("color-scheme: light;", LightBlock());
         Assert.Contains("color-scheme: dark;", DarkBlock());
         Assert.Contains("accent-color: var(--primary);", DarkBlock());
-        Assert.DoesNotContain("accent-color", Css);
+        // A control may take a property as its accent; the light block sets none for the whole page.
+        Assert.DoesNotContain("accent-color", LightBlock());
     }
 
     [Fact]

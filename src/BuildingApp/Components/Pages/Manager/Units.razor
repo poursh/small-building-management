@@ -40,7 +40,7 @@ else if (units.Count == 0)
                         @{ var people = residents.GetValueOrDefault(unit.Id) ?? UnitResidents.None; }
                         @if (people.Owner is null)
                         {
-                            <span class="detail">مالک ثبت نشده</span>
+                            <span class="detail warning">مالک ثبت نشده</span>
                         }
                         else if (people.Tenant is not null)
                         {

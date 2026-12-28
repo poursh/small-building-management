@@ -16,11 +16,12 @@
     <form method="post" @formname="edit-person" @onsubmit="SubmitAsync" novalidate>
         <AntiforgeryToken />
 
+        <p class="field-help">این نام و موبایل در همه واحدهای این شخص به‌کار می‌رود.</p>
         <TextField Id="name" Name="Input.Name" Label="نام" Direction="auto"
                    Value="@(submitted ? Input!.Name : person.Name)" Error="@errors.Name" />
         <TextField Id="phone" Name="Input.Phone" Label="شماره موبایل" Type="tel" Direction="ltr"
                    Value="@(submitted ? Input!.Phone : Digits.ToPersian(person.Phone))"
-                   Help="با تغییر شماره، ورود با شماره تازه است." Error="@errors.Phone" />
+                   Help="با تغییر شماره، ورود با شماره تازه است. رمز عوض نمی‌شود." Error="@errors.Phone" />
 
         <button type="submit" class="button primary">ذخیره</button>
     </form>
