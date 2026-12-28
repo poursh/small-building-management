@@ -9,6 +9,9 @@ namespace BuildingApp.Residents;
 /// <param name="Former">Whether they no longer were on that date what they held the account as.</param>
 public sealed record Payer(string Person, int Holding, bool Owner, bool Former);
 
+/// <summary>A former holder with one of their accounts and its balance, or with neither.</summary>
+public sealed record FormerRow(FormerHolder Former, AccountKind? Account, long? Balance);
+
 /// <summary>Who held the accounts of one unit, and what each of them owes or has in credit.</summary>
 public sealed class UnitLedger
 {
@@ -41,9 +44,10 @@ public sealed class UnitLedger
 
     /// <summary>
     /// The holder's own balance of one account: their opening balance and payments, less the shares
-    /// of the expenses dated while they held it. Negative means they owe.
+    /// of the expenses dated while they held it. Negative means they owe. With no person, on a unit
+    /// without an owner, it is the shares that wait for one.
     /// </summary>
-    public long Balance(string person, AccountKind kind)
+    public long Balance(string? person, AccountKind kind)
     {
         var own = holdings.Where(holding => holding.Kind == kind && holding.PersonId == person)
             .Select(holding => holding.Id).ToHashSet();
@@ -54,6 +58,41 @@ public sealed class UnitLedger
             expenses.Where(expense => history.HolderOn(kind, expense.Date.ToDateOnly()) == person),
             payments.Where(payment => payment.HoldingId is { } id && own.Contains(id))
                 .Select(payment => payment.ToPayment()));
+    }
+
+    /// <summary>
+    /// A row for each account of a former holder, with what that person has in it. A balance that
+    /// the unit already shows for its owner or tenant, or a row above, is not said again; a former
+    /// holder with no other account gets one row without any.
+    /// </summary>
+    public IReadOnlyList<FormerRow> FormerRows(UnitResidents residents, IReadOnlyList<FormerHolder> formers)
+    {
+        var shown = new HashSet<(string, AccountKind)>();
+        if (residents.Owner is { } owner)
+        {
+            shown.Add((owner.Id, AccountKind.Project));
+            // With a tenant, the monthly account is the owner's only for what is left from before.
+            if (residents.Tenant is null || Balance(owner.Id, AccountKind.Monthly) != 0)
+            {
+                shown.Add((owner.Id, AccountKind.Monthly));
+            }
+        }
+
+        if (residents.Tenant is { } tenant)
+        {
+            shown.Add((tenant.Id, AccountKind.Monthly));
+        }
+
+        var rows = new List<FormerRow>();
+        foreach (var former in formers)
+        {
+            var own = former.Accounts.Where(account => shown.Add((former.Person, account))).ToList();
+            rows.AddRange(own.Count == 0
+                ? [new FormerRow(former, null, null)]
+                : own.Select(account => new FormerRow(former, account, Balance(former.Person, account))));
+        }
+
+        return rows;
     }
 
     /// <summary>

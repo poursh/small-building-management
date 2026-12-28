@@ -221,7 +221,7 @@ else if (unit is not null)
             residents = Database.ResidentsOf(Id);
             lastTenantChange = residents.Owner is null ? null : Database.HistoryOf(Id).LastTenantChange();
             ledger = new UnitLedger(Database, Id);
-            formerRows = Rows(Database.FormerHolders(Id));
+            formerRows = ledger.FormerRows(residents, Database.FormerHolders(Id));
         }
         catch (DbException exception)
         {
@@ -237,37 +237,6 @@ else if (unit is not null)
     }
 
     private long Balance(string person, AccountKind kind) => ledger!.Balance(person, kind);
-
-    // A row for each account of a former holder, with what that person has in it. A balance that is
-    // already on the page, on a card or a row above, is not said again.
-    private IReadOnlyList<FormerRow> Rows(IReadOnlyList<FormerHolder> formers)
-    {
-        var shown = new HashSet<(string, AccountKind)>();
-        if (residents.Owner is { } owner)
-        {
-            shown.Add((owner.Id, AccountKind.Project));
-            if (residents.Tenant is null || Balance(owner.Id, AccountKind.Monthly) != 0)
-            {
-                shown.Add((owner.Id, AccountKind.Monthly));
-            }
-        }
-
-        if (residents.Tenant is { } tenant)
-        {
-            shown.Add((tenant.Id, AccountKind.Monthly));
-        }
-
-        var rows = new List<FormerRow>();
-        foreach (var former in formers)
-        {
-            var own = former.Accounts.Where(account => shown.Add((former.Person, account))).ToList();
-            rows.AddRange(own.Count == 0
-                ? [new FormerRow(former, null, null)]
-                : own.Select(account => new FormerRow(former, account, Balance(former.Person, account))));
-        }
-
-        return rows;
-    }
 
     private async Task SaveWeightAsync()
     {
@@ -329,8 +298,6 @@ else if (unit is not null)
 
     // A new address, so that reloading does not send the form again.
     private void SavedNow(string what) => Navigation.NavigateTo($"/manager/units/{Id}?saved={what}");
-
-    private sealed record FormerRow(FormerHolder Former, AccountKind? Account, long? Balance);
 
     private sealed class WeightFields
     {
