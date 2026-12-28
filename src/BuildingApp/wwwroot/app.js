@@ -7,3 +7,19 @@ document.addEventListener('change', event => {
         }
     }
 });
+
+// Back and forward within a page (the skip link, the link in an error summary): Blazor's enhanced
+// navigation fetches the page again when the address loses its fragment, which empties a form that was
+// not saved (#46). The page on screen is the right one, so the event stops here. This script is loaded
+// before Blazor's, so that this listener runs first.
+let shown = location.href;
+const page = address => address.split('#')[0];
+addEventListener('popstate', event => {
+    if (page(location.href) === page(shown) && (location.hash || shown.includes('#'))) {
+        event.stopImmediatePropagation();
+    }
+    shown = location.href;
+});
+// Enhanced navigation changes the page without a popstate. Blazor is there once the scripts have run.
+addEventListener('DOMContentLoaded', () =>
+    Blazor.addEventListener('enhancedload', () => shown = location.href));
