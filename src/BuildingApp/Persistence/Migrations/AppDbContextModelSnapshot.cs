@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228113920_AddOpeningBalances";
+    public override string LastMigrationId => "20261228131201_AddExpenseCorrections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -42,6 +42,70 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ExpenseCategories");
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.ExpenseEntry", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly?>("CancelledOn")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("CategoryId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("Paid")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("ReplacesId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("Token")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CategoryId");
+
+                b.HasIndex("ReplacesId")
+                    .IsUnique();
+
+                b.HasIndex("Token")
+                    .IsUnique();
+
+                b.ToTable("Expenses");
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.ExpenseShare", b =>
+            {
+                b.Property<int>("ExpenseId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("UnitId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("Amount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("Weight")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("ExpenseId", "UnitId");
+
+                b.HasIndex("UnitId");
+
+                b.ToTable("ExpenseShares");
             });
 
         modelBuilder.Entity("BuildingApp.Persistence.Holding", b =>
@@ -382,6 +446,35 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("BuildingApp.Persistence.ExpenseEntry", b =>
+            {
+                b.HasOne("BuildingApp.Persistence.ExpenseCategory", null)
+                    .WithMany()
+                    .HasForeignKey("CategoryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("BuildingApp.Persistence.ExpenseEntry", null)
+                    .WithOne()
+                    .HasForeignKey("BuildingApp.Persistence.ExpenseEntry", "ReplacesId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.ExpenseShare", b =>
+            {
+                b.HasOne("BuildingApp.Persistence.ExpenseEntry", null)
+                    .WithMany("Shares")
+                    .HasForeignKey("ExpenseId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("BuildingApp.Persistence.Unit", null)
+                    .WithMany()
+                    .HasForeignKey("UnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("BuildingApp.Persistence.Holding", b =>
             {
                 b.HasOne("BuildingApp.Persistence.Person", null)
@@ -464,6 +557,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.ExpenseEntry", b =>
+            {
+                b.Navigation("Shares");
             });
 #pragma warning restore 612, 618
     }

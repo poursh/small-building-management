@@ -23,6 +23,10 @@ public sealed class UnitHistory(IReadOnlyList<Holding> holdings)
 
     public string Owner => Current(AccountKind.Project).PersonId;
 
+    /// <summary>Who had the account on a day; null before the unit has an owner.</summary>
+    public string? HolderOn(AccountKind kind, DateOnly day) => holdings.SingleOrDefault(holding =>
+        holding.Kind == kind && holding.From <= day && (holding.Until == null || day < holding.Until))?.PersonId;
+
     public bool Owned(string person, DateOnly day) => Project.Any(owned =>
         owned.PersonId == person && owned.From <= day && (owned.Until == null || day < owned.Until));
 
