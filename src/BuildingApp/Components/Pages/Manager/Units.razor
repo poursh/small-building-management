@@ -1,4 +1,68 @@
 @page "/manager/units"
+@using BuildingApp.Persistence
+@using System.Data.Common
+@inject AppDbContext Database
+@inject ILogger<Units> Log
 
-<PageHeader Title="واحدها" AccountAddress="/account" />
-<NotBuiltYet />
+<PageHeader Title="واحدها و ساکنان" AccountAddress="/account" />
+
+@if (Saved == "true")
+{
+    <div class="alert success" role="status">✓ واحد ذخیره شد.</div>
+}
+
+@if (units is null)
+{
+    <LoadFailure Message="فهرست واحدها دریافت نشد. دوباره تلاش کنید." Address="/manager/units" />
+}
+else if (units.Count == 0)
+{
+    <div class="empty-state">
+        <p>هنوز واحدی تعریف نشده</p>
+        <p>واحد اول را با شماره، وزن و مالک اضافه کنید.</p>
+    </div>
+}
+
+@if (units is not null)
+{
+    <a class="button primary" href="/manager/units/new">افزودن واحد</a>
+}
+
+@if (units?.Count > 0)
+{
+    <ul class="list">
+        @foreach (var unit in units)
+        {
+            <li>
+                <a class="list-row" href="/manager/units/@unit.Id">
+                    <span>
+                        <strong>@UnitText.Name(unit.Number)</strong>
+                        <span class="detail">وزن @UnitWeight.Format(unit.Weight)</span>
+                    </span>
+                    <span class="action">ویرایش ‹</span>
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    // Null when the units could not be read.
+    private IReadOnlyList<Unit>? units;
+
+    /// <summary>Set on the address the new unit form sends to.</summary>
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The units could not be read.");
+        }
+    }
+}

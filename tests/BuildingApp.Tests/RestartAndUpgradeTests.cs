@@ -52,4 +52,28 @@ public class RestartAndUpgradeTests
         Assert.Equal("invented value", (await database.Settings.SingleAsync()).Value);
         Assert.Equal(["Manager", "Resident"], await database.Roles.Select(role => role.Name).Order().ToListAsync());
     }
+
+    [Fact]
+    public async Task A_data_folder_from_before_units_is_upgraded_and_keeps_its_accounts()
+    {
+        using var folder = new TempFolder();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite($"Data Source={Path.Combine(folder.Path, "building.db")}").Options;
+        await using (var old = new AppDbContext(options))
+        {
+            await old.GetService<IMigrator>().MigrateAsync("20261227205252_AddSignInFailures");
+            await old.Database.ExecuteSqlRawAsync(
+                "INSERT INTO Settings (Key, Value) VALUES ('sample', 'invented value')");
+        }
+
+        await using var app = new AppFactory(folder.Path);
+        using var scope = app.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        Assert.Equal("invented value", (await database.Settings.SingleAsync()).Value);
+        database.Units.Add(new Unit { Number = "1", Weight = 1.25m });
+        await database.SaveChangesAsync();
+        database.ChangeTracker.Clear();
+        Assert.Equal(1.25m, (await database.Units.SingleAsync()).Weight);
+    }
 }

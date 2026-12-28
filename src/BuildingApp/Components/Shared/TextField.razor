@@ -1,0 +1,47 @@
+<label for="@Id">@Label</label>
+<input id="@Id" name="@Name" type="text" dir="@Direction" value="@Value" inputmode="@InputMode" autocomplete="off"
+       aria-invalid="@(Error is null ? null : "true")"
+       aria-describedby="@DescribedBy" />
+@if (Help is not null)
+{
+    <p id="@(Id)-hint" class="field-help">@Help</p>
+}
+@if (Error is not null)
+{
+    <p id="@(Id)-error" class="field-error">@Error</p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>"auto" for text that may be read in either direction.</summary>
+    [Parameter]
+    public string? Direction { get; set; }
+
+    [Parameter]
+    public string? InputMode { get; set; }
+
+    [Parameter]
+    public string? Help { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    private string? DescribedBy => (Help, Error) switch
+    {
+        (null, null) => null,
+        (_, null) => $"{Id}-hint",
+        (null, _) => $"{Id}-error",
+        _ => $"{Id}-hint {Id}-error",
+    };
+}

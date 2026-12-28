@@ -48,14 +48,19 @@ public sealed class ExpenseSplit
 
     /// <summary>
     /// Shares an amount by weight. Each share is rounded down, and the rials left over go one
-    /// each to the lowest unit numbers.
+    /// each to the first units in unit order.
     /// </summary>
     /// <param name="amount">Zero or more rials.</param>
     /// <param name="weights">The weight of each unit by its number.</param>
+    /// <param name="unitOrder">
+    /// Every unit of <paramref name="weights"/>, first to last; see <see cref="UnitNumber.InOrder"/>.
+    /// Without it, the lowest unit numbers come first.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The amount is negative, or a weight is not positive or has more than two decimal places.
     /// </exception>
-    public static ExpenseSplit Shared(long amount, IReadOnlyDictionary<int, decimal> weights)
+    public static ExpenseSplit Shared(
+        long amount, IReadOnlyDictionary<int, decimal> weights, IReadOnlyList<int>? unitOrder = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
 
@@ -75,9 +80,12 @@ public sealed class ExpenseSplit
 
         // Every share lost less than one rial, so fewer rials are left than there are units.
         var leftover = amount - shares.Sum(share => share.Amount);
+        var first = unitOrder is null
+            ? Enumerable.Range(0, shares.Length).ToArray()
+            : Places(shares, unitOrder);
         for (var i = 0; i < leftover; i++)
         {
-            shares[i] = shares[i] with { Amount = shares[i].Amount + 1 };
+            shares[first[i]] = shares[first[i]] with { Amount = shares[first[i]].Amount + 1 };
         }
 
         return new(shares);
@@ -95,9 +103,23 @@ public sealed class ExpenseSplit
     /// The split of a corrected amount: the same units with the weights stored here, whatever the
     /// weights of the units are now.
     /// </summary>
-    public ExpenseSplit WithAmount(long amount) => Shares[0].Weight is null
+    public ExpenseSplit WithAmount(long amount, IReadOnlyList<int>? unitOrder = null) => Shares[0].Weight is null
         ? OneUnit(amount, Shares[0].Unit)
-        : Shared(amount, Shares.ToDictionary(share => share.Unit, share => share.Weight!.Value));
+        : Shared(amount, Shares.ToDictionary(share => share.Unit, share => share.Weight!.Value), unitOrder);
+
+    // Where each unit of the order is among the shares. The order may name other units too, such
+    // as those added after the expense that is corrected.
+    private static int[] Places(Share[] shares, IReadOnlyList<int> unitOrder)
+    {
+        var places = shares.Select((share, i) => (share.Unit, i)).ToDictionary(x => x.Unit, x => x.i);
+        var ordered = unitOrder.Where(places.ContainsKey).Select(unit => places[unit]).ToArray();
+        if (ordered.Length != shares.Length || ordered.Distinct().Count() != shares.Length)
+        {
+            throw new ArgumentException("The unit order names every unit once.", nameof(unitOrder));
+        }
+
+        return ordered;
+    }
 
     private static long Hundredths(decimal weight)
     {
