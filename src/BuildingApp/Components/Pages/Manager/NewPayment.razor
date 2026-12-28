@@ -1,0 +1,125 @@
+@page "/manager/payments/new"
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<PageHeader Title="پرداخت تازه" Back="@PaymentText.List" />
+
+@if (units.Count == 0)
+{
+    <div class="empty-state">
+        <p>هنوز واحدی ثبت نشده است.</p>
+    </div>
+    <a class="button primary" href="/manager/units">رفتن به واحدها</a>
+}
+else
+{
+    @if (errors.Any)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>@UnitText.NotSaved</div>
+    }
+    else if (previous is not null)
+    {
+        <PaymentSaved Line="previous" />
+    }
+
+    <form method="post" @formname="payment" @onsubmit="SaveAsync" novalidate>
+        <AntiforgeryToken />
+        <input type="hidden" name="Input.Token" value="@token" />
+
+        <PaymentFields Input="Input!" Errors="errors" Units="units" Payers="payers" FocusFirst="@(!errors.Any)" />
+
+        <button type="submit" class="button primary" disabled="@payers.NoOwner">ذخیره</button>
+        <button type="submit" name="Input.Next" value="true" class="button secondary" disabled="@payers.NoOwner">ذخیره و ثبت بعدی</button>
+    </form>
+}
+
+@code {
+    private IReadOnlyList<Unit> units = [];
+    private PayerList payers = PayerList.None;
+    private string token = "";
+    // The payment just saved with "save and next".
+    private PaymentLine? previous;
+    private PaymentErrors errors = PaymentErrors.None;
+
+    [SupplyParameterFromForm(FormName = "payment")]
+    private PaymentInput? Input { get; set; }
+
+    /// <summary>The payment saved before this fresh form.</summary>
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // A sent form keeps its token; a fresh one gets its own.
+        var sent = Input is not null;
+        Input ??= new();
+        token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
+        units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
+
+        if (!sent)
+        {
+            if (int.TryParse(Saved, out var id)
+                && Database.Payments.AsNoTracking().SingleOrDefault(payment => payment.Id == id) is { CancelledOn: null } last)
+            {
+                previous = Database.Named([last])[0];
+                // The date and account are kept for the next one.
+                Input.Date = HandoverDate.Show(last.Date);
+                Input.Kind = PaymentInput.KindValue(last.Kind);
+            }
+
+            Input.Date ??= JalaliDate.Today(Clock).ToString();
+        }
+
+        payers = PayerList.Of(Database, Input, units, Clock);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (units.Count == 0 || Input!.Show)
+        {
+            return;
+        }
+
+        // Holds the write lock from here, so that a form sent twice at once is saved once.
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        var key = Guid.Parse(token);
+        var stored = await Database.Payments.AsNoTracking().SingleOrDefaultAsync(payment => payment.Token == key);
+        if (stored is not null)
+        {
+            Leave(stored);
+            return;
+        }
+
+        // Read again, so that nothing changes between the check and the save.
+        payers = PayerList.Of(Database, Input, units, Clock);
+        var values = PaymentValues.Read(Input, payers, Clock);
+        errors = values.Errors;
+        if (errors.Any || payers.Chosen is null)
+        {
+            return;
+        }
+
+        var payment = new PaymentEntry
+        {
+            UnitId = payers.Unit!.Id,
+            Kind = Input.Account,
+            HoldingId = payers.Chosen.Payer.Holding,
+            Date = values.Date,
+            Amount = values.Amount,
+            Description = values.Description,
+            Token = key,
+        };
+        Database.Payments.Add(payment);
+        await Database.SaveChangesAsync();
+        await transaction.CommitAsync();
+        Leave(payment);
+    }
+
+    // A new address, so that reloading does not send the form again.
+    private void Leave(PaymentEntry payment) => Navigation.NavigateTo(Input!.Next
+        ? $"{PaymentText.New}?saved={payment.Id}"
+        : $"{PaymentText.ListOf(payment.Date)}&saved={payment.Id}");
+}

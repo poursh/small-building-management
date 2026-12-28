@@ -1,0 +1,113 @@
+@using BuildingApp.Persistence
+@* The fields of a payment, docs/design/issue-15/notes.md. app.js refreshes the payer part by itself. *@
+@* Enter presses the first submit button of a form, which must save and not look up the payer. *@
+<button type="submit" class="default-submit" tabindex="-1" aria-hidden="true" disabled="@Payers.NoOwner"></button>
+<input type="hidden" name="Input.For" value="@Payers.Key" />
+
+<label for="unit">واحد</label>
+<select id="unit" name="Input.Unit" autofocus="@FocusFirst" tabindex="0"
+        aria-invalid="@Invalid(Errors.Unit)" aria-describedby="@(Errors.Unit is null ? null : "unit-error")">
+    <option value="">انتخاب کنید</option>
+    @foreach (var unit in Units)
+    {
+        <option value="@unit.Id" selected="@(Input.Unit == unit.Id.ToString())">@UnitText.Name(unit.Number)</option>
+    }
+</select>
+@if (Errors.Unit is not null)
+{
+    <p id="unit-error" class="field-error">@Errors.Unit</p>
+}
+
+<fieldset class="choice">
+    <legend>حساب</legend>
+    <label class="check">
+        <input type="radio" name="Input.Kind" value="monthly" checked="@(Input.Account == AccountKind.Monthly)" />
+        <span>@ExpenseText.Kind(AccountKind.Monthly)</span>
+    </label>
+    <label class="check">
+        <input type="radio" name="Input.Kind" value="project" checked="@(Input.Account == AccountKind.Project)" />
+        <span>@ExpenseText.Kind(AccountKind.Project)</span>
+    </label>
+</fieldset>
+
+<TextField Id="date" Name="Input.Date" Label="تاریخ" Direction="ltr" InputMode="numeric"
+           Value="@Input.Date" Help="سال/ماه/روز" Error="@Errors.Date" />
+
+<noscript>
+    <button type="submit" name="Input.Show" value="true" class="button secondary">نمایش پرداخت‌کننده</button>
+</noscript>
+
+<div data-payer data-blocked="@(Payers.NoOwner ? "true" : null)">
+    <label for="payer">پرداخت‌کننده</label>
+    <select id="payer" name="Input.Payer" aria-invalid="@Invalid(Errors.Payer)" aria-describedby="@Described">
+        @if (Payers.Unit is null)
+        {
+            <option value="">اول واحد را انتخاب کنید</option>
+        }
+        @foreach (var choice in Payers.Choices)
+        {
+            <option value="@choice.Payer.Person" data-payer-option selected="@(choice == Payers.Chosen)">@choice.Name</option>
+        }
+    </select>
+    <div id="payer-balance">
+        @foreach (var choice in Payers.Choices)
+        {
+            var balance = Rials.Balance(choice.Balance);
+            <p class="field-help" data-payer-note="@choice.Payer.Person" hidden="@(choice != Payers.Chosen)">مانده @ExpenseText.Kind(Input.Account) او: @balance.Amount ریال @balance.Word</p>
+        }
+    </div>
+    @if (Payers.Choices.Count > 0)
+    {
+        <p id="payer-hint" class="field-help">کسی که در تاریخ پرداخت این حساب را دارد. برای بدهی قدیمی، نفر پیشین را انتخاب کنید.</p>
+    }
+    @if (Errors.Payer is not null)
+    {
+        <p id="payer-error" class="field-error">@Errors.Payer</p>
+    }
+</div>
+
+<div data-payer-warnings aria-live="polite">
+    @if (Payers.NoOwner)
+    {
+        var name = UnitText.Name(Payers.Unit!.Number);
+        <div class="alert warning">مالک @name ثبت نشده است. برای ثبت پرداخت، اول مالک را ثبت کنید.</div>
+        <a class="button secondary" href="/manager/units/@Payers.Unit.Id/owner">ثبت مالک @name</a>
+    }
+    @if (Payers.Holder is { } holder)
+    {
+        foreach (var choice in Payers.Choices.Where(choice => choice != holder))
+        {
+            <div class="alert warning" data-payer-note="@choice.Payer.Person" hidden="@(choice != Payers.Chosen)">در این تاریخ حساب @ExpenseText.Kind(Input.Account) به نام <bdi>@holder.Person</bdi> است. این پرداخت به حساب <bdi>@choice.Person</bdi> می‌رود.</div>
+        }
+    }
+</div>
+
+<TextField Id="amount" Name="Input.Amount" Label="مبلغ (ریال)" Direction="ltr" InputMode="numeric"
+           Value="@Input.Amount" Error="@Errors.Amount" />
+
+<TextField Id="description" Name="Input.Description" Label="توضیح (اختیاری)" Direction="auto"
+           MaxLength="ExpenseInput.DescriptionLength" Value="@Input.Description" />
+
+@code {
+    [Parameter, EditorRequired]
+    public PaymentInput Input { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public PaymentErrors Errors { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Unit> Units { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public PayerList Payers { get; set; } = null!;
+
+    [Parameter]
+    public bool FocusFirst { get; set; }
+
+    private string? Described => string.Join(' ', new[]
+    {
+        Payers.Choices.Count > 0 ? "payer-balance payer-hint" : null, Errors.Payer is null ? null : "payer-error",
+    }.OfType<string>()) is { Length: > 0 } ids ? ids : null;
+
+    private static string? Invalid(string? error) => error is null ? null : "true";
+}

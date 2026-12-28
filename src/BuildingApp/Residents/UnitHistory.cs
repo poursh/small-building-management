@@ -23,8 +23,26 @@ public sealed class UnitHistory(IReadOnlyList<Holding> holdings)
 
     public string Owner => Current(AccountKind.Project).PersonId;
 
+    /// <summary>Who had the account on a day; null before the unit has an owner.</summary>
+    public string? HolderOn(AccountKind kind, DateOnly day) => holdings.SingleOrDefault(holding =>
+        holding.Kind == kind && holding.From <= day && (holding.Until == null || day < holding.Until))?.PersonId;
+
     public bool Owned(string person, DateOnly day) => Project.Any(owned =>
         owned.PersonId == person && owned.From <= day && (owned.Until == null || day < owned.Until));
+
+    /// <summary>
+    /// Whether the holder of a period is named as the owner for a day, which need not be in it:
+    /// they own the unit on that day, or did on the nearest day of the period. So a tenant who buys
+    /// the unit is the owner from then on, and an owner who has sold stays a former owner.
+    /// </summary>
+    public bool HeldAsOwner(Holding holding, DateOnly day)
+    {
+        var nearest = day < holding.From ? holding.From
+            : holding.Until is { } until && day >= until ? until.AddDays(-1)
+            : day;
+
+        return Owned(holding.PersonId, day) || Owned(holding.PersonId, nearest);
+    }
 
     /// <summary>Whether a monthly period began as the owner's own, not as a tenancy.</summary>
     public bool BeganAsOwners(Holding monthly) => Owned(monthly.PersonId, monthly.From);

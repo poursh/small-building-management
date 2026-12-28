@@ -47,9 +47,12 @@ public static partial class Rials
     {
         amount = 0;
         var latin = TypedText.Normalize(text);
-        return Typed().IsMatch(latin)
+        return IsWritten(latin)
             && long.TryParse(Separator().Replace(latin, ""), NumberStyles.None, CultureInfo.InvariantCulture, out amount);
     }
+
+    /// <summary>Whether this is an amount as typed, however large.</summary>
+    public static bool IsWritten(string? text) => Typed().IsMatch(TypedText.Normalize(text));
 
     // Comma, Arabic comma, Arabic thousands separator, space, no-break space, narrow no-break space.
     private const string Separators = @"[,\u060C\u066C \u00A0\u202F]";

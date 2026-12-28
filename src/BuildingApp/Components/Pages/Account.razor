@@ -5,7 +5,7 @@
 @using Microsoft.AspNetCore.Identity
 @using System.Security.Claims
 
-<PageHeader Title="حساب کاربری" Back="@(residentView ? "/" : "/manager")" />
+<PageHeader Title="حساب کاربری" Back="@back" />
 
 <dl class="card">
     @if (name is not null)
@@ -25,13 +25,13 @@
     {
         <a class="button primary" href="/manager">رفتن به نمای مدیر</a>
     }
-    else
+    else if (holdsUnit)
     {
         <a class="button primary" href="/">رفتن به نمای واحد من</a>
     }
 }
 
-<a class="button secondary" href="@View.Address("/account/password", residentView)">تغییر رمز عبور</a>
+<a class="button secondary" href="@View.Address("/account/password", residentView, AskedUnit)">تغییر رمز عبور</a>
 
 <form method="post" class="appearance" @formname="appearance" @onsubmit="ChooseTheme">
     <AntiforgeryToken />
@@ -41,7 +41,7 @@
             @foreach (var (value, word) in Themes)
             {
                 var active = value == theme;
-                <button type="submit" name="theme" value="@value" aria-pressed="@(active ? "true" : "false")"
+                <button type="submit" name="theme" value="@value" aria-pressed="@(active ? "true" : "false")" tabindex="0"
                         autofocus="@(active && Changed == AppearanceChanged)">
                     @if (active)
                     {
@@ -67,6 +67,8 @@
         [(FollowDevice, "مثل گوشی"), (Theme.Light, "روشن"), (Theme.Dark, "تیره")];
 
     private bool residentView;
+    private bool holdsUnit;
+    private string back = "";
     private string theme = FollowDevice;
     private string roles = "";
     private string? name;
@@ -76,6 +78,9 @@
 
     [SupplyParameterFromQuery(Name = "view")]
     private string? AskedView { get; set; }
+
+    [SupplyParameterFromQuery(Name = "unit")]
+    private string? AskedUnit { get; set; }
 
     [SupplyParameterFromQuery(Name = "changed")]
     private string? Changed { get; set; }
@@ -90,16 +95,19 @@
         theme = Theme.Chosen(HttpContext.Request) ?? FollowDevice;
         var id = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
         name = Database.People.Find(id)?.Name;
-        roles = Roles(user, id);
+        var units = Database.HeldUnits(id);
+        holdsUnit = units.Count > 0;
+        roles = Roles(user, units);
+        back = !residentView ? "/manager" : View.Unit(AskedUnit) is { } unit ? $"/?unit={unit}" : "/";
     }
 
-    // Such as "مدیر و مالک واحد ۱". A resident who holds no unit is only that.
-    private string Roles(ClaimsPrincipal user, string id)
+    // Such as "مدیر و مالک واحد ۱". A manager who holds no unit is only that, and so is a resident.
+    private static string Roles(ClaimsPrincipal user, IReadOnlyList<HeldUnit> units)
     {
-        var held = Database.HeldUnits(id)
+        var held = units
             .Select(unit => $"{(unit.Owner ? "مالک" : "مستأجر")} {UnitText.Name(unit.Number)}")
             .ToList();
-        if (held.Count == 0 && user.IsInRole(RoleNames.Resident))
+        if (held.Count == 0 && !user.IsInRole(RoleNames.Manager))
         {
             held.Add("ساکن");
         }
@@ -110,8 +118,8 @@
     private void ChooseTheme()
     {
         Theme.Choose(HttpContext, AskedTheme);
-        // The address is made here, from nothing that was sent but the side of the application.
-        var menu = View.Address("/account", AskedView == View.ResidentQuery);
+        // The address is made here, from nothing that was sent but the side and a unit number.
+        var menu = View.Address("/account", AskedView == View.ResidentQuery, AskedUnit);
         Navigation.NavigateTo($"{menu}{(menu.Contains('?') ? '&' : '?')}changed={AppearanceChanged}");
     }
 

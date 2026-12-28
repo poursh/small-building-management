@@ -1,0 +1,103 @@
+@using BuildingApp.Persistence
+@* The fields of an expense, docs/design/issue-12/notes.md. *@
+<label for="category">دسته</label>
+@* With a tabindex of its own, the router, which gives -1 to what it focuses, leaves it in the Tab order. *@
+<select id="category" name="Input.Category" autofocus="@FocusFirst" tabindex="0"
+        aria-invalid="@Invalid(Errors.Category)" aria-describedby="@Described("category", Errors.Category)">
+    <option value="">انتخاب کنید</option>
+    @foreach (var category in Categories)
+    {
+        <option value="@category.Id" selected="@(Input.Category == category.Id.ToString())">@category.Name</option>
+    }
+</select>
+@if (Errors.Category is not null)
+{
+    <p id="category-error" class="field-error">@Errors.Category</p>
+}
+
+<fieldset class="choice">
+    <legend>حساب</legend>
+    <label class="check">
+        <input type="radio" name="Input.Kind" value="monthly" checked="@(Input.Account == AccountKind.Monthly)" />
+        <span>@ExpenseText.Kind(AccountKind.Monthly)</span>
+    </label>
+    <label class="check">
+        <input type="radio" name="Input.Kind" value="project" checked="@(Input.Account == AccountKind.Project)" />
+        <span>@ExpenseText.Kind(AccountKind.Project)</span>
+    </label>
+</fieldset>
+
+<fieldset class="choice">
+    <legend>تقسیم</legend>
+    <label class="check">
+        <input id="split-all" type="radio" name="Input.Split" value="all" checked="@(!Input.OneUnit)" />
+        <span>همه واحدها</span>
+    </label>
+    <label class="check">
+        <input type="radio" name="Input.Split" value="one" checked="@Input.OneUnit" />
+        <span>فقط یک واحد</span>
+    </label>
+</fieldset>
+
+<div class="one-unit">
+    <label for="unit">واحد</label>
+    <select id="unit" name="Input.Unit" data-notes
+            aria-invalid="@Invalid(Errors.Unit)" aria-describedby="@Described("unit", Errors.Unit)">
+        <option value="">انتخاب کنید</option>
+        @foreach (var unit in Units)
+        {
+            <option value="@unit.Id" selected="@(Input.Unit == unit.Id.ToString())">@UnitText.Name(unit.Number)</option>
+        }
+    </select>
+    @if (Errors.Unit is not null)
+    {
+        <p id="unit-error" class="field-error">@Errors.Unit</p>
+    }
+    @foreach (var unit in Units.Where(unit => !Owned.Contains(unit.Id)))
+    {
+        <div class="alert warning" role="status" data-note="@unit.Id" hidden="@(Input.Unit != unit.Id.ToString())">مالک @UnitText.Name(unit.Number) ثبت نشده است. سهم ذخیره می‌شود و با ثبت مالک به نام او می‌رود.</div>
+    }
+</div>
+
+<TextField Id="amount" Name="Input.Amount" Label="مبلغ (ریال)" Direction="ltr" InputMode="numeric"
+           Value="@Input.Amount" Error="@Errors.Amount" />
+
+<TextField Id="date" Name="Input.Date" Label="تاریخ" Direction="ltr" InputMode="numeric"
+           Value="@(Input.Date ?? StartDate)" Help="سال/ماه/روز" Error="@Errors.Date" />
+
+<TextField Id="description" Name="Input.Description" Label="توضیح (اختیاری)" Direction="auto"
+           MaxLength="ExpenseInput.DescriptionLength" Value="@Input.Description" />
+
+<label class="check">
+    <input type="checkbox" name="Input.Paid" value="true" checked="@Input.Paid" />
+    <span>پرداخت شده است</span>
+</label>
+
+@code {
+    [Parameter, EditorRequired]
+    public ExpenseInput Input { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public ExpenseErrors Errors { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ExpenseCategory> Categories { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Unit> Units { get; set; } = [];
+
+    /// <summary>The ids of the units with an owner.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlySet<int> Owned { get; set; } = null!;
+
+    /// <summary>The date of a form that has none yet.</summary>
+    [Parameter]
+    public string? StartDate { get; set; }
+
+    [Parameter]
+    public bool FocusFirst { get; set; }
+
+    private static string? Invalid(string? error) => error is null ? null : "true";
+
+    private static string? Described(string field, string? error) => error is null ? null : $"{field}-error";
+}

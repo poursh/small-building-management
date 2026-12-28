@@ -202,7 +202,7 @@ public class OpeningBalanceTests
 
         var html = await TestApp.Read(response);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Matches($"tabindex=\"-1\" autofocus><a href=\"[^\"]*#(amount|status)-{monthly}\">{Summary}</a>", html);
+        Assert.Matches($"tabindex=\"-1\" autofocus><a data-enhance-nav=\"false\" href=\"[^\"]*#(amount|status)-{monthly}\">{Summary}</a>", html);
         Assert.Contains($">{message}</p>", html);
         Assert.Single(Regex.Matches(html, "aria-invalid=\"true\""));
         Assert.Equal(amount, ValueOf(html, $"Input.Amounts[{monthly}]"));

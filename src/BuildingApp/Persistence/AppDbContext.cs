@@ -22,6 +22,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<OpeningBalance> OpeningBalances => Set<OpeningBalance>();
 
+    public DbSet<ExpenseEntry> Expenses => Set<ExpenseEntry>();
+
+    public DbSet<ExpenseShare> ExpenseShares => Set<ExpenseShare>();
+
+    public DbSet<PaymentEntry> Payments => Set<PaymentEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -40,7 +46,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         modelBuilder.Entity<Person>()
             .HasOne<IdentityUser>().WithOne().HasForeignKey<Person>(person => person.Id)
             .OnDelete(DeleteBehavior.Restrict);
-        // A table that refers to a holding (shares, payments, opening balances) must do so with
+        modelBuilder.Entity<ExpenseEntry>(expense =>
+        {
+            expense.HasOne<ExpenseCategory>().WithMany().HasForeignKey(e => e.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+            expense.HasIndex(e => e.Token).IsUnique();
+            // An expense is corrected once.
+            expense.HasOne<ExpenseEntry>().WithOne().HasForeignKey<ExpenseEntry>(e => e.ReplacesId)
+                .OnDelete(DeleteBehavior.Restrict);
+            expense.HasMany(e => e.Shares).WithOne().HasForeignKey(s => s.ExpenseId);
+        });
+        modelBuilder.Entity<ExpenseShare>(share =>
+        {
+            share.HasKey(s => new { s.ExpenseId, s.UnitId });
+            share.HasOne<Unit>().WithMany().HasForeignKey(s => s.UnitId).OnDelete(DeleteBehavior.Restrict);
+            share.Property(s => s.Weight).HasConversion(
+                weight => (long?)(weight * 100), hundredths => hundredths / 100m);
+        });
+        // A table that refers to a holding (payments, opening balances) must do so with
         // DeleteBehavior.Restrict, set explicitly: adding a tenant and correcting an entry can remove
         // a holding, and that must fail rather than take entries with it.
         modelBuilder.Entity<Holding>(holding =>
@@ -60,6 +83,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             balance.HasOne<Holding>().WithOne().HasForeignKey<OpeningBalance>(b => b.HoldingId)
                 .OnDelete(DeleteBehavior.Restrict);
             balance.ToTable(table => table.HasCheckConstraint("CK_OpeningBalances_Amount", "\"Amount\" <> 0"));
+        });
+        modelBuilder.Entity<PaymentEntry>(payment =>
+        {
+            payment.HasOne<Holding>().WithMany().HasForeignKey(p => p.HoldingId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasOne<Unit>().WithMany().HasForeignKey(p => p.UnitId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasOne<Person>().WithMany().HasForeignKey(p => p.PersonId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasIndex(p => p.Token).IsUnique();
+            // A payment is corrected once.
+            payment.HasOne<PaymentEntry>().WithOne().HasForeignKey<PaymentEntry>(p => p.ReplacesId)
+                .OnDelete(DeleteBehavior.Restrict);
+            payment.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_Payments_Amount", "\"Amount\" > 0");
+                // Only a cancelled payment can lose its period, and then it names the payer itself.
+                table.HasCheckConstraint("CK_Payments_Payer",
+                    "(\"HoldingId\" IS NULL) = (\"PersonId\" IS NOT NULL) "
+                    + "AND (\"HoldingId\" IS NOT NULL OR \"CancelledOn\" IS NOT NULL)");
+            });
         });
         modelBuilder.Entity<IdentityRole>().HasData(Role(RoleNames.Manager), Role(RoleNames.Resident));
     }

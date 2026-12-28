@@ -1,0 +1,70 @@
+@page "/manager/expenses/{Id:int}/bill"
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject BillFiles Bills
+@inject NavigationManager Navigation
+
+@if (expense?.Bill is not null)
+{
+    var date = JalaliDate.FromDateOnly(expense.Date).ToString();
+    <PageHeader Title="@($"قبض {category}")" Back="@Detail" />
+
+    @if (!Bills.Exists(expense.Bill))
+    {
+        <div class="alert error" role="alert">فایل قبض باز نشد.</div>
+        <div class="empty-state">
+            <h2>قبض در دسترس نیست</h2>
+            <p>قبض را از صفحه هزینه دوباره بارگذاری کنید.</p>
+        </div>
+        <a class="button primary" href="@Detail">بازگشت به هزینه</a>
+    }
+    else
+    {
+        <section class="card">
+            <dl class="facts">
+                <div>
+                    <dt>مبلغ</dt>
+                    <dd>@ExpenseText.Amount(expense.Amount)</dd>
+                </div>
+                <div>
+                    <dt>تاریخ</dt>
+                    <dd>@date</dd>
+                </div>
+            </dl>
+        </section>
+
+        @if (BillFiles.ContentTypeOf(expense.Bill) == "application/pdf")
+        {
+            <p class="help">این قبض PDF است. برای دیدن، دانلودش کنید.</p>
+        }
+        else
+        {
+            <img class="bill-image" src="@BillDownload.Address(Id)" alt="تصویر قبض @category، @date" />
+        }
+        <a class="button primary" href="@BillDownload.Address(Id)" download>دانلود فایل</a>
+    }
+}
+
+@code {
+    private ExpenseEntry? expense;
+    private string category = "";
+
+    [Parameter]
+    public int Id { get; set; }
+
+    private string Detail => $"{ExpenseText.List}/{Id}";
+
+    protected override void OnInitialized()
+    {
+        expense = Database.Expenses.AsNoTracking().Include(e => e.Shares).SingleOrDefault(e => e.Id == Id);
+        // Without a file there is no link here, and no page.
+        if (expense?.Bill is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        category = Database.ExpenseCategories.Find(expense.CategoryId)!.Name;
+    }
+}

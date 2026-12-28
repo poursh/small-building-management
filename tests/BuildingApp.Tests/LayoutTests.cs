@@ -17,6 +17,18 @@ public class LayoutTests
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "aria-current=\"page\""));
     }
 
+    // Enhanced navigation only scrolls to a fragment. The browser's own navigation also moves the focus
+    // there, so the skip link is left to the browser.
+    [Fact]
+    public async Task The_skip_link_is_left_to_the_browser()
+    {
+        await using var app = new TestApp();
+
+        var html = await TestApp.Read(await (await app.SignedIn(TestApp.Manager)).GetAsync("/manager"));
+
+        Assert.Matches("<a class=\"skip-link\" data-enhance-nav=\"false\" href=\"[^\"]*/manager#content\">", html);
+    }
+
     [Fact]
     public async Task The_tabs_follow_the_view()
     {
@@ -45,9 +57,13 @@ public class LayoutTests
     public async Task The_account_menu_is_in_the_order_and_styles_of_the_board(
         string menu, string password, string other, string label)
     {
-        await using var app = new TestApp();
+        // A manager who holds a unit: the way to it is only offered then.
+        await using var world = await SettingsWorld.Create();
+        await world.Unit("1", "مدیر نمونه", TestApp.Manager);
+        var client = world.App.Client();
+        await TestApp.SignIn(client, TestApp.Manager, TestApp.Password);
 
-        var html = await TestApp.Read(await (await app.SignedIn(TestApp.Both)).GetAsync(menu));
+        var html = await TestApp.Read(await client.GetAsync(menu));
 
         var parts = new[]
         {

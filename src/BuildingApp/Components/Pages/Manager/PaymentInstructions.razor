@@ -7,7 +7,7 @@
 
 @if (FirstWrong is { } field)
 {
-    <div class="alert error" role="alert" tabindex="-1" autofocus><a href="@($"{Navigation.Uri.Split('#')[0]}#{field}")">@UnitText.NotSaved</a></div>
+    <div class="alert error" role="alert" tabindex="-1" autofocus><a data-enhance-nav="false" href="@($"{Navigation.Uri.Split('#')[0]}#{field}")">@UnitText.NotSaved</a></div>
 }
 else if (Saved == "true")
 {

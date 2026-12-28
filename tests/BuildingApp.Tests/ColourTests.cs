@@ -109,6 +109,17 @@ public class ColourTests
     [InlineData("focus", "primary-soft")]
     public void An_edge_has_enough_contrast(string edge, string background) => AssertContrast(3, edge, background);
 
+    // The disabled button of docs/design/issue-22 is muted on divider; fading it would lose contrast.
+    [Fact]
+    public void A_disabled_button_has_the_approved_colours_and_is_not_faded()
+    {
+        var rule = Assert.Single(Regex.Matches(Css, @"\.button:disabled\s*\{[^}]*\}")).Value;
+
+        Assert.Contains("background: var(--divider);", rule);
+        Assert.Contains("color: var(--muted);", rule);
+        Assert.DoesNotContain("opacity", rule);
+    }
+
     // A screen takes its colours from the properties of app.css, so that it has a dark value.
     [Fact]
     public void No_colour_is_written_outside_the_property_blocks()

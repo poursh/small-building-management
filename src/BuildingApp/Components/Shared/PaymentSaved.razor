@@ -1,0 +1,6 @@
+<div class="alert success" role="status">✓ پرداخت @ExpenseText.Amount(Line.Payment.Amount) برای @Line.Unit، <bdi>@Line.Name</bdi>، ثبت شد.</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public PaymentLine Line { get; set; } = null!;
+}

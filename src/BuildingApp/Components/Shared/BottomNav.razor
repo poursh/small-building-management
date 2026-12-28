@@ -1,3 +1,4 @@
+@using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Navigation
 
 @if (tabs is not null)
@@ -5,7 +6,7 @@
     <nav class="bottom-nav" aria-label="بخش‌ها">
         @foreach (var (address, title) in tabs)
         {
-            <a href="@address" aria-current="@(address == "/" + path ? "page" : null)">@title</a>
+            <a href="@(address + kept)" aria-current="@(address == "/" + path ? "page" : null)">@title</a>
         }
     </nav>
 }
@@ -22,6 +23,8 @@
 
     private (string Address, string Title)[]? tabs;
     private string path = "";
+    // The unit a resident has chosen, which their tabs keep.
+    private string kept = "";
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = null!;
@@ -32,11 +35,18 @@
         path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/').ToLowerInvariant();
         tabs = user.Identity?.IsAuthenticated != true ? null : path switch
         {
-            // The pages below the unit list and the settings index have none on the approved boards.
-            _ when path.StartsWith("manager/units/") || path.StartsWith("manager/settings/") => null,
+            // The pages below the expense, payment and unit lists and the settings index have none.
+            _ when path.StartsWith("manager/expenses/") || path.StartsWith("manager/payments/")
+                || path.StartsWith("manager/units/")
+                || path.StartsWith("manager/settings/") => null,
             "" or "my-account" or "building" when user.IsInRole(RoleNames.Resident) => Resident,
             _ when (path == "manager" || path.StartsWith("manager/")) && user.IsInRole(RoleNames.Manager) => Manager,
             _ => null,
         };
+
+        var unit = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).GetValueOrDefault("unit");
+        kept = tabs == Resident && View.Unit(unit) is { } id
+            ? $"?unit={id}"
+            : "";
     }
 }
