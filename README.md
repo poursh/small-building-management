@@ -6,6 +6,10 @@ Design: `docs/superpowers/specs/2026-12-27-building-app-design.md`.
 
 The Vazirmatn font in `src/BuildingApp/wwwroot/fonts` is served by the application, under the licence in `OFL.txt` beside it.
 
+## Colours
+
+The colours are the custom properties at the top of `src/BuildingApp/wwwroot/app.css`, each with a light and a dark value; the app follows the device's setting. Pages and styles use `var(--...)`, never a written colour, and a test checks this. Design: `docs/design/issue-29/notes.md`.
+
 ## Requirements
 
 - .NET 11 SDK

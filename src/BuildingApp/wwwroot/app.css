@@ -1,4 +1,5 @@
-/* Colours and text styles of the approved design, docs/design/issue-22/notes.md. */
+/* Colours and text styles of the approved design, docs/design/issue-22/notes.md;
+   dark colours from docs/design/issue-29/notes.md. Rules use these properties, never a written colour. */
 @font-face {
     font-family: Vazirmatn;
     src: url("fonts/Vazirmatn-Variable.woff2") format("woff2");
@@ -21,6 +22,33 @@
     --success: #1B6B37;
     --success-soft: #E7F4EA;
     --focus: #1F5FD0;
+    --warn: #7A5200;
+    --warn-soft: #FFF3D6;
+    --image-bg: transparent;
+}
+
+/* The only place for the dark values. "screen" keeps printing light. */
+@media screen and (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --bg: #111615;
+        --surface: #1A2120;
+        --text: #E6EDEB;
+        --muted: #A7B5B1;
+        --border: #71817D;
+        --divider: #2F3A38;
+        --primary: #5CC4BB;
+        --primary-soft: #173532;
+        --danger: #FF9E94;
+        --danger-soft: #3B1F1D;
+        --success: #7FD195;
+        --success-soft: #17301F;
+        --warn: #EBC15C;
+        --warn-soft: #33290F;
+        --focus: #8AB4FF;
+        --image-bg: #FFFFFF;
+        accent-color: var(--primary);
+    }
 }
 
 *, *::before, *::after {
