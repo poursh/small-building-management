@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using BuildingApp.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -63,6 +64,13 @@ public class BillFiles(DataFolder folder, ILogger<BillFiles> log)
             && start.AsSpan().SequenceEqual(type.Start)
                 ? null
                 : WrongType;
+    }
+
+    /// <summary>The same for two files with the same content, whatever their names.</summary>
+    public static async Task<string> FingerprintAsync(IFormFile file)
+    {
+        await using var content = file.OpenReadStream();
+        return Convert.ToHexString(await SHA256.HashDataAsync(content));
     }
 
     /// <summary>Stores the file under a new name, or says why not.</summary>

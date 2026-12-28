@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using BuildingApp.Domain;
 using BuildingApp.Persistence;
 using BuildingApp.Residents;
@@ -126,6 +127,10 @@ public sealed class PayerList
 /// <summary>What is typed, read; the values count only when there is no error.</summary>
 public sealed record PaymentValues(long Amount, DateOnly Date, string? Description, PaymentErrors Errors)
 {
+    /// <summary>The values of the form as one text, the same however they were typed.</summary>
+    public string Sent(PaymentInput input) => JsonSerializer.Serialize(
+        new object?[] { input.Unit, input.Account, Date, input.Payer, Amount, Description });
+
     public static PaymentValues Read(PaymentInput input, PayerList payers, TimeProvider clock)
     {
         var amountError = AmountError(input.Amount, out var amount);

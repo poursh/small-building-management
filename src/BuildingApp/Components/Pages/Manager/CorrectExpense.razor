@@ -112,9 +112,12 @@
         await using var transaction = await Database.Database.BeginTransactionAsync();
         var key = Guid.Parse(token);
         var saved = await Database.Expenses.AsNoTracking().SingleOrDefaultAsync(e => e.Token == key);
+        var values = Input!.Read(categories, units, Clock);
+        var file = BillFiles.Chosen(HttpContext.Request);
         if (saved is not null)
         {
-            Navigation.NavigateTo($"{Detail(saved.Id)}?done=corrected");
+            var done = await Resent.DoneAsync(saved, values, file) ?? "corrected";
+            Navigation.NavigateTo($"{Detail(saved.Id)}?done={done}");
             return;
         }
 
@@ -125,9 +128,7 @@
             return;
         }
 
-        var values = Input!.Read(categories, units, Clock);
         errors = values.Errors;
-        var file = BillFiles.Chosen(HttpContext.Request);
         chosen = file is not null;
         billError = file is null ? null : await BillFiles.RefusalAsync(file);
         if (errors.Any || billError is not null)
@@ -155,6 +156,7 @@
         var replacement = values.Entry(Split(values), key);
         // The cancelled expense keeps its bill, so without a new one both have the same file.
         replacement.Bill = bill?.Name ?? old.Bill;
+        replacement.SentFile = file is null ? null : await BillFiles.FingerprintAsync(file);
         replacement.ReplacesId = old.Id;
         old.CancelledOn = JalaliDate.Today(Clock).ToDateOnly();
         Database.Expenses.Add(replacement);

@@ -97,15 +97,23 @@ else
         await using var transaction = await Database.Database.BeginTransactionAsync();
         var key = Guid.Parse(token);
         var stored = await Database.Expenses.AsNoTracking().SingleOrDefaultAsync(expense => expense.Token == key);
+        var values = Input!.Read(categories, units, Clock);
+        var file = BillFiles.Chosen(HttpContext.Request);
         if (stored is not null)
         {
-            Leave(stored);
+            if (await Resent.DoneAsync(stored, values, file) is { } done)
+            {
+                Navigation.NavigateTo($"{ExpenseText.List}/{stored.Id}?done={done}");
+            }
+            else
+            {
+                Leave(stored);
+            }
+
             return;
         }
 
-        var values = Input!.Read(categories, units, Clock);
         errors = values.Errors;
-        var file = BillFiles.Chosen(HttpContext.Request);
         chosen = file is not null;
         billError = file is null ? null : await BillFiles.RefusalAsync(file);
         if (errors.Any || billError is not null)
@@ -126,6 +134,7 @@ else
                 values.Amount, units.ToDictionary(u => u.Id, u => u.Weight), [.. units.Select(u => u.Id)]);
         var expense = values.Entry(split, key);
         expense.Bill = bill?.Name;
+        expense.SentFile = file is null ? null : await BillFiles.FingerprintAsync(file);
         Database.Expenses.Add(expense);
         await Bills.KeepIfSavedAsync(bill?.Name, async () =>
         {

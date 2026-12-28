@@ -94,7 +94,8 @@
         var saved = await Database.Payments.AsNoTracking().SingleOrDefaultAsync(p => p.Token == key);
         if (saved is not null)
         {
-            Navigation.NavigateTo($"{PaymentText.Detail(saved.Id)}?done=corrected");
+            var done = Resent.Done(saved, Input, Clock) ?? "corrected";
+            Navigation.NavigateTo($"{PaymentText.Detail(saved.Id)}?done={done}");
             return;
         }
 
@@ -131,6 +132,7 @@
             Amount = values.Amount,
             Description = values.Description,
             Token = key,
+            Sent = values.Sent(Input),
             ReplacesId = old.Id,
         };
         old.CancelledOn = JalaliDate.Today(Clock).ToDateOnly();
