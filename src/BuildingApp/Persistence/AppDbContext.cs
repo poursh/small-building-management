@@ -34,8 +34,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             .HasOne<IdentityUser>().WithOne().HasForeignKey<Person>(person => person.Id)
             .OnDelete(DeleteBehavior.Restrict);
         // A table that refers to a holding (shares, payments, opening balances) must do so with
-        // DeleteBehavior.Restrict, set explicitly: a first tenant replaces the owner's monthly
-        // holding, and that must fail rather than take entries with it.
+        // DeleteBehavior.Restrict, set explicitly: adding a tenant and correcting an entry can remove
+        // a holding, and that must fail rather than take entries with it.
         modelBuilder.Entity<Holding>(holding =>
         {
             // SQL must not follow the server's culture, which may use the Persian calendar.

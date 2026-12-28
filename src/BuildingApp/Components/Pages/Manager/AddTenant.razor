@@ -2,101 +2,192 @@
 @using BuildingApp.Persistence
 @inject AppDbContext Database
 @inject ResidentRegistry Registry
+@inject Confirmations Confirmations
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
 
-@if (unit is not null)
+@if (stale)
+{
+    <form method="post" @formname="tenant" @onsubmit="Leave">
+        <AntiforgeryToken />
+    </form>
+}
+else if (unit is not null)
 {
     <PageHeader Title="@($"افزودن مستأجر · {UnitText.Name(unit.Number)}")" Back="@($"/manager/units/{Id}")" />
 
-    @if (errors.Any || confirmError is not null)
+    @if (confirming)
     {
-        <div class="alert error" role="alert" tabindex="-1" autofocus>@UnitText.NotSaved</div>
-    }
-
-    <form method="post" @formname="tenant" @onsubmit="SubmitAsync" novalidate>
-        <AntiforgeryToken />
-
-        <h2>مستأجر تازه</h2>
-        @* A first tenant cannot be removed yet; the two last lines change with the change of tenant. *@
-        <div id="tenant-warning" class="alert warning">
-            <p>مستأجر از @start ثبت می‌شود.</p>
-            <p>حساب ماهانه واحد از این تاریخ به نام مستأجر است و حساب عمرانی با مالک می‌ماند.</p>
-            <p>اگر مستأجر بعد از این تاریخ آمده است، هنوز او را ثبت نکنید.</p>
-            <p>پس از ذخیره، برداشتن مستأجر فعلاً ممکن نیست؛ فقط نام و موبایل را می‌شود ویرایش کرد.</p>
+        <div class="alert warning">
+            <p>پیش از ثبت، بررسی کنید.</p>
         </div>
-        <PersonFields Name="@Input!.Name" Phone="@Input.Phone" Errors="errors" />
+        <dl class="card">
+            <dt>تاریخ تحویل</dt>
+            <dd>@HandoverDate.Show(day)</dd>
+            <dt>مستأجر تازه</dt>
+            <dd><bdi>@candidate!.Name</bdi></dd>
+            <dt>موبایل</dt>
+            <dd><bdi dir="ltr">@Digits.ToPersian(candidate.Phone)</bdi></dd>
+            <dt>مالک</dt>
+            <dd><bdi>@owner!.Name</bdi></dd>
+        </dl>
+        <div class="card consequences">
+            <p>حساب ماهانه @UnitText.Name(unit.Number) از این تاریخ به نام <bdi>@candidate.Name</bdi> است.</p>
+            <p>حساب عمرانی با <bdi>@owner.Name</bdi> می‌ماند.</p>
+            <p>آنچه پیش از این تاریخ است به نام مستأجر تازه نمی‌رود.</p>
+            <p>مستأجر تازه با مانده صفر شروع می‌کند.</p>
+        </div>
 
-        <label class="check">
-            <input type="checkbox" name="Input.Confirmed" value="true" checked="@Input.Confirmed"
-                   aria-invalid="@(confirmError is null ? null : "true")"
-                   aria-describedby="@(confirmError is null ? "tenant-warning" : "tenant-warning confirmed-error")" />
-            <span>بررسی کردم: مستأجر از @start در این واحد است.</span>
-        </label>
-        @if (confirmError is not null)
+        <form method="post" @formname="tenant" @onsubmit="SubmitAsync">
+            <AntiforgeryToken />
+            <input type="hidden" name="Input.Date" value="@Input!.Date" />
+            <input type="hidden" name="Input.Name" value="@Input.Name" />
+            <input type="hidden" name="Input.Phone" value="@Input.Phone" />
+            <input type="hidden" name="Input.Secret" value="@secret" />
+            <input type="hidden" name="Input.Stamp" value="@stamp" />
+            <input type="hidden" name="Input.Confirmation" value="@Guid.NewGuid()" />
+            <button type="submit" name="Input.Step" value="save" class="button primary">ثبت مستأجر</button>
+            <button type="submit" name="Input.Step" value="back" class="button secondary">برگشت و اصلاح</button>
+        </form>
+    }
+    else
+    {
+        @if (errors.Any || dateError is not null)
         {
-            <p id="confirmed-error" class="field-error">@confirmError</p>
+            <div class="alert error" role="alert" tabindex="-1" autofocus>ادامه ممکن نیست. موارد زیر را درست کنید.</div>
         }
 
-        <button type="submit" class="button primary">ذخیره مستأجر</button>
-    </form>
+        <form method="post" @formname="tenant" @onsubmit="SubmitAsync" novalidate>
+            <AntiforgeryToken />
+
+            <h2>مستأجر تازه</h2>
+            <div class="alert warning">
+                <p>حساب ماهانه واحد از تاریخ تحویل به نام مستأجر است و حساب عمرانی با مالک می‌ماند.</p>
+                <p>اگر اشتباه ثبت شد، از «اصلاح ثبت اشتباه» درستش کنید.</p>
+            </div>
+            <TextField Id="date" Name="Input.Date" Label="تاریخ تحویل" Direction="ltr" InputMode="numeric"
+                       Value="@(Input!.Date ?? JalaliDate.Today(Clock).ToString())"
+                       Help="@($"روزی که واحد تحویل مستأجر شد. اگر از آغاز ثبت‌ها در واحد است، {HandoverDate.Show(Holding.BooksStart)} بنویسید.")"
+                       Error="@dateError" />
+            <PersonFields Name="@Input.Name" Phone="@Input.Phone" Errors="errors" />
+
+            <button type="submit" class="button primary">ادامه و بررسی</button>
+        </form>
+    }
 }
 
 @code {
-    private readonly JalaliDate start = JalaliDate.FromDateOnly(Holding.BooksStart);
     private Unit? unit;
+    private Resident? owner;
+    private bool confirming;
+    private bool stale;
+    private Candidate? candidate;
+    private DateOnly day;
+    private string? secret;
+    private string? stamp;
     private PersonErrors errors = new();
-    private string? confirmError;
+    private string? dateError;
 
     [Parameter]
     public int Id { get; set; }
 
     [SupplyParameterFromForm(FormName = "tenant")]
-    private TenantInput? Input { get; set; }
+    private Fields? Input { get; set; }
+
+    private string Saved => $"/manager/units/{Id}?saved=tenant";
 
     protected override void OnInitialized()
     {
         Input ??= new();
         unit = Database.Units.Find(Id);
-        if (unit is null || !Database.CanAddFirstTenant(Id))
+        stale = unit is not null && Input.Stamp is not null && Input.Stamp != Confirmations.Stamp(Id);
+        if (stale)
+        {
+            return;
+        }
+
+        var residents = Database.ResidentsOf(Id);
+        owner = residents.Owner;
+        if (unit is null || owner is null || residents.Tenant is not null)
         {
             unit = null;
             Navigation.NotFound();
         }
     }
 
+    // Changed since the confirmation was shown; by this form itself, when it was sent twice.
+    private void Leave() =>
+        Navigation.NavigateTo(Confirmations.WasSaved(Input!.Confirmation) ? Saved : $"/manager/units/{Id}");
+
     private async Task SubmitAsync()
     {
-        if (unit is null)
+        if (unit is null || Input!.Step == "back")
         {
             return;
         }
 
+        var saving = Input.Step == "save";
         await using var transaction = await Database.Database.BeginTransactionAsync();
-        // Sent twice, the second finds the tenant added by the first.
-        if (Database.CanAddFirstTenant(Id))
+        stamp = Confirmations.Stamp(Id);
+        if (saving && Input.Stamp != stamp)
         {
-            var candidate = await Registry.CheckAsync(Input!.Name, Input.Phone, Input.Password);
-            errors = candidate.Errors;
-            if (candidate.Account is not null && candidate.Account.Id == Database.ResidentsOf(Id).Owner!.Id)
-            {
-                errors = errors with { Phone = "این شماره مالک همین واحد است." };
-            }
-
-            confirmError = Input.Confirmed ? null : "برای ذخیره، این گزینه را علامت بزنید.";
-            if (errors.Any || confirmError is not null)
-            {
-                return;
-            }
-
-            await Registry.AddFirstTenantAsync(unit, await Registry.SaveAsync(candidate));
-            await transaction.CommitAsync();
+            Leave();
+            return;
         }
 
-        Navigation.NavigateTo($"/manager/units/{Id}?saved=tenant");
+        dateError = HandoverDate.Read(Input.Date, Clock, out day) ?? TakenError();
+        candidate = await Registry.CheckAsync(
+            Input.Name, Input.Phone, saving ? Confirmations.Unprotect(Input.Secret) : Input.Password);
+        errors = candidate.Errors;
+        if (candidate.Account is not null && candidate.Account.Id == owner!.Id)
+        {
+            errors = errors with { Phone = "این شماره مالک همین واحد است." };
+        }
+
+        if (errors.Any || dateError is not null)
+        {
+            return;
+        }
+
+        if (!saving)
+        {
+            confirming = true;
+            secret = Confirmations.Protect(candidate.Password);
+            return;
+        }
+
+        await Registry.ChangeTenantAsync(unit, await Registry.SaveAsync(candidate), day);
+        Confirmations.Saved(Input.Confirmation);
+        await transaction.CommitAsync();
+        Navigation.NavigateTo(Saved);
     }
 
-    private sealed class TenantInput : PersonInput
+    // What is recorded before this date stays as it is.
+    private string? TakenError()
     {
-        public bool Confirmed { get; set; }
+        var taken = Database.LastTakenDay(Id, AccountKind.Monthly);
+        if (day > taken)
+        {
+            return null;
+        }
+
+        var earliest = taken.AddDays(1);
+        var history = Database.HistoryOf(Id);
+        var left = history.Monthly.Any(holding => holding.Until == earliest && !history.EndedAsOwners(holding));
+        return $"تاریخ باید {HandoverDate.Show(earliest)} یا پس از آن باشد"
+            + (left ? "؛ مستأجر پیشین تا پیش از آن ثبت است." : ".");
+    }
+
+    private sealed class Fields : PersonInput
+    {
+        public string? Date { get; set; }
+
+        public string? Step { get; set; }
+
+        public string? Secret { get; set; }
+
+        public string? Stamp { get; set; }
+
+        public string? Confirmation { get; set; }
     }
 }

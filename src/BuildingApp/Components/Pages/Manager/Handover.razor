@@ -1,0 +1,222 @@
+@page "/manager/units/{Id:int}/change-tenant"
+@page "/manager/units/{Id:int}/change-owner"
+@using BuildingApp.Persistence
+@inject AppDbContext Database
+@inject ResidentRegistry Registry
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject Confirmations Confirmations
+
+@if (stale)
+{
+    <form method="post" @formname="handover" @onsubmit="Leave">
+        <AntiforgeryToken />
+    </form>
+}
+else if (unit is not null && holder is not null)
+{
+    <PageHeader Title="@($"تغییر {Role} · {UnitText.Name(unit.Number)}")" Back="@($"/manager/units/{Id}")" />
+
+    @if (confirming)
+    {
+        <p>پیش از ثبت، بررسی کنید.</p>
+        <dl class="card">
+            <dt>@DateLabel</dt>
+            <dd>@HandoverDate.Show(day)</dd>
+            <dt>@Role پیشین</dt>
+            <dd><bdi>@holder.Name</bdi></dd>
+            <dt>@Role تازه</dt>
+            <dd><bdi>@(Input!.NoNew ? "ندارد" : candidate!.Name)</bdi></dd>
+        </dl>
+        <ul>
+            <li>آنچه تا این تاریخ به نام <bdi>@holder.Name</bdi> است نزد او می‌ماند.</li>
+            <li>@(Input.NoNew ? "حساب ماهانه از این تاریخ به نام مالک است و از صفر شروع می‌شود." : $"{Role} تازه با مانده صفر شروع می‌کند.")</li>
+            <li><bdi>@holder.Name</bdi> دیگر به @UnitText.Name(unit.Number) دسترسی ندارد؛ اگر واحد دیگری نداشته باشد نمی‌تواند وارد شود.</li>
+        </ul>
+
+        <form method="post" @formname="handover" @onsubmit="SubmitAsync">
+            <AntiforgeryToken />
+            <input type="hidden" name="Input.Date" value="@Input.Date" />
+            <input type="hidden" name="Input.NoNew" value="@(Input.NoNew ? "true" : "false")" />
+            <input type="hidden" name="Input.Name" value="@Input.Name" />
+            <input type="hidden" name="Input.Phone" value="@Input.Phone" />
+            <input type="hidden" name="Input.Secret" value="@secret" />
+            <input type="hidden" name="Input.Stamp" value="@stamp" />
+            <input type="hidden" name="Input.Confirmation" value="@Guid.NewGuid()" />
+            <button type="submit" name="Input.Step" value="save" class="button primary">ثبت تغییر</button>
+            <button type="submit" name="Input.Step" value="back" class="button secondary">برگشت و اصلاح</button>
+        </form>
+    }
+    else
+    {
+        @if (errors.Any || dateError is not null)
+        {
+            <div class="alert error" role="alert" tabindex="-1" autofocus>ادامه ممکن نیست. موارد زیر را درست کنید.</div>
+        }
+
+        <dl class="card">
+            <dt>@Role فعلی</dt>
+            <dd><bdi>@holder.Name</bdi></dd>
+        </dl>
+
+        <form method="post" @formname="handover" @onsubmit="SubmitAsync" novalidate>
+            <AntiforgeryToken />
+
+            <TextField Id="date" Name="Input.Date" Label="@DateLabel" Direction="ltr" InputMode="numeric"
+                       Value="@(Input!.Date ?? JalaliDate.Today(Clock).ToString())"
+                       Help="@(ownerChange ? "مانده مالک پیشین نزد او می‌ماند." : "از این تاریخ، هزینه‌ها به نام نفر تازه است.")"
+                       Error="@dateError" />
+
+            @if (!ownerChange)
+            {
+                <label class="check">
+                    <input id="no-new" type="checkbox" name="Input.NoNew" value="true" checked="@Input.NoNew" />
+                    <span>مستأجر تازه‌ای نیست (مالک‌نشین یا خالی)</span>
+                </label>
+            }
+
+            <div class="new-person">
+                <h2 class="section">@Role تازه</h2>
+                <PersonFields Name="@Input.Name" Phone="@Input.Phone" Errors="errors" PhoneHelp="@null"
+                              PasswordHelp="دست‌کم ۸ نویسه" />
+            </div>
+
+            <button type="submit" class="button primary">ادامه و بررسی</button>
+        </form>
+    }
+}
+
+@code {
+    private bool ownerChange;
+    private bool confirming;
+    private bool stale;
+    private Unit? unit;
+    private Resident? holder;
+    private Candidate? candidate;
+    private DateOnly day;
+    private string? secret;
+    private string? stamp;
+    private PersonErrors errors = new();
+    private string? dateError;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "handover")]
+    private Fields? Input { get; set; }
+
+    private string Role => ownerChange ? "مالک" : "مستأجر";
+
+    private string DateLabel => ownerChange ? "تاریخ انتقال" : "تاریخ تحویل";
+
+    private AccountKind Changed => ownerChange ? AccountKind.Project : AccountKind.Monthly;
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        ownerChange = HandoverDate.IsOwnerPage(Navigation.Uri);
+        unit = Database.Units.Find(Id);
+        stale = unit is not null && Input.Stamp is not null && Input.Stamp != Confirmations.Stamp(Id);
+        if (stale)
+        {
+            return;
+        }
+
+        var residents = Database.ResidentsOf(Id);
+        holder = ownerChange ? residents.Owner : residents.Tenant;
+        if (unit is null || holder is null)
+        {
+            unit = null;
+            Navigation.NotFound();
+        }
+    }
+
+    // Changed since the confirmation was shown; by this form itself, when it was sent twice.
+    private void Leave() => Navigation.NavigateTo(
+        $"/manager/units/{Id}{(Confirmations.WasSaved(Input!.Confirmation) ? Saved : "")}");
+
+    private async Task SubmitAsync()
+    {
+        if (unit is null || Input!.Step == "back")
+        {
+            return;
+        }
+
+        var saving = Input.Step == "save";
+        Input.NoNew &= !ownerChange;
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        stamp = Confirmations.Stamp(Id);
+        if (saving && Input.Stamp != stamp)
+        {
+            Leave();
+            return;
+        }
+
+        dateError = HandoverDate.Read(Input.Date, Clock, out day) ?? TakenError();
+        var password = saving ? Confirmations.Unprotect(Input.Secret) : Input.Password;
+        if (!Input.NoNew)
+        {
+            candidate = await Registry.CheckAsync(Input.Name, Input.Phone, password);
+            errors = candidate.Errors;
+            var residents = Database.ResidentsOf(Id);
+            var account = candidate.Account?.Id;
+            if (account is not null && account == holder!.Id)
+            {
+                errors = errors with { Phone = $"این شماره {Role} همین واحد است." };
+            }
+            else if (account is not null && !ownerChange && account == residents.Owner!.Id)
+            {
+                errors = errors with { Phone = "این شماره مالک همین واحد است." };
+            }
+        }
+
+        if (errors.Any || dateError is not null)
+        {
+            return;
+        }
+
+        if (!saving)
+        {
+            confirming = true;
+            secret = Input.NoNew ? null : Confirmations.Protect(candidate!.Password);
+            return;
+        }
+
+        var person = Input.NoNew ? null : await Registry.SaveAsync(candidate!);
+        if (ownerChange)
+        {
+            await Registry.ChangeOwnerAsync(unit, person!, day);
+        }
+        else
+        {
+            await Registry.ChangeTenantAsync(unit, person, day);
+        }
+
+        Confirmations.Saved(Input.Confirmation);
+        await transaction.CommitAsync();
+        Navigation.NavigateTo($"/manager/units/{Id}{Saved}");
+    }
+
+    private string Saved => ownerChange ? "?saved=change-owner" : "?saved=change-tenant";
+
+    private string? TakenError()
+    {
+        var taken = Database.LastTakenDay(Id, Changed, Input!.NoNew);
+        return day > taken ? null : $"تاریخ باید پس از {HandoverDate.Show(taken)} باشد.";
+    }
+
+    private sealed class Fields : PersonInput
+    {
+        public string? Date { get; set; }
+
+        public bool NoNew { get; set; }
+
+        public string? Step { get; set; }
+
+        public string? Secret { get; set; }
+
+        public string? Stamp { get; set; }
+
+        public string? Confirmation { get; set; }
+    }
+}

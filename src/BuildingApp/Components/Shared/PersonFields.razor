@@ -1,9 +1,9 @@
 @* The name, number and first password of an owner or tenant being added. A password is never put back. *@
 <TextField Id="name" Name="Input.Name" Label="نام" Direction="auto" Value="@Name" Error="@Errors.Name" />
 <TextField Id="phone" Name="Input.Phone" Label="شماره موبایل" Type="tel" Direction="ltr" Value="@Phone"
-           Placeholder="۰۹۰۰۰۰۰۰۰۰۰" Help="اگر این شماره قبلاً ثبت شده، همان حساب استفاده می‌شود." Error="@Errors.Phone" />
+           Placeholder="۰۹۰۰۰۰۰۰۰۰۰" Help="@PhoneHelp" Error="@Errors.Phone" />
 <TextField Id="password" Name="Input.Password" Label="رمز اولیه" Type="password" Direction="ltr"
-           Help="دست‌کم ۸ نویسه. برای حساب موجود خالی بگذارید." Error="@Errors.Password" />
+           Help="@PasswordHelp" Error="@Errors.Password" />
 
 @code {
     [Parameter]
@@ -14,4 +14,10 @@
 
     [Parameter, EditorRequired]
     public PersonErrors Errors { get; set; } = new();
+
+    [Parameter]
+    public string? PhoneHelp { get; set; } = "اگر این شماره قبلاً ثبت شده، همان حساب استفاده می‌شود.";
+
+    [Parameter]
+    public string PasswordHelp { get; set; } = "دست‌کم ۸ نویسه. برای حساب موجود خالی بگذارید.";
 }

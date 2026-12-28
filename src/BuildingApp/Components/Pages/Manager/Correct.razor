@@ -1,0 +1,438 @@
+@page "/manager/units/{Id:int}/correct-tenant"
+@page "/manager/units/{Id:int}/correct-owner"
+@using BuildingApp.Persistence
+@inject AppDbContext Database
+@inject ResidentRegistry Registry
+@inject Confirmations Confirmations
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+@if (staleForm is not null)
+{
+    <form method="post" @formname="@staleForm" @onsubmit="LeaveStale">
+        <AntiforgeryToken />
+    </form>
+}
+else if (unit is not null && change is not null)
+{
+    <PageHeader Title="@($"اصلاح {Role} · {UnitText.Name(unit.Number)}")" Back="@($"/manager/units/{Id}")" />
+
+    @if (confirmingUndo)
+    {
+        <div class="alert warning">
+            <p>آخرین ثبت برگردانده می‌شود، انگار هرگز رخ نداده است.</p>
+        </div>
+        <dl class="card">
+            <dt>ثبت فعلی</dt>
+            <dd>@(change.Departure ? $"{Role} پیشین" : Role): <bdi>@recorded!.Name</bdi></dd>
+            <dt>از تاریخ</dt>
+            <dd>@HandoverDate.Show(change.Date)</dd>
+        </dl>
+        <div class="card consequences">
+            @if (change.Departure)
+            {
+                <p><bdi>@recorded.Name</bdi> دوباره مستأجر @UnitText.Name(unit.Number) است و به آن دسترسی دارد.</p>
+            }
+            else
+            {
+                <p><bdi>@recorded.Name</bdi> از @UnitText.Name(unit.Number) برداشته می‌شود و در «پیشین‌ها» نمی‌آید.</p>
+                @if (returning is not null)
+                {
+                    <p><bdi>@returning</bdi> دوباره @Role @UnitText.Name(unit.Number) است و به آن دسترسی دارد.</p>
+                }
+                @if (monthlyReturnsTo is not null)
+                {
+                    <p>حساب ماهانه دوباره به نام <bdi>@monthlyReturnsTo</bdi> (مالک) است.</p>
+                }
+                @if (losesAccess)
+                {
+                    <p><bdi>@recorded.Name</bdi> @NoAccess</p>
+                }
+            }
+        </div>
+
+        <form method="post" @formname="undo" @onsubmit="UndoAsync">
+            <AntiforgeryToken />
+            <input type="hidden" name="Input.Stamp" value="@stamp" />
+            <input type="hidden" name="Input.Confirmation" value="@Guid.NewGuid()" />
+            <button type="submit" name="Input.Step" value="save" class="button danger">برگرداندن</button>
+            <a class="button secondary" href="/manager/units/@Id/correct-@(ownerSide ? "owner" : "tenant")">انصراف</a>
+        </form>
+    }
+    else if (confirming)
+    {
+        <div class="alert warning">
+            <p>این اصلاح است، نه تغییر @(Role). پیش از ثبت، بررسی کنید.</p>
+        </div>
+        <dl class="card">
+            @if (candidate is not null)
+            {
+                <dt>@Role ثبت‌شده</dt>
+                <dd><bdi>@recorded!.Name</bdi></dd>
+                <dt>@Role درست</dt>
+                <dd><bdi>@candidate.Name</bdi></dd>
+            }
+            @if (day != change.Date)
+            {
+                <dt>تاریخ ثبت‌شده</dt>
+                <dd>@HandoverDate.Show(change.Date)</dd>
+                <dt>تاریخ درست</dt>
+                <dd>@HandoverDate.Show(day)</dd>
+            }
+        </dl>
+        <div class="card consequences">
+            @if (candidate is not null)
+            {
+                <p>هرچه برای این دوره ثبت شده به نام <bdi>@candidate.Name</bdi> می‌شود.</p>
+                <p><bdi>@recorded!.Name</bdi> در «پیشین‌ها» نمی‌آید.</p>
+                @if (losesAccess)
+                {
+                    <p><bdi>@recorded.Name</bdi> @NoAccess</p>
+                }
+            }
+            else
+            {
+                <p>آغاز دوره از @HandoverDate.Show(change.Date) به @HandoverDate.Show(day) می‌رود.</p>
+            }
+        </div>
+
+        <form method="post" @formname="correction" @onsubmit="CorrectAsync">
+            <AntiforgeryToken />
+            <input type="hidden" name="Input.Date" value="@Input!.Date" />
+            <input type="hidden" name="Input.Name" value="@Input.Name" />
+            <input type="hidden" name="Input.Phone" value="@Input.Phone" />
+            <input type="hidden" name="Input.Secret" value="@secret" />
+            <input type="hidden" name="Input.Stamp" value="@stamp" />
+            <input type="hidden" name="Input.Confirmation" value="@Guid.NewGuid()" />
+            <button type="submit" name="Input.Step" value="save" class="button primary">ثبت اصلاح</button>
+            <button type="submit" name="Input.Step" value="back" class="button secondary">برگشت و اصلاح</button>
+        </form>
+    }
+    else
+    {
+        @if (nothingChanged)
+        {
+            <div class="alert error" role="alert" tabindex="-1" autofocus>چیزی تغییر نکرده است.</div>
+        }
+        else if (errors.Any || dateError is not null)
+        {
+            <div class="alert error" role="alert" tabindex="-1" autofocus>ادامه ممکن نیست. موارد زیر را درست کنید.</div>
+        }
+
+        <div class="alert warning">
+            <p>@(change.Departure ? "فقط برای ثبت اشتباه است."
+                : $"فقط برای ثبت اشتباه است. اگر {Role} واقعاً عوض شده است، «تغییر {Role}» را بزنید.")</p>
+        </div>
+
+        <section class="card" aria-labelledby="recorded">
+            <h2 id="recorded">@(change.Departure ? "آخرین تغییر" : "ثبت فعلی")</h2>
+            <dl class="facts">
+                <div>
+                    <dt>@(change.Departure ? $"{Role} پیشین" : Role)</dt>
+                    <dd><bdi>@recorded!.Name</bdi></dd>
+                </div>
+                @if (!change.Departure)
+                {
+                    <div>
+                        <dt>موبایل</dt>
+                        <dd><bdi dir="ltr">@Digits.ToPersian(recorded.Phone)</bdi></dd>
+                    </div>
+                }
+                @if (change.Departure)
+                {
+                    <div>
+                        <dt>تاریخ تحویل</dt>
+                        <dd>@HandoverDate.Show(change.Date)</dd>
+                    </div>
+                }
+                else if (Dated)
+                {
+                    <div>
+                        <dt>از تاریخ</dt>
+                        <dd>@HandoverDate.Show(change.Date)</dd>
+                    </div>
+                }
+            </dl>
+        </section>
+
+        <form method="post" @formname="correction" @onsubmit="CorrectAsync" novalidate>
+            <AntiforgeryToken />
+
+            @if (Dated)
+            {
+                <TextField Id="date" Name="Input.Date" Direction="ltr" InputMode="numeric"
+                           Label="@(change.Departure ? "تاریخ تحویل درست" : ownerSide ? "تاریخ انتقال" : "تاریخ تحویل")"
+                           Value="@(Input!.Date ?? HandoverDate.Show(change.Date))" Error="@dateError" />
+            }
+
+            @if (!change.Departure)
+            {
+                <fieldset class="right-person" aria-describedby="person-help">
+                    <legend>نفر درست</legend>
+                    <p id="person-help" class="field-help">
+                        @(ownerSide ? "" : "اگر نفر درست ثبت شده، این سه را خالی بگذارید. ")برای غلط نام یا موبایل، «ویرایش نام و موبایل» را بزنید.
+                    </p>
+                    <PersonFields Name="@Input!.Name" Phone="@Input.Phone" Errors="errors" />
+                </fieldset>
+            }
+
+            <button type="submit" class="button primary">ادامه و بررسی</button>
+        </form>
+
+        @if (Dated)
+        {
+            <form method="post" @formname="undo" @onsubmit="UndoAsync">
+                <AntiforgeryToken />
+                <p>اگر آخرین تغییر @Role اصلاً رخ نداده است:</p>
+                <button type="submit" name="Input.Step" value="undo" class="button danger">برگرداندن آخرین ثبت</button>
+            </form>
+        }
+    }
+}
+
+@code {
+    private const string NoAccessTail = "دسترسی ندارد؛ اگر واحد دیگری نداشته باشد نمی‌تواند وارد شود.";
+
+    private bool ownerSide;
+    private Unit? unit;
+    private LastChange? change;
+    // The person of the period the last change began or ended.
+    private Resident? recorded;
+    private bool confirming;
+    // The form a stale confirmation was sent from.
+    private string? staleForm;
+    private bool confirmingUndo;
+    private bool nothingChanged;
+    private bool losesAccess;
+    private string? returning;
+    private string? monthlyReturnsTo;
+    private Candidate? candidate;
+    private DateOnly day;
+    private string? secret;
+    private string? stamp;
+    private PersonErrors errors = new();
+    private string? dateError;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "correction")]
+    private Fields? Input { get; set; }
+
+    [SupplyParameterFromForm(FormName = "undo", Name = "Input")]
+    private Fields? Undo { get; set; }
+
+    private string Role => ownerSide ? "مالک" : "مستأجر";
+
+    private string NoAccess => $"دیگر به {UnitText.Name(unit!.Number)} {NoAccessTail}";
+
+    // The first owner has been the owner since the records began: no date, and nothing to undo.
+    private bool Dated => !ownerSide || change!.Previous is not null;
+
+    protected override void OnInitialized()
+    {
+        var sent = Undo?.Step is not null ? Undo : Input;
+        Input ??= new();
+        Undo ??= new();
+        ownerSide = HandoverDate.IsOwnerPage(Navigation.Uri);
+        unit = Database.Units.Find(Id);
+        if (unit is not null && sent?.Stamp is not null && sent.Stamp != Confirmations.Stamp(Id))
+        {
+            staleForm = Undo.Step is not null ? "undo" : "correction";
+            return;
+        }
+
+        if (unit is not null && Database.ResidentsOf(Id).Owner is not null)
+        {
+            var history = Database.HistoryOf(Id);
+            change = ownerSide ? history.LastOwnerChange() : history.LastTenantChange();
+        }
+
+        if (unit is null || change is null)
+        {
+            unit = null;
+            Navigation.NotFound();
+            return;
+        }
+
+        var person = change.Holding.PersonId;
+        recorded = new Resident(person, NameOf(person), Database.Users.Find(person)!.UserName!);
+    }
+
+    private string NameOf(string person) => Database.People.Find(person)!.Name;
+
+    private void LeaveStale() =>
+        Leave(staleForm == "undo" ? Undo! : Input!, staleForm!);
+
+    // Changed since the confirmation was shown; by this form itself, when it was sent twice.
+    private void Leave(Fields sent, string saved) => Navigation.NavigateTo(
+        $"/manager/units/{Id}{(Confirmations.WasSaved(sent.Confirmation) ? $"?saved={saved}" : "")}");
+
+    private async Task CorrectAsync()
+    {
+        if (unit is null || change is null || Input!.Step == "back")
+        {
+            return;
+        }
+
+        var saving = Input.Step == "save";
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        stamp = Confirmations.Stamp(Id);
+        if (saving && Input.Stamp != stamp)
+        {
+            Leave(Input, "correction");
+            return;
+        }
+
+        day = change.Date;
+        if (Dated)
+        {
+            dateError = HandoverDate.Read(Input.Date, Clock, out day)
+                ?? (day < change.Earliest ? $"تاریخ باید {HandoverDate.Show(change.Earliest)} یا پس از آن باشد." : null);
+        }
+
+        var password = saving ? Confirmations.Unprotect(Input.Secret) : Input.Password;
+        var typed = !change.Departure && new[] { Input.Name, Input.Phone, password }
+            .Any(field => !string.IsNullOrWhiteSpace(field));
+        if (typed)
+        {
+            candidate = await Registry.CheckAsync(Input.Name, Input.Phone, password);
+            errors = candidate.Errors;
+            var account = candidate.Account?.Id;
+            var residents = Database.ResidentsOf(Id);
+            var other = ownerSide ? residents.Tenant : residents.Owner;
+            if (account == recorded!.Id)
+            {
+                errors = errors with
+                {
+                    Phone = $"این شماره همین {Role} است. برای نام یا موبایل، «ویرایش نام و موبایل» را بزنید.",
+                };
+            }
+            else if (account is not null && account == Database.HistoryOf(Id).PreviousHolder(change))
+            {
+                errors = errors with
+                {
+                    Phone = $"این شماره {Role} پیشین است. اگر {Role} عوض نشده است، «برگرداندن آخرین ثبت» را بزنید.",
+                };
+            }
+            else if (account is not null && account == other?.Id)
+            {
+                errors = errors with { Phone = $"این شماره {(ownerSide ? "مستأجر" : "مالک")} همین واحد است." };
+            }
+        }
+
+        if (errors.Any || dateError is not null)
+        {
+            return;
+        }
+
+        if (!typed && day == change.Date)
+        {
+            nothingChanged = true;
+            return;
+        }
+
+        if (!saving)
+        {
+            confirming = true;
+            secret = candidate is null ? null : Confirmations.Protect(candidate.Password);
+            losesAccess = !HoldsAnotherPart(recorded!.Id);
+            return;
+        }
+
+        var person = candidate is null ? null : await Registry.SaveAsync(candidate);
+        if (ownerSide)
+        {
+            await Registry.CorrectOwnerAsync(unit, person, day);
+        }
+        else
+        {
+            await Registry.CorrectTenantAsync(unit, person, day);
+        }
+
+        Confirmations.Saved(Input.Confirmation);
+        await transaction.CommitAsync();
+        Navigation.NavigateTo($"/manager/units/{Id}?saved=correction");
+    }
+
+    private async Task UndoAsync()
+    {
+        if (unit is null || change is null || !Dated)
+        {
+            return;
+        }
+
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        stamp = Confirmations.Stamp(Id);
+        if (Undo!.Step != "save")
+        {
+            DescribeUndo();
+            return;
+        }
+
+        if (Undo.Stamp != stamp)
+        {
+            Leave(Undo, "undo");
+            return;
+        }
+
+        if (ownerSide)
+        {
+            await Registry.UndoOwnerAsync(unit);
+        }
+        else
+        {
+            await Registry.UndoTenantAsync(unit);
+        }
+
+        Confirmations.Saved(Undo.Confirmation);
+        await transaction.CommitAsync();
+        Navigation.NavigateTo($"/manager/units/{Id}?saved=undo");
+    }
+
+    private void DescribeUndo()
+    {
+        confirmingUndo = true;
+        if (change!.Departure)
+        {
+            return;
+        }
+
+        var history = Database.HistoryOf(Id);
+        var previous = change.Previous;
+        if (ownerSide)
+        {
+            returning = NameOf(previous!.PersonId);
+            // One held since before the sale was rented then, and stays with that person.
+            var monthly = history.Current(AccountKind.Monthly);
+            monthlyReturnsTo = monthly.PersonId == recorded!.Id && monthly.From >= change.Date ? returning : null;
+        }
+        else if (previous is not null && history.HandedOn(previous))
+        {
+            returning = NameOf(previous.PersonId);
+        }
+        else
+        {
+            monthlyReturnsTo = NameOf(history.Owner);
+        }
+
+        losesAccess = !HoldsAnotherPart(recorded!.Id);
+    }
+
+    // Whether the person keeps a part of this unit that the change leaves alone.
+    private bool HoldsAnotherPart(string person) => Database.HistoryOf(Id).Monthly.Any(holding =>
+        ownerSide && holding.Until == null && holding.PersonId == person && holding.From < change!.Date);
+
+    private sealed class Fields : PersonInput
+    {
+        public string? Date { get; set; }
+
+        public string? Step { get; set; }
+
+        public string? Secret { get; set; }
+
+        public string? Stamp { get; set; }
+
+        public string? Confirmation { get; set; }
+    }
+}

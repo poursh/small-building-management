@@ -52,6 +52,11 @@ public static class ResidentQueries
     public static UnitResidents ResidentsOf(this AppDbContext database, int unit) =>
         database.CurrentResidents(unit).GetValueOrDefault(unit) ?? UnitResidents.None;
 
+    /// <summary>
+    /// The ownerships and tenancies of a unit that have ended, the latest first. A monthly holding
+    /// that shares days with the same person's project holding is part of that ownership, not a
+    /// tenancy.
+    /// </summary>
     public static IReadOnlyList<FormerHolder> FormerHolders(this AppDbContext database, int unit)
     {
         var holdings = (
@@ -60,18 +65,43 @@ public static class ResidentQueries
             join person in database.People on holding.PersonId equals person.Id
             select new { holding.Kind, holding.From, holding.Until, person.Id, person.Name })
             .ToList();
-        var current = holdings.Where(holding => holding.Until == null).Select(holding => holding.Id).ToHashSet();
+        var owned = holdings.Where(holding => holding.Kind == AccountKind.Project).ToList();
 
         return
         [
-            .. holdings.Where(holding => holding.Until != null && !current.Contains(holding.Id))
-                // The two accounts an owner held over one period are one line.
-                .GroupBy(holding => new { holding.Id, holding.Name, holding.From, holding.Until })
-                .Select(group => new FormerHolder(
-                    group.Key.Name, group.Any(holding => holding.Kind == AccountKind.Project),
-                    group.Key.Until!.Value))
+            .. holdings.Where(holding => holding.Until != null
+                    && (holding.Kind == AccountKind.Project || !owned.Any(ownership => ownership.Id == holding.Id
+                        && holding.From < (ownership.Until ?? DateOnly.MaxValue) && ownership.From < holding.Until)))
+                .Select(holding => new FormerHolder(
+                    holding.Name, holding.Kind == AccountKind.Project, holding.Until!.Value))
                 .OrderByDescending(former => former.Until)
         ];
+    }
+
+    /// <summary>
+    /// The last day a handover cannot be dated: a new period starts after the one it ends has
+    /// begun, and on no day another period of the same account covers.
+    /// </summary>
+    /// <param name="changed">Monthly for a change of tenant, project for a change of owner.</param>
+    /// <param name="ownerMovesIn">A change of tenant with no new tenant.</param>
+    public static DateOnly LastTakenDay(
+        this AppDbContext database, int unit, AccountKind changed, bool ownerMovesIn = false)
+    {
+        var holdings = database.Holdings.AsNoTracking().Where(holding => holding.UnitId == unit).ToList();
+        var owner = holdings.Single(holding => holding.Kind == AccountKind.Project && holding.Until == null);
+        var taken = holdings.Where(holding => holding.Kind == changed
+            // A change of owner also moves, or passes by, the old owner's monthly account.
+            || (changed == AccountKind.Project && holding.PersonId == owner.PersonId));
+        var monthly = holdings.Single(holding => holding.Kind == AccountKind.Monthly && holding.Until == null);
+        if (changed == AccountKind.Monthly && !ownerMovesIn && monthly.PersonId == owner.PersonId)
+        {
+            // A new tenant can take the owner's own period from its first day.
+            return (monthly.From > owner.From ? monthly.From : owner.From).AddDays(-1);
+        }
+
+        var days = taken.Select(holding => holding.Until?.AddDays(-1) ?? holding.From);
+        // The owner who takes back the monthly account must have been the owner on that day.
+        return (ownerMovesIn ? days.Append(owner.From.AddDays(-1)) : days).Max();
     }
 
     /// <summary>The units a person holds an account of now, in unit order.</summary>
@@ -88,18 +118,5 @@ public static class ResidentQueries
                 group.Key.Id, group.Key.Number, group.Any(holding => holding.Kind == AccountKind.Project)));
 
         return UnitNumber.InOrder(units, unit => unit.Number, unit => unit.Id);
-    }
-
-    /// <summary>
-    /// Whether a first tenant can be recorded from the start of the records: there is an owner,
-    /// who has held the monthly account all along. Later changes are a change of tenant.
-    /// </summary>
-    public static bool CanAddFirstTenant(this AppDbContext database, int unit)
-    {
-        var monthly = database.Holdings.AsNoTracking()
-            .Where(holding => holding.UnitId == unit && holding.Kind == AccountKind.Monthly).ToList();
-        return monthly is [{ Until: null } only]
-            && only.From == Holding.BooksStart
-            && database.ResidentsOf(unit) is { Owner: not null, Tenant: null };
     }
 }

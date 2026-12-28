@@ -7,11 +7,22 @@
         <dt>موبایل</dt>
         <dd><bdi dir="ltr">@Digits.ToPersian(Person.Phone)</bdi></dd>
     </div>
+    @if (Since is { } since)
+    {
+        <div>
+            <dt>از تاریخ</dt>
+            <dd>@HandoverDate.Show(since)</dd>
+        </div>
+    }
 </dl>
 
 @code {
     [Parameter, EditorRequired]
     public Resident Person { get; set; } = null!;
+
+    /// <summary>The first day of a tenancy.</summary>
+    [Parameter]
+    public DateOnly? Since { get; set; }
 
     /// <summary>"facts" puts each label and value on one row, inside a card that is already there.</summary>
     [Parameter]

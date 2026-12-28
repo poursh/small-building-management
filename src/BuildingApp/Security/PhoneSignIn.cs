@@ -42,10 +42,10 @@ public class PhoneSignIn(
         }
 
         var user = await users.FindByNameAsync(number);
-        if (user is null)
+        if (user is null || !await signIns.CanSignInAsync(user))
         {
             // A wrong password costs one hash check and one write whether or not the number has
-            // an account. The times are alike, not proven equal.
+            // an account that may sign in. The times are alike, not proven equal.
             nobodysHash ??= hasher.HashPassword(Nobody, Guid.NewGuid().ToString());
             hasher.VerifyHashedPassword(Nobody, nobodysHash, password);
         }
