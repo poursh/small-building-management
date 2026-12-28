@@ -57,10 +57,13 @@ public static class PaymentText
     public static string DateRefused(string name, PaymentBlockedException blocked, DateOnly date)
     {
         var reason = $"{name} برای حساب {ExpenseText.Kind(blocked.Kind)} پرداخت ثبت‌شده دارد و با این تاریخ دوره‌ای برایش نمی‌ماند.";
-        // A date moved past the end of the period leaves nothing before it to name.
-        return date <= blocked.From
-            ? $"{reason} تاریخ باید پس از {HandoverDate.Show(blocked.From)} باشد، یا اول آن پرداخت را لغو کنید."
-            : reason;
+        // A date on or before the first day empties the period from its start; a later one has moved
+        // past its end.
+        var limit = date > blocked.From && blocked.Until is { } until
+            ? $"پیش از {HandoverDate.Show(until)}"
+            : $"پس از {HandoverDate.Show(blocked.From)}";
+
+        return $"{reason} تاریخ باید {limit} باشد، یا اول آن پرداخت را لغو کنید.";
     }
 
     /// <summary>The name of whoever holds the period that has the payments.</summary>

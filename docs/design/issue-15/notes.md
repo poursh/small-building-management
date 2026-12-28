@@ -122,7 +122,7 @@ The same applies to owner correction and undo, for either account. With several 
 
 ## Added wording (found during development)
 
-To be approved. Where this section differs from the two sections above, this one applies. New boards are in a fourth row of page `issue-15`, names start with `manager / units /`.
+Approved by the user (recorded on issue #15). Where this section differs from the two sections above, this one applies. New boards are in a fourth row of page `issue-15`, names start with `manager / units /`.
 
 ### Refused date: moved later
 

@@ -4,6 +4,7 @@
 @inject AppDbContext Database
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject BillFiles Bills
 
 @if (expense is not null)
 {
@@ -13,9 +14,9 @@
     {
         <div class="alert error" role="alert" tabindex="-1" autofocus>چیزی تغییر نکرده است.</div>
     }
-    else if (errors.Any)
+    else if (billError is not null || errors.Any)
     {
-        <div class="alert error" role="alert" tabindex="-1" autofocus>@Summary</div>
+        <div class="alert error" role="alert" tabindex="-1" autofocus>@(billError is null ? Summary : BillText.FormRefused)</div>
     }
 
     <div class="alert info">
@@ -24,11 +25,18 @@
             : "وزن واحدها همان وزن ثبت اول می‌ماند.")</p>
     </div>
 
-    <form method="post" @formname="expense" @onsubmit="SaveAsync" novalidate>
+    <form method="post" enctype="multipart/form-data" data-busy="در حال ذخیره…" @formname="expense" @onsubmit="SaveAsync" novalidate>
         <AntiforgeryToken />
         <input type="hidden" name="Input.Token" value="@token" />
 
         <ExpenseFields Input="Input!" Errors="errors" Categories="categories" Units="units" Owned="owned" />
+        <BillField Error="@billError" Again="chosen" />
+        @if (expense.Bill is not null)
+        {
+            <p class="field-help">اگر فایلی انتخاب نکنید، قبض فعلی برای هزینه تازه می‌ماند.</p>
+            <a class="button secondary" href="@BillText.Page(Id)">دیدن قبض فعلی</a>
+        }
+        <BillUploading />
 
         <button type="submit" class="button primary">ذخیره اصلاح</button>
         <a class="button secondary" href="@Detail(Id)">انصراف</a>
@@ -45,6 +53,12 @@
     private string token = "";
     private ExpenseErrors errors = ExpenseErrors.None;
     private bool unchanged;
+    private string? billError;
+    // A file was chosen on a form that was not saved.
+    private bool chosen;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
 
     [Parameter]
     public int Id { get; set; }
@@ -113,13 +127,17 @@
 
         var values = Input!.Read(categories, units, Clock);
         errors = values.Errors;
-        if (errors.Any)
+        var file = BillFiles.Chosen(HttpContext.Request);
+        chosen = file is not null;
+        billError = file is null ? null : await BillFiles.RefusalAsync(file);
+        if (errors.Any || billError is not null)
         {
             return;
         }
 
         var oneUnit = old.Shares is [{ Weight: null } only] ? only.UnitId : (int?)null;
-        unchanged = (values.Category, values.Kind, values.Unit, values.Amount, values.Date, values.Description,
+        // A new file is a change of its own.
+        unchanged = file is null && (values.Category, values.Kind, values.Unit, values.Amount, values.Date, values.Description,
                 values.Paid)
             == (old.CategoryId, old.Kind, oneUnit, old.Amount, old.Date, old.Description, old.Paid);
         if (unchanged)
@@ -127,12 +145,24 @@
             return;
         }
 
+        var bill = file is null ? null : await Bills.SaveAsync(file);
+        if (bill?.Error is not null)
+        {
+            billError = bill.Error;
+            return;
+        }
+
         var replacement = values.Entry(Split(values), key);
+        // The cancelled expense keeps its bill, so without a new one both have the same file.
+        replacement.Bill = bill?.Name ?? old.Bill;
         replacement.ReplacesId = old.Id;
         old.CancelledOn = JalaliDate.Today(Clock).ToDateOnly();
         Database.Expenses.Add(replacement);
-        await Database.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await Bills.KeepIfSavedAsync(bill?.Name, async () =>
+        {
+            await Database.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
         Navigation.NavigateTo($"{Detail(replacement.Id)}?done=corrected");
     }
 

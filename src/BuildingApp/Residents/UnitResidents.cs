@@ -111,6 +111,18 @@ public static class ResidentQueries
         return (ownerMovesIn ? days.Append(owner.From.AddDays(-1)) : days).Max();
     }
 
+    /// <summary>
+    /// Whether a person is a resident of a unit now, and was one on this day: they see what concerns
+    /// that unit alone from the time they held one of its accounts.
+    /// </summary>
+    public static async Task<bool> IsResidentAsync(this AppDbContext database, string person, int unit, DateOnly day)
+    {
+        var held = await database.Holdings.AsNoTracking()
+            .Where(holding => holding.UnitId == unit && holding.PersonId == person).ToListAsync();
+        return held.Any(holding => holding.Until == null)
+            && held.Any(holding => holding.From <= day && (holding.Until == null || day < holding.Until));
+    }
+
     /// <summary>The units a person holds an account of now, in unit order.</summary>
     public static IReadOnlyList<HeldUnit> HeldUnits(this AppDbContext database, string person)
     {

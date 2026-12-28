@@ -37,6 +37,10 @@ else if (unit is not null && holder is not null)
             {
                 <li>بستانکاری <bdi>@holder.Name</bdi> نزد خودش می‌ماند.</li>
             }
+            @if (Input.NoNew)
+            {
+                <li>حساب ماهانه @UnitText.Name(unit.Number) از این تاریخ به نام <bdi>@ownerName</bdi> (مالک) است.</li>
+            }
             <li><bdi>@holder.Name</bdi> دیگر به @UnitText.Name(unit.Number) دسترسی ندارد؛ اگر واحد دیگری نداشته باشد نمی‌تواند وارد شود.</li>
             @foreach (var move in moves)
             {
@@ -112,6 +116,7 @@ else if (unit is not null && holder is not null)
     // What the current holder has in each account that changes hands.
     private IReadOnlyList<(AccountKind Kind, long Balance)> current = [];
     private IReadOnlyList<BalancesAfter> after = [];
+    private string? ownerName;
     private bool stale;
     private Unit? unit;
     private Resident? holder;
@@ -213,6 +218,7 @@ else if (unit is not null && holder is not null)
             confirming = true;
             secret = Input.NoNew ? null : Confirmations.Protect(candidate!.Password);
             var residents = Database.ResidentsOf(Id);
+            ownerName = residents.Owner!.Name;
             var accounts = Accounts().ToList();
             var receiver = "";
             moves = await Database.MovesOfAsync(Id, tenantChange: !ownerChange,
@@ -220,7 +226,7 @@ else if (unit is not null && holder is not null)
                 look: () =>
                 {
                     var ledger = new UnitLedger(Database, Id);
-                    var name = Input.NoNew ? residents.Owner!.Name : candidate!.Name;
+                    var name = Input.NoNew ? ownerName : candidate!.Name;
                     after = [.. accounts.Select(kind => new BalancesAfter(
                         kind, holder!.Name, ledger.Balance(holder.Id, kind), name, ledger.Balance(receiver, kind)))];
                 });

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace BuildingApp.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20261228151257_AddPayments : Migration
+public partial class _20261228191119_AddPayments : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

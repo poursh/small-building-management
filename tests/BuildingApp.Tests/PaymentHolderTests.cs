@@ -62,6 +62,8 @@ public class PaymentHolderTests
 
         await world.Change($"{Units(unit)}/tenant", "1405/10/02", TenantName, Tenant);
 
+        var tenant = await Person(world, Tenant);
+        Assert.Contains(await Periods(world), period => (period.Item2, period.Item3) == (tenant, Day(10, 2)));
         Assert.Equal(owners, (await Stored(world))[0].HoldingId);
     }
 
@@ -117,7 +119,7 @@ public class PaymentHolderTests
     }
 
     [Fact]
-    public async Task An_owner_date_moved_past_a_period_with_a_payment_is_refused_without_an_earliest_date()
+    public async Task An_owner_date_moved_past_a_period_with_a_payment_names_the_day_it_must_come_before()
     {
         await using var world = await SettingsWorld.Create();
         var unit = await world.Unit("3");
@@ -128,9 +130,45 @@ public class PaymentHolderTests
 
         var html = WebUtility.HtmlDecode(await world.Review($"{Units(unit)}/correct-owner", "1405/10/04"));
 
-        Assert.Contains($"{Refused(NextName)}</p>", html);
+        Assert.Contains(
+            $"{Refused(NextName)} تاریخ باید پیش از ۱۴۰۵/۱۰/۰۳ باشد، یا اول آن پرداخت را لغو کنید.</p>", html);
         Assert.Contains("دیدن پرداخت ۱۴۰۵/۱۰/۰۱", html);
         Assert.Equal(holdings, await Periods(world));
+    }
+
+    [Fact]
+    public async Task A_departure_date_moved_past_a_period_with_a_payment_names_the_day_it_must_come_before()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await Rented(world);
+        await world.Change($"{Units(unit)}/change-tenant", "1405/10/03", noNew: true);
+        await world.Change($"{Units(unit)}/change-owner", "1405/10/05", NextName, Next);
+        await Pay(world, unit, date: "1405/10/04", phone: Owner);
+        var holdings = await Periods(world);
+
+        var html = WebUtility.HtmlDecode(await world.Review($"{Units(unit)}/correct-tenant", "1405/10/06"));
+
+        Assert.Contains(
+            $"{Refused(OwnerName)} تاریخ باید پیش از ۱۴۰۵/۱۰/۰۵ باشد، یا اول آن پرداخت را لغو کنید.</p>", html);
+        Assert.Equal(holdings, await Periods(world));
+    }
+
+    [Fact]
+    public async Task With_no_new_tenant_the_confirmation_says_who_has_the_account()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await Rented(world);
+        await Pay(world, unit);
+        var address = $"{Units(unit)}/change-tenant";
+
+        var confirm = WebUtility.HtmlDecode(await world.Review(address, "1405/10/06", noNew: true));
+        var other = WebUtility.HtmlDecode(await world.Review(address, "1405/10/06", NextName, Next));
+
+        var line = $"<li>حساب ماهانه واحد ۳ از این تاریخ به نام <bdi>{OwnerName}</bdi> (مالک) است.</li>";
+        Assert.Contains(line, confirm);
+        Assert.True(confirm.IndexOf("نزد خودش می‌ماند.", StringComparison.Ordinal)
+            < confirm.IndexOf(line, StringComparison.Ordinal));
+        Assert.DoesNotContain("(مالک) است.", other);
     }
 
     [Fact]

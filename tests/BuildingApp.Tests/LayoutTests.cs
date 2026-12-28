@@ -17,6 +17,18 @@ public class LayoutTests
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "aria-current=\"page\""));
     }
 
+    // Enhanced navigation only scrolls to a fragment. The browser's own navigation also moves the focus
+    // there, so the skip link is left to the browser.
+    [Fact]
+    public async Task The_skip_link_is_left_to_the_browser()
+    {
+        await using var app = new TestApp();
+
+        var html = await TestApp.Read(await (await app.SignedIn(TestApp.Manager)).GetAsync("/manager"));
+
+        Assert.Matches("<a class=\"skip-link\" data-enhance-nav=\"false\" href=\"[^\"]*/manager#content\">", html);
+    }
+
     [Fact]
     public async Task The_tabs_follow_the_view()
     {

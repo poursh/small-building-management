@@ -9,9 +9,10 @@ namespace BuildingApp.Residents;
 /// </summary>
 /// <param name="Holding">The period that has the payments.</param>
 /// <param name="From">Its first day.</param>
+/// <param name="Until">The day the next holder starts; null while the period is current.</param>
 /// <param name="Payment">The newest of its payments.</param>
 public sealed class PaymentBlockedException(
-    int holding, AccountKind kind, DateOnly from, int payment, DateOnly paidOn)
+    int holding, AccountKind kind, DateOnly from, DateOnly? until, int payment, DateOnly paidOn)
     : InvalidOperationException("A period with a payment is never removed.")
 {
     public int Holding => holding;
@@ -19,6 +20,8 @@ public sealed class PaymentBlockedException(
     public AccountKind Kind => kind;
 
     public DateOnly From => from;
+
+    public DateOnly? Until => until;
 
     public int Payment => payment;
 
@@ -36,7 +39,8 @@ public partial class ResidentRegistry
             .OrderByDescending(payment => payment.Date).ThenByDescending(payment => payment.Id)
             .FirstOrDefault() is { } newest)
         {
-            throw new PaymentBlockedException(holding.Id, holding.Kind, holding.From, newest.Id, newest.Date);
+            throw new PaymentBlockedException(
+                holding.Id, holding.Kind, holding.From, holding.Until, newest.Id, newest.Date);
         }
 
         var history = database.HistoryOf(holding.UnitId);

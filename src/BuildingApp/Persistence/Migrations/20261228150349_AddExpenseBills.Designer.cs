@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace BuildingApp.Persistence.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261228151257_AddPayments")]
-partial class _20261228151257_AddPayments
+[Migration("20261228150349_AddExpenseBills")]
+partial class _20261228150349_AddExpenseBills
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -47,6 +47,9 @@ partial class _20261228151257_AddPayments
                 b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
+
+                b.Property<string>("Bill")
+                    .HasColumnType("TEXT");
 
                 b.Property<DateOnly?>("CancelledOn")
                     .HasColumnType("TEXT");
@@ -158,67 +161,6 @@ partial class _20261228151257_AddPayments
                 b.ToTable("OpeningBalances", t =>
                     {
                         t.HasCheckConstraint("CK_OpeningBalances_Amount", "\"Amount\" <> 0");
-                    });
-            });
-
-        modelBuilder.Entity("BuildingApp.Persistence.PaymentEntry", b =>
-            {
-                b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("INTEGER");
-
-                b.Property<long>("Amount")
-                    .HasColumnType("INTEGER");
-
-                b.Property<bool>("AsOwner")
-                    .HasColumnType("INTEGER");
-
-                b.Property<DateOnly?>("CancelledOn")
-                    .HasColumnType("TEXT");
-
-                b.Property<DateOnly>("Date")
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Description")
-                    .HasColumnType("TEXT");
-
-                b.Property<int?>("HoldingId")
-                    .HasColumnType("INTEGER");
-
-                b.Property<int>("Kind")
-                    .HasColumnType("INTEGER");
-
-                b.Property<string>("PersonId")
-                    .HasColumnType("TEXT");
-
-                b.Property<int?>("ReplacesId")
-                    .HasColumnType("INTEGER");
-
-                b.Property<Guid>("Token")
-                    .HasColumnType("TEXT");
-
-                b.Property<int>("UnitId")
-                    .HasColumnType("INTEGER");
-
-                b.HasKey("Id");
-
-                b.HasIndex("HoldingId");
-
-                b.HasIndex("PersonId");
-
-                b.HasIndex("ReplacesId")
-                    .IsUnique();
-
-                b.HasIndex("Token")
-                    .IsUnique();
-
-                b.HasIndex("UnitId");
-
-                b.ToTable("Payments", t =>
-                    {
-                        t.HasCheckConstraint("CK_Payments_Amount", "\"Amount\" > 0");
-
-                        t.HasCheckConstraint("CK_Payments_Payer", "(\"HoldingId\" IS NULL) = (\"PersonId\" IS NOT NULL) AND (\"HoldingId\" IS NOT NULL OR \"CancelledOn\" IS NOT NULL)");
                     });
             });
 
@@ -554,30 +496,6 @@ partial class _20261228151257_AddPayments
                 b.HasOne("BuildingApp.Persistence.Holding", null)
                     .WithOne()
                     .HasForeignKey("BuildingApp.Persistence.OpeningBalance", "HoldingId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-            });
-
-        modelBuilder.Entity("BuildingApp.Persistence.PaymentEntry", b =>
-            {
-                b.HasOne("BuildingApp.Persistence.Holding", null)
-                    .WithMany()
-                    .HasForeignKey("HoldingId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.HasOne("BuildingApp.Persistence.Person", null)
-                    .WithMany()
-                    .HasForeignKey("PersonId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.HasOne("BuildingApp.Persistence.PaymentEntry", null)
-                    .WithOne()
-                    .HasForeignKey("BuildingApp.Persistence.PaymentEntry", "ReplacesId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.HasOne("BuildingApp.Persistence.Unit", null)
-                    .WithMany()
-                    .HasForeignKey("UnitId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });
