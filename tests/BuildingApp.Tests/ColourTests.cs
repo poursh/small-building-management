@@ -153,6 +153,11 @@ public class ColourTests
     [InlineData("a.cs", "var style = \"color: red\";")]
     [InlineData("a.cs", "var html = \"<p style='margin: 0; background: navy'>\";")]
     [InlineData("a.cs", "const string Accent = \"#0F6B66\";")]
+    [InlineData("a.razor", "<p style=\"color: hsl(@hue, 70%, 40%)\">x</p>")]
+    [InlineData("a.cs", "var style = $\"background: rgb({r} {g} {b})\";")]
+    [InlineData("a.css", "p { color: rgb(calc(10 * 2) 0 0) }")]
+    [InlineData("a.css", "p { color: hsl(none 50% 50%) }")]
+    [InlineData("a.css", "p { color: hsl(-90 50% 50%) }")]
     public void A_written_colour_is_found(string file, string text) => Assert.NotEmpty(WrittenColours(file, text));
 
     [Theory]
@@ -233,7 +238,7 @@ public class ColourTests
         var literals = Regex.Matches(
                 Regex.Replace(text, @"url\(\s*[""']?#[\w-]+[""']?\s*\)|href\s*=\s*[""']#[\w-]*[""']", ""),
                 @"(?<![&\w])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])" +
-                @"|(?<![\w.-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*(?:[\d.]|from\b|var\()" +
+                @"|(?<![\w.-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*(?:[\d.+\-@{]|from\b|var\(|calc\(|none\b)" +
                 @"|(?<![\w.-])color\(\s*(?:from\b|srgb|display-p3|rec2020|a98-rgb|prophoto-rgb|xyz)",
                 RegexOptions.IgnoreCase)
             .Select(match => match.Value);
