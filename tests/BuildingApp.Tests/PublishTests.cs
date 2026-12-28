@@ -10,7 +10,7 @@ public class PublishTests
     /// such a publish leaves out.
     /// </summary>
     [Fact]
-    public async Task Publish_after_a_project_file_only_restore_includes_the_Blazor_script()
+    public async Task Publish_after_a_project_file_only_restore_includes_the_script_and_styles()
     {
         using var folder = new TempFolder();
         var sources = Path.Combine(RepositoryFolder.Root, "src", "BuildingApp");
@@ -24,6 +24,8 @@ public class PublishTests
         await Dotnet(copy, "publish", "--configuration", "Release", "--no-restore", "--output", output);
 
         Assert.True(File.Exists(Path.Combine(output, "wwwroot", "_framework", "blazor.web.js")));
+        Assert.True(File.Exists(Path.Combine(output, "wwwroot", "app.css")));
+        Assert.True(File.Exists(Path.Combine(output, "wwwroot", "dark.css")));
     }
 
     private static void CopySources(string from, string to)

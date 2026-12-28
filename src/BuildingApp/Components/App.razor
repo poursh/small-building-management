@@ -4,10 +4,16 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="@(theme ?? "light dark")" />
     <BasePath />
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["app.css"]" />
+    @if (theme != Theme.Light)
+    {
+        @* "screen" keeps printing light. With no choice the device decides, also while the page is open. *@
+        <link rel="stylesheet" href="@Assets["dark.css"]"
+              media="@(theme == Theme.Dark ? "screen" : "screen and (prefers-color-scheme: dark)")" />
+    }
     <ImportMap />
     <HeadOutlet />
 </head>
@@ -18,3 +24,12 @@
 </body>
 
 </html>
+
+@code {
+    private string? theme;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    protected override void OnInitialized() => theme = Theme.Chosen(HttpContext.Request);
+}

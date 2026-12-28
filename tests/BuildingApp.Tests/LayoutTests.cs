@@ -54,6 +54,7 @@ public class LayoutTests
             "<dl class=\"card\">",
             $"<a class=\"button primary\" href=\"{other}\">{label}</a>",
             $"<a class=\"button secondary\" href=\"{password}\">تغییر رمز عبور</a>",
+            "<legend>ظاهر برنامه</legend>",
             "<button type=\"submit\" class=\"button danger\">خروج از حساب</button>",
         };
         var places = parts.Select(part => html.IndexOf(part, StringComparison.Ordinal)).ToList();

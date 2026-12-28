@@ -70,6 +70,7 @@ public class AccessTests
     [Theory]
     [InlineData("/health")]
     [InlineData("/app.css")]
+    [InlineData("/dark.css")]
     [InlineData("/fonts/Vazirmatn-Variable.woff2")]
     [InlineData("/_framework/blazor.web.js")]
     public async Task Health_and_static_files_are_open(string address)
