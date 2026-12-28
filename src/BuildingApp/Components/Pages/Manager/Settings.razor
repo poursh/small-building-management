@@ -1,4 +1,43 @@
 @page "/manager/settings"
+@using BuildingApp.Persistence
+@using System.Data.Common
+@inject AppDbContext Database
+@inject ILogger<Settings> Log
 
 <PageHeader Title="تنظیمات" AccountAddress="/account" />
-<NotBuiltYet />
+
+@if (categories is null)
+{
+    <LoadFailure Message="تنظیمات دریافت نشد. دوباره تلاش کنید." Address="/manager/settings" />
+}
+else
+{
+    <ul class="list">
+        <li>
+            <a class="list-row" href="/manager/settings/categories">
+                <span>
+                    <strong>دسته‌های هزینه</strong>
+                    <span class="detail">@Digits.ToPersian($"{categories}") دسته</span>
+                </span>
+                <span class="action">باز کردن <span aria-hidden="true">‹</span></span>
+            </a>
+        </li>
+    </ul>
+}
+
+@code {
+    // How many categories there are; null when they could not be read.
+    private int? categories;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            categories = Database.ExpenseCategories.Count();
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The settings could not be read.");
+        }
+    }
+}

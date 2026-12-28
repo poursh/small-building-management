@@ -18,6 +18,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<Holding> Holdings => Set<Holding>();
 
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -30,6 +32,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             unit.Property(u => u.Weight).HasConversion(
                 weight => (long)(weight * 100), hundredths => hundredths / 100m);
         });
+        // The first categories are written by their migration and are no part of the model, so that
+        // no later migration can put back a name the manager has changed.
+        modelBuilder.Entity<ExpenseCategory>().HasIndex(category => category.Key).IsUnique();
         modelBuilder.Entity<Person>()
             .HasOne<IdentityUser>().WithOne().HasForeignKey<Person>(person => person.Id)
             .OnDelete(DeleteBehavior.Restrict);

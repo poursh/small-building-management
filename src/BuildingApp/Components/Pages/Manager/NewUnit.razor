@@ -55,7 +55,7 @@
         {
             var unit = new Unit { Number = number, Weight = weight };
             Database.Units.Add(unit);
-            if (await Database.TrySaveUnitAsync())
+            if (await Database.TrySaveAsync())
             {
                 await Registry.SetOwnerAsync(unit.Id, await Registry.SaveAsync(candidate));
                 await transaction.CommitAsync();
