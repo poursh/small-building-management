@@ -139,7 +139,7 @@ label {
     font-weight: 500;
 }
 
-input {
+input, select, textarea {
     width: 100%;
     min-height: 3rem;
     padding: 0.5rem 0.75rem;
@@ -158,9 +158,13 @@ input {
         color: var(--muted);
     }
 
-    input[aria-invalid="true"] {
+    input[aria-invalid="true"], select[aria-invalid="true"] {
         border: 2px solid var(--danger);
     }
+
+textarea {
+    resize: vertical;
+}
 
 .button {
     display: flex;
@@ -222,6 +226,23 @@ input {
             .alert.warning p + p {
                 margin-top: 0.5rem;
             }
+
+    .alert.info {
+        background: var(--primary-soft);
+        color: var(--text);
+    }
+
+.alert p {
+    margin: 0;
+}
+
+    .alert p + p {
+        margin-top: 0.5rem;
+    }
+
+.alert a {
+    color: inherit;
+}
 
 /* A heading under the error summary does not touch it. */
 .alert + form h2 {
@@ -331,13 +352,16 @@ form:has(#no-new:checked) .new-person {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        gap: 1rem;
+        column-gap: 1rem;
+    }
+
+    .card .facts dt {
+        flex: none;
+        max-width: 100%;
     }
 
     .card .facts dd {
         margin: 0;
-        min-width: 0;
-        text-align: end;
     }
 
 .sign-in, .message-page {
@@ -450,3 +474,124 @@ form + form {
 .appearance + form {
     margin-top: 1.5rem;
 }
+
+/* The opening balances of one unit, docs/design/issue-11/notes.md. */
+.card.unit-balance {
+    min-width: 0;
+    margin-top: 1rem;
+}
+
+    .unit-balance legend {
+        padding: 0 0.25rem;
+        font-size: 0.9375rem;
+        font-weight: 700;
+    }
+
+.account + .account {
+    margin-top: 1rem;
+}
+
+.holder {
+    margin: 0;
+    font-weight: 700;
+}
+
+/* The amount and its status share a row, and stack on a screen narrower than 320 px. */
+.amount-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0 0.75rem;
+}
+
+    .amount-row > :first-child {
+        flex: 1 1 8rem;
+        min-width: 0;
+    }
+
+    .amount-row > :last-child {
+        flex: 1 1 6rem;
+        min-width: 0;
+    }
+
+/* Expenses, docs/design/issue-12/notes.md. */
+.choice {
+    min-width: 0;
+    margin: 1rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+    .choice legend {
+        padding: 0;
+        font-size: 0.8125rem;
+        font-weight: 500;
+    }
+
+    .choice .check {
+        margin: 0;
+        font-size: 0.875rem;
+        font-weight: 400;
+    }
+
+/* The unit is only chosen for an expense of one unit; without :has it is always there. */
+form:has(#split-all:checked) .one-unit {
+    display: none;
+}
+
+/* A label and its value, or a name and an amount, side by side. Words and numbers stay whole: the
+   value goes to the next line when its longest word does not fit beside the label, and only a word
+   wider than the whole line is broken. The minimum width of each part is its longest word, but at
+   most the line. */
+.card .facts div, .list-row:has(> .amount), .card.shares li {
+    flex-wrap: wrap;
+    overflow-wrap: break-word;
+}
+
+.card .facts dd, .list-row:has(> .amount) > span:first-child, .card.shares li > span:first-child {
+    flex: 1 1 0%;
+    min-width: auto;
+    max-width: 100%;
+}
+
+.card .facts dd, .list-row > .amount, .card.shares li > span:last-child {
+    max-width: 100%;
+    margin-inline-start: auto;
+    text-align: end;
+}
+
+.list-row > .amount, .card.shares li > span:last-child {
+    flex: none;
+}
+
+.card.shares {
+    margin-top: 1rem;
+}
+
+    .card.shares ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .card.shares li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.5rem 0;
+    }
+
+        .card.shares li + li {
+            border-top: 1px solid var(--divider);
+        }
+
+    .card.shares .detail {
+        display: block;
+        color: var(--muted);
+        font-size: 0.75rem;
+    }
+
+        .card.shares .detail.warning {
+            color: var(--warn);
+        }

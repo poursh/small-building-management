@@ -20,6 +20,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
 
+    public DbSet<OpeningBalance> OpeningBalances => Set<OpeningBalance>();
+
+    public DbSet<ExpenseEntry> Expenses => Set<ExpenseEntry>();
+
+    public DbSet<ExpenseShare> ExpenseShares => Set<ExpenseShare>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -38,7 +44,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         modelBuilder.Entity<Person>()
             .HasOne<IdentityUser>().WithOne().HasForeignKey<Person>(person => person.Id)
             .OnDelete(DeleteBehavior.Restrict);
-        // A table that refers to a holding (shares, payments, opening balances) must do so with
+        modelBuilder.Entity<ExpenseEntry>(expense =>
+        {
+            expense.HasOne<ExpenseCategory>().WithMany().HasForeignKey(e => e.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+            expense.HasIndex(e => e.Token).IsUnique();
+            expense.HasMany(e => e.Shares).WithOne().HasForeignKey(s => s.ExpenseId);
+        });
+        modelBuilder.Entity<ExpenseShare>(share =>
+        {
+            share.HasKey(s => new { s.ExpenseId, s.UnitId });
+            share.HasOne<Unit>().WithMany().HasForeignKey(s => s.UnitId).OnDelete(DeleteBehavior.Restrict);
+            share.Property(s => s.Weight).HasConversion(
+                weight => (long?)(weight * 100), hundredths => hundredths / 100m);
+        });
+        // A table that refers to a holding (payments, opening balances) must do so with
         // DeleteBehavior.Restrict, set explicitly: adding a tenant and correcting an entry can remove
         // a holding, and that must fail rather than take entries with it.
         modelBuilder.Entity<Holding>(holding =>
@@ -51,6 +71,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             holding.HasIndex(h => new { h.UnitId, h.Kind }).IsUnique().HasFilter("\"Until\" IS NULL");
             holding.ToTable(table => table.HasCheckConstraint("CK_Holdings_Period",
                 $"\"From\" >= '{booksStart}' AND (\"Until\" IS NULL OR \"Until\" > \"From\")"));
+        });
+        modelBuilder.Entity<OpeningBalance>(balance =>
+        {
+            balance.HasKey(b => b.HoldingId);
+            balance.HasOne<Holding>().WithOne().HasForeignKey<OpeningBalance>(b => b.HoldingId)
+                .OnDelete(DeleteBehavior.Restrict);
+            balance.ToTable(table => table.HasCheckConstraint("CK_OpeningBalances_Amount", "\"Amount\" <> 0"));
         });
         modelBuilder.Entity<IdentityRole>().HasData(Role(RoleNames.Manager), Role(RoleNames.Resident));
     }

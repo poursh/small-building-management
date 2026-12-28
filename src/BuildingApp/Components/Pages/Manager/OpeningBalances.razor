@@ -1,0 +1,296 @@
+@page "/manager/settings/opening-balances"
+@using System.Data.Common
+@using System.Globalization
+@using BuildingApp.Persistence
+@inject AppDbContext Database
+@inject ILogger<OpeningBalances> Log
+@inject NavigationManager Navigation
+
+<PageHeader Title="@OpeningBalanceText.Title" Back="/manager/settings" />
+
+@if (units is null)
+{
+    <LoadFailure Message="مانده‌ها دریافت نشد. دوباره تلاش کنید." Address="@OpeningBalanceText.Address" />
+}
+else
+{
+    @if (changed)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>اطلاعات واحدها عوض شده است. صفحه را دوباره باز کنید.</div>
+    }
+    else if (FirstWrong is { } field)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus><a href="@($"{Navigation.Uri.Split('#')[0]}#{field}")">@UnitText.NotSaved</a></div>
+    }
+    else if (Saved == "true")
+    {
+        <div class="alert success" role="status">✓ مانده‌ها ذخیره شد.</div>
+    }
+
+    <div class="alert info">
+        <p>مانده هر واحد در پایان آبان ۱۴۰۵، به نام کسی که آن روز حساب را داشته است.</p>
+        <p>«بدهکار» یعنی واحد بدهی دارد (مانده منفی). «بستانکار» یعنی واحد طلب دارد. مبلغ را بدون علامت منفی بنویسید.</p>
+    </div>
+
+    <form method="post" @formname="opening-balances" @onsubmit="SaveAsync" novalidate>
+        <AntiforgeryToken />
+        <input type="hidden" name="Input.Stamp" value="@stamp" />
+
+        <TextField Id="fund" Name="Input.Fund" Label="موجودی اول صندوق (ریال)" Direction="ltr" InputMode="numeric"
+                   Value="@Input!.Fund" Help="پایان آبان ۱۴۰۵" Error="@fundError" />
+
+        @if (units.Count == 0)
+        {
+            <div class="empty-state">
+                <p>هنوز واحدی ثبت نشده است</p>
+                <p>مانده واحدها پس از ثبت واحد و مالک وارد می‌شود.</p>
+            </div>
+            <a class="button secondary" href="/manager/units">رفتن به واحدها</a>
+        }
+
+        @foreach (var unit in units)
+        {
+            <fieldset class="card unit-balance">
+                <legend>@UnitText.Name(unit.Number)</legend>
+                @if (unit.Accounts.Count == 0)
+                {
+                    <p>مالک ثبت نشده است. برای ثبت مانده، اول مالک را ثبت کنید.</p>
+                    <a class="button secondary" href="/manager/units/@unit.Id/owner">ثبت مالک @UnitText.Name(unit.Number)</a>
+                }
+                @foreach (var account in unit.Accounts)
+                {
+                    var id = account.Holding;
+                    var typed = typedAccounts[id];
+                    var error = errors.GetValueOrDefault(id);
+                    var kind = account.Kind == AccountKind.Monthly ? "ماهانه" : "عمرانی";
+                    <div class="account" role="group" aria-labelledby="holder-@id">
+                        <p id="holder-@id" class="holder">@kind · به نام <bdi>@account.Name</bdi> (@account.Role)</p>
+                        <div class="amount-row">
+                            <div>
+                                <TextField Id="@($"amount-{id}")" Name="@($"Input.Amounts[{id}]")" Label="@($"{kind} (ریال)")"
+                                           Direction="ltr" InputMode="numeric" Value="@typed.Amount"
+                                           Error="@(error is { Status: false } ? error.Message : null)" />
+                            </div>
+                            <div>
+                                <label for="status-@id">وضعیت</label>
+                                <select id="status-@id" name="Input.Statuses[@id]"
+                                        aria-invalid="@(error is { Status: true } ? "true" : null)"
+                                        aria-describedby="@(error is { Status: true } ? $"status-{id}-error" : null)">
+                                    <option value="@Settled" selected="@(typed.Status == Settled)">تسویه</option>
+                                    <option value="@Owes" selected="@(typed.Status == Owes)">بدهکار</option>
+                                    <option value="@Credit" selected="@(typed.Status == Credit)">بستانکار</option>
+                                </select>
+                            </div>
+                        </div>
+                        @if (error is { Status: true })
+                        {
+                            <p id="status-@id-error" class="field-error">@error.Message</p>
+                        }
+                    </div>
+                }
+            </fieldset>
+        }
+
+        <button type="submit" class="button primary">ذخیره مانده‌ها</button>
+    </form>
+}
+
+@code {
+    private const string Settled = "settled";
+    private const string Owes = "owes";
+    private const string Credit = "credit";
+    private const string NotWhole = "فقط ریال کامل و بدون علامت منفی بنویسید.";
+    private const string Negative = "بدون علامت منفی.";
+
+    // Null when the balances could not be read.
+    private IReadOnlyList<UnitAccounts>? units;
+    private string stamp = "";
+    private bool changed;
+    private string? fundError;
+    private readonly Dictionary<int, AccountError> errors = [];
+    // What the fields show, by holding.
+    private readonly Dictionary<int, (string? Amount, string Status)> typedAccounts = [];
+
+    [SupplyParameterFromForm(FormName = "opening-balances")]
+    private Fields? Input { get; set; }
+
+    /// <summary>Set on the address a saved form sends to.</summary>
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    private IEnumerable<BalanceAccount> Accounts => units!.SelectMany(unit => unit.Accounts);
+
+    // The id of the first field with an error, in reading order.
+    private string? FirstWrong => fundError is not null ? "fund"
+        : Accounts.Where(account => errors.ContainsKey(account.Holding))
+            .Select(account => $"{(errors[account.Holding].Status ? "status" : "amount")}-{account.Holding}")
+            .FirstOrDefault();
+
+    protected override void OnInitialized()
+    {
+        var sent = Input is not null;
+        Input ??= new();
+        try
+        {
+            Read(sent);
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The opening balances could not be read.");
+            units = null;
+        }
+    }
+
+    private void Read(bool sent)
+    {
+        var all = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
+        var people = Database.People.ToDictionary(person => person.Id, person => person.Name);
+        var holdings = Database.Holdings
+            .Where(holding => holding.From == Holding.BooksStart || holding.Until == null)
+            .ToList();
+        var stored = Database.OpeningBalances.ToDictionary(balance => balance.HoldingId, balance => balance.Amount);
+
+        units = [.. all.Select(unit => new UnitAccounts(unit.Id, unit.Number,
+            [.. holdings.Where(holding => holding.UnitId == unit.Id && holding.From == Holding.BooksStart)
+                .OrderBy(holding => holding.Kind)
+                .Select(holding => Describe(holding, holdings, people))]))];
+        stamp = string.Join(';', Accounts.Select(account => $"{account.Holding}:{account.Person}"));
+
+        var fund = Database.OpeningFund();
+        Input!.Fund ??= sent || fund == 0 ? "" : Rials.Format(fund);
+        foreach (var account in Accounts)
+        {
+            var id = account.Holding;
+            var amount = stored.GetValueOrDefault(id);
+            typedAccounts[id] = sent && (Input.Amounts?.ContainsKey(id) == true || Input.Statuses?.ContainsKey(id) == true)
+                ? (Input.Amounts?.GetValueOrDefault(id), Input.Statuses?.GetValueOrDefault(id) ?? Settled)
+                : amount == 0 ? ("", Settled)
+                : (Rials.Format(Math.Abs(amount)), amount < 0 ? Owes : Credit);
+        }
+    }
+
+    // Whose the balance is: who held the account when the records began, as the records say now.
+    private static BalanceAccount Describe(
+        Holding opening, IReadOnlyList<Holding> holdings, IReadOnlyDictionary<string, string> people)
+    {
+        string? Current(AccountKind kind) => holdings
+            .SingleOrDefault(h => h.UnitId == opening.UnitId && h.Kind == kind && h.Until == null)?.PersonId;
+
+        var person = opening.PersonId;
+        var owner = holdings.Single(h => h.UnitId == opening.UnitId && h.Kind == AccountKind.Project
+            && h.From == Holding.BooksStart).PersonId;
+        var ownerNow = Current(AccountKind.Project);
+        var role = person == owner
+            ? person == ownerNow ? "مالک" : "مالک پیشین"
+            : Current(AccountKind.Monthly) == person && person != ownerNow ? "مستأجر" : "مستأجر پیشین";
+
+        return new(opening.Id, opening.Kind, person, people[person], role);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (units is null)
+        {
+            return;
+        }
+
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        // Read again, so that nothing changes between the check and the save.
+        Read(sent: true);
+        if ((Input!.Stamp ?? "") != stamp)
+        {
+            changed = true;
+            return;
+        }
+
+        var fund = 0L;
+        fundError = AmountError(Input.Fund, out fund);
+        var amounts = new Dictionary<int, long>();
+        foreach (var account in Accounts)
+        {
+            var (typed, status) = typedAccounts[account.Holding];
+            var wrong = AmountError(typed, out var amount);
+            if (wrong is not null)
+            {
+                errors[account.Holding] = new(wrong, Status: false);
+            }
+            else if (status is not (Owes or Credit))
+            {
+                if (amount > 0)
+                {
+                    errors[account.Holding] = new("برای این مبلغ، بدهکار یا بستانکار را انتخاب کنید.", Status: true);
+                }
+            }
+            else if (amount == 0)
+            {
+                errors[account.Holding] = new("مبلغ را بنویسید یا «تسویه» را انتخاب کنید.", Status: false);
+            }
+
+            amounts[account.Holding] = status == Owes ? -amount : amount;
+        }
+
+        if (fundError is not null || errors.Count > 0)
+        {
+            return;
+        }
+
+        var stored = Database.OpeningBalances.ToDictionary(balance => balance.HoldingId);
+        foreach (var (holding, amount) in amounts)
+        {
+            var balance = stored.GetValueOrDefault(holding);
+            if (amount == 0)
+            {
+                if (balance is not null)
+                {
+                    Database.OpeningBalances.Remove(balance);
+                }
+            }
+            else if (balance is null)
+            {
+                Database.OpeningBalances.Add(new OpeningBalance { HoldingId = holding, Amount = amount });
+            }
+            else
+            {
+                balance.Amount = amount;
+            }
+        }
+
+        Database.Set(BuildingSettings.OpeningFundKey, fund.ToString(CultureInfo.InvariantCulture));
+        await Database.SaveChangesAsync();
+        await transaction.CommitAsync();
+        // A new address, so that reloading does not send the form again.
+        Navigation.NavigateTo($"{OpeningBalanceText.Address}?saved=true");
+    }
+
+    // Empty is zero. Answers what is wrong, or null and the amount.
+    private static string? AmountError(string? typed, out long amount)
+    {
+        amount = 0;
+        if (string.IsNullOrWhiteSpace(typed) || Rials.TryParse(typed, out amount))
+        {
+            return null;
+        }
+
+        // The minus sign of a keyboard, the mathematical one and the dash.
+        return typed.IndexOfAny(['-', '\u2212', '\u2013']) >= 0 ? Negative : NotWhole;
+    }
+
+    private sealed record UnitAccounts(int Id, string Number, IReadOnlyList<BalanceAccount> Accounts);
+
+    private sealed record BalanceAccount(int Holding, AccountKind Kind, string Person, string Name, string Role);
+
+    /// <param name="Status">Whether the status is the wrong field, not the amount.</param>
+    private sealed record AccountError(string Message, bool Status);
+
+    private sealed class Fields
+    {
+        public string? Stamp { get; set; }
+
+        public string? Fund { get; set; }
+
+        // Null when no unit has an owner: the form then sends none.
+        public Dictionary<int, string?>? Amounts { get; set; }
+
+        public Dictionary<int, string?>? Statuses { get; set; }
+    }
+}

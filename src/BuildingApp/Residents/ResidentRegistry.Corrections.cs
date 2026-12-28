@@ -8,10 +8,9 @@ namespace BuildingApp.Residents;
 /// keeps its identity, so that what is attached to it stays too. Call these in a transaction.
 /// </summary>
 /// <remarks>
-/// When payments, opening balances and shares attach to holdings: a date correction moves the
-/// stored shares dated between the old and new date to the other holding, an undo moves the shares
-/// of a removed holding to the reopened one, and a holding with a payment or an opening balance
-/// is never removed.
+/// Shares of expenses are not attached to holdings, so they follow these changes by themselves;
+/// see <see cref="ExpenseShare"/>. A holding with an opening balance, and once payments attach to
+/// holdings one with a payment, is never removed.
 /// </remarks>
 public partial class ResidentRegistry
 {
@@ -21,6 +20,13 @@ public partial class ResidentRegistry
         var history = Tracked(unit.Id);
         var change = history.LastTenantChange() ?? throw new InvalidOperationException("No tenant change to correct.");
         Allow(date, change.Earliest.AddDays(-1), unchanged: false);
+        // A period with an opening balance keeps starting when the records begin. Removing one is
+        // refused by the database.
+        if (!change.Departure && date > change.Date && database.HasOpeningBalance(change.Holding))
+        {
+            throw new InvalidOperationException("A period with an opening balance cannot start later.");
+        }
+
         if (person is not null)
         {
             if (change.Departure || person == history.Owner || person == history.PreviousHolder(change))
