@@ -1,0 +1,14 @@
+@* A resident who holds no unit now: docs/design/issue-16/notes.md. *@
+<div class="empty-state">
+    <p>واحدی به نام شما ثبت نیست</p>
+    <p>اکنون مالک یا مستأجر هیچ واحدی نیستید.</p>
+</div>
+@if (HttpContext.User.IsInRole(RoleNames.Manager))
+{
+    <a class="button primary" href="/manager">رفتن به نمای مدیر</a>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+}
