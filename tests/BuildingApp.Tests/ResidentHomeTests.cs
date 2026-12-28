@@ -217,7 +217,48 @@ public class ResidentHomeTests
             $"واحد ۳ مالک {Project} ۲٬۰۰۰٬۰۰۰ بدهکار {Old} ۳۰۰٬۰۰۰ بدهکار دیدن واحد ۳",
             $"✓ واحد ۹ (انتخاب‌شده) مالک و ساکن {Monthly} ۱٬۲۰۰٬۰۰۰ بدهکار {Project} ۱٬۰۰۰٬۰۰۰ بستانکار دیدن واحد ۹",
         ], cards);
-        Assert.Contains($"href=\"/?unit={three}\">دیدن واحد ۳</a>", html);
+        // The one primary action of the page is the way back into the unit that is chosen.
+        Assert.Contains($"<a class=\"button secondary\" href=\"/?unit={three}\">دیدن واحد ۳</a>", html);
+        Assert.Contains($"<a class=\"button primary\" href=\"/?unit={nine}\">دیدن واحد ۹</a>", html);
+        Assert.Single(Regex.Matches(html, "button primary"));
+    }
+
+    // After a tenant has left with no successor the monthly account is the owner's again, whether or
+    // not they live there.
+    [Theory]
+    [InlineData(true, "مالک")]
+    [InlineData(false, "مالک و ساکن")]
+    public async Task An_owner_whose_tenant_left_with_no_successor_sees_both_accounts_as_their_own(
+        bool empty, string role)
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await world.Unit("3");
+        await world.Unit("4");
+        await world.SaveBalances("", (await world.Holding(unit, AccountKind.Monthly), "300000", "owes"));
+        await world.Change($"/manager/units/{unit}/tenant", "1405/10/02",
+            SettingsWorld.TenantName, SettingsWorld.Tenant);
+        await world.Change($"/manager/units/{unit}/change-tenant", "1405/10/05", noNew: true);
+        if (empty)
+        {
+            var page = await world.Manager.GetStringAsync($"/manager/units/{unit}");
+            var response = await TestApp.Post(world.Manager, $"/manager/units/{unit}", page,
+                new() { ["_handler"] = "unit-occupancy", ["Occupancy.Empty"] = "true" });
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        }
+
+        Assert.Equal(empty, await world.InDatabase(database =>
+            database.Units.Where(stored => stored.Id == unit).Select(stored => stored.IsEmpty).SingleAsync()));
+        var client = await Resident(world, SettingsWorld.Owner);
+
+        var home = await Home(client);
+        var switcher = await Home(client, $"{Switcher}?unit={unit}");
+
+        Assert.Equal([(Monthly, "۳۰۰٬۰۰۰ ریال", "بدهکار"), (Project, "۰ ریال", "تسویه")], Cards(home));
+        Assert.DoesNotContain(Old, home);
+        Assert.DoesNotContain(OldNote, home);
+        var card = Text(Regex.Match(switcher, "(?s)<section class=\"card unit-choice\".*?</section>").Value);
+        Assert.Equal(
+            $"✓ واحد ۳ (انتخاب‌شده) {role} {Monthly} ۳۰۰٬۰۰۰ بدهکار {Project} ۰ تسویه دیدن واحد ۳", card);
     }
 
     [Fact]

@@ -34,7 +34,7 @@
                     </div>
                 }
             </dl>
-            <a class="button secondary" href="/?unit=@unit.Unit.Id">دیدن @UnitText.Name(unit.Unit.Number)</a>
+            <a class="button @(current ? "primary" : "secondary")" href="/?unit=@unit.Unit.Id">دیدن @UnitText.Name(unit.Unit.Number)</a>
         </section>
     }
 }
