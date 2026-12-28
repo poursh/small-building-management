@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228104451_AddExpenseCategories";
+    public override string LastMigrationId => "20261228113920_AddOpeningBalances";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -80,6 +80,22 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Holdings", t =>
                     {
                         t.HasCheckConstraint("CK_Holdings_Period", "\"From\" >= '2026-11-22' AND (\"Until\" IS NULL OR \"Until\" > \"From\")");
+                    });
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.OpeningBalance", b =>
+            {
+                b.Property<int>("HoldingId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("Amount")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("HoldingId");
+
+                b.ToTable("OpeningBalances", t =>
+                    {
+                        t.HasCheckConstraint("CK_OpeningBalances_Amount", "\"Amount\" <> 0");
                     });
             });
 
@@ -377,6 +393,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("BuildingApp.Persistence.Unit", null)
                     .WithMany()
                     .HasForeignKey("UnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.OpeningBalance", b =>
+            {
+                b.HasOne("BuildingApp.Persistence.Holding", null)
+                    .WithOne()
+                    .HasForeignKey("BuildingApp.Persistence.OpeningBalance", "HoldingId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });

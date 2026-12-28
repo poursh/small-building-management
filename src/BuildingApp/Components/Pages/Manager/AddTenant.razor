@@ -69,6 +69,11 @@ else if (unit is not null)
                        Value="@(Input!.Date ?? JalaliDate.Today(Clock).ToString())"
                        Help="@($"روزی که واحد تحویل مستأجر شد. اگر از آغاز ثبت‌ها در واحد است، {HandoverDate.Show(Holding.BooksStart)} بنویسید.")"
                        Error="@dateError" />
+            @if (balanceRefused)
+            {
+                <p class="field-help">اگر مستأجر از آغاز ثبت‌ها در واحد بوده است: اول مانده ماهانه @UnitText.Name(unit.Number) را صفر کنید، مستأجر را ثبت کنید و سپس مانده را دوباره وارد کنید.</p>
+                <a class="button secondary" href="@OpeningBalanceText.Address">@OpeningBalanceText.Title</a>
+            }
             <PersonFields Name="@Input.Name" Phone="@Input.Phone" Errors="errors" />
 
             <button type="submit" class="button primary">ادامه و بررسی</button>
@@ -87,6 +92,8 @@ else if (unit is not null)
     private string? stamp;
     private PersonErrors errors = new();
     private string? dateError;
+    // The owner's period that this date would remove has an opening balance.
+    private bool balanceRefused;
 
     [Parameter]
     public int Id { get; set; }
@@ -135,7 +142,7 @@ else if (unit is not null)
             return;
         }
 
-        dateError = HandoverDate.Read(Input.Date, Clock, out day) ?? TakenError();
+        dateError = HandoverDate.Read(Input.Date, Clock, out day) ?? TakenError() ?? BalanceError();
         candidate = await Registry.CheckAsync(
             Input.Name, Input.Phone, saving ? Confirmations.Unprotect(Input.Secret) : Input.Password);
         errors = candidate.Errors;
@@ -160,6 +167,17 @@ else if (unit is not null)
         Confirmations.Saved(Input.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo(Saved);
+    }
+
+    // A tenant from the first day of the records replaces the owner's period, which must stay when
+    // it has an opening balance.
+    private string? BalanceError()
+    {
+        var monthly = Database.HistoryOf(Id).Current(AccountKind.Monthly);
+        balanceRefused = day == Holding.BooksStart && monthly.From == day && Database.HasOpeningBalance(monthly);
+        return balanceRefused
+            ? $"{OpeningBalanceText.Recorded(owner!.Name)} تاریخ باید پس از {HandoverDate.Show(Holding.BooksStart)} باشد."
+            : null;
     }
 
     // What is recorded before this date stays as it is.
