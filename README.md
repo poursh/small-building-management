@@ -86,27 +86,60 @@ With `dotnet run`, from the repository root (PowerShell). Stop the application f
 
 ```powershell
 & {
+    $ErrorActionPreference = 'Stop'
     $backup = "$HOME\Downloads\backup-14051006.zip"
-    $data = "$PWD\src\BuildingApp\data"
-    # Beside the repository folder: outside it, and on the same drive.
-    $old = "$PWD\..\building-data-old-$(Get-Date -Format yyyyMMdd-HHmmss)"
 
-    # Everything is checked before anything is moved.
-    if (-not (Test-Path $backup)) { Write-Error "There is no file $backup. Nothing was changed."; return }
+    # Everything is checked before anything is changed.
+    if (-not (Test-Path src/BuildingApp/BuildingApp.csproj)) { throw "Run this from the repository root. Nothing was changed." }
+    if (-not (Test-Path -LiteralPath $backup -PathType Leaf)) { throw "There is no file $backup. Nothing was changed." }
+    $root = $PWD.ProviderPath
+    $data = "$root\src\BuildingApp\data"
     $running = [bool](Get-Process BuildingApp -ErrorAction SilentlyContinue)
     try {
-        Get-ChildItem $data -File -Recurse -ErrorAction SilentlyContinue |
-            ForEach-Object { [System.IO.File]::Open($_.FullName, 'Open', 'Read', 'None').Close() }
+        if (Test-Path $data) {
+            Get-ChildItem $data -File -Recurse |
+                ForEach-Object { [System.IO.File]::Open($_.FullName, 'Open', 'Read', 'None').Close() }
+        }
     } catch { $running = $true }
-    if ($running) { Write-Error "The application is running. Stop it first. Nothing was changed."; return }
+    if ($running) { throw "The application is running, or a data file is open. Nothing was changed." }
 
-    if (Test-Path $data) { Move-Item $data $old -ErrorAction Stop }
-    Expand-Archive $backup -DestinationPath $data -ErrorAction Stop
+    # Both folders are beside the repository folder: outside it, and on the same drive.
+    $time = Get-Date -Format yyyyMMdd-HHmmss
+    $new = [System.IO.Path]::GetFullPath("$root\..\building-data-new-$time")
+    $old = [System.IO.Path]::GetFullPath("$root\..\building-data-old-$time")
+    try {
+        try {
+            Expand-Archive -LiteralPath $backup -DestinationPath $new
+            if (-not (Test-Path "$new\building.db")) { throw "There is no building.db in it." }
+        } catch { throw "$backup could not be unpacked. The data is unchanged. $_" }
+
+        # A folder is renamed as a whole or not at all.
+        $had = Test-Path $data
+        if ($had) {
+            try { [System.IO.Directory]::Move($data, $old) }
+            catch { throw "The data folder is in use (close terminals and programs that are in it). The data is unchanged. $_" }
+        }
+        try { [System.IO.Directory]::Move($new, $data) }
+        catch {
+            if (-not $had) { throw "The backup was not put in place. There is no data folder, as before. $_" }
+            try { [System.IO.Directory]::Move($old, $data) }
+            catch { throw "The backup was not put in place. The data from before is in $old; rename it to $data before you start the application. $_" }
+            throw "The backup was not put in place. The data is unchanged. $_"
+        }
+    } finally {
+        # What was unpacked and not used is personal data.
+        if (Test-Path $new) {
+            try { Remove-Item $new -Recurse -Force }
+            catch { Write-Warning "Delete $new yourself: it holds personal data." }
+        }
+    }
+
+    if ($had) { Write-Host "Restored. The data from before is in $old" } else { Write-Host "Restored." }
     dotnet run --project src/BuildingApp
 }
 ```
 
-The `building-data-old-...` folder beside the repository folder holds personal data: delete it when the restore is checked.
+The `building-data-old-...` folder holds personal data: delete it when the restore is checked.
 
 With Docker, restore into a new volume. The name has the time in it, so that every restore gets a new, empty one. Set `backup` to the full path of the file:
 
