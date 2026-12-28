@@ -83,9 +83,9 @@ All can be designed as written. "Totalled by category" is read as per category *
 3. A one-unit share says `فقط واحد شما` instead of a building total.
 4. The lowest unit number shows first; the choice is kept in the address, not remembered after sign-out.
 
-## Proposed, not approved: gaps found during development
+## Approved (2026-12-29): gaps found during development
 
-Everything in this section waits for the user's approval. The boards carry `(proposed)` in their name or are listed here, on page `issue-16`.
+All four points were approved by the user on 2026-12-29, the change to the account menu under point 1 included. The boards are on page `issue-16`; their names still carry `(proposed)`.
 
 ### 1. A resident with no unit
 
@@ -109,11 +109,11 @@ No balance cards, payment instructions or share list.
 - **Accessibility:** header link, button, navigation, in that order. The button is a native link with visible text. The message is normal text, not an alert. One column, wraps down to 320 px, approved colour pairs.
 - `حساب من` and `ساختمان` (issues 17 and 18) should use the same block for this person.
 
-**Optional, changes the approved account menu:** show `رفتن به نمای واحد من` only while the manager holds a unit, and read their role as `مدیر` instead of the built `مدیر و ساکن`. The screen above is still needed for a bookmark or typed address.
+**Account menu (changes the approved one):** show `رفتن به نمای واحد من` only while the manager holds a unit, and read their role as `مدیر` instead of the built `مدیر و ساکن`. The screen above is still needed for a bookmark or typed address.
 
 ### 2. Role word on the unit switcher
 
-Proposed: confirm what is built.
+As built.
 
 | On the unit | Word |
 |---|---|
@@ -128,7 +128,7 @@ The account menu keeps `مالک` for every owner, as built.
 
 ### 3. The chosen unit after the account menu
 
-Proposed: keep it, as the bottom tabs do. No visual change, no board, no new wording.
+Keep it, as the bottom tabs do. No visual change, no board, no new wording.
 
 - `حساب` on a resident page with unit 9 chosen goes to `/account?view=resident&unit=9`.
 - `→ بازگشت` on the account menu then goes to `/?unit=9`.

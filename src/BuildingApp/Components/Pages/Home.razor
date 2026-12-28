@@ -11,12 +11,12 @@
 
 @if (failed)
 {
-    <PageHeader Title="خانه" AccountAddress="/account?view=resident" />
+    <PageHeader Title="خانه" AccountAddress="@View.Address("/account", true, Asked)" />
     <LoadFailure Message="@ResidentText.LoadFailed" Address="@Navigation.ToBaseRelativePath(Navigation.Uri).Insert(0, "/")" />
 }
 else
 {
-    <PageHeader Title="خانه" AccountAddress="/account?view=resident">
+    <PageHeader Title="خانه" AccountAddress="@View.Address("/account", true, Asked)">
         @if (shown is not null)
         {
             <UnitChip Unit="shown.Unit" Several="several" />
@@ -24,7 +24,18 @@ else
     </PageHeader>
 }
 
-@if (!failed && shown is not null)
+@if (!failed && shown is null && Asked is null)
+{
+    <div class="empty-state">
+        <p>واحدی به نام شما ثبت نیست</p>
+        <p>اکنون مالک یا مستأجر هیچ واحدی نیستید.</p>
+    </div>
+    @if (HttpContext.User.IsInRole(RoleNames.Manager))
+    {
+        <a class="button primary" href="/manager">رفتن به نمای مدیر</a>
+    }
+}
+else if (!failed && shown is not null)
 {
     @foreach (var account in shown.Accounts)
     {

@@ -353,6 +353,144 @@ public class ResidentHomeTests
         Assert.DoesNotContain("class=\"card balance\"", html);
     }
 
+    [Fact]
+    public async Task A_manager_who_holds_no_unit_now_is_told_so_and_offered_the_manager_view()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await world.Unit("2", "مدیر نمونه", TestApp.Manager);
+        await world.Change($"/manager/units/{unit}/change-owner", "1405/10/05",
+            SettingsWorld.NextName, SettingsWorld.Next);
+        var client = world.App.Client();
+        await TestApp.SignIn(client, TestApp.Manager, TestApp.Password);
+
+        var html = await Home(client);
+
+        Assert.Contains("<h1>خانه</h1>", html);
+        var parts = new[]
+        {
+            "<a href=\"/account?view=resident\">حساب</a>",
+            "<p>واحدی به نام شما ثبت نیست</p>",
+            "<p>اکنون مالک یا مستأجر هیچ واحدی نیستید.</p>",
+            "<a class=\"button primary\" href=\"/manager\">رفتن به نمای مدیر</a>",
+            "aria-current=\"page\">خانه</a>",
+        };
+        var places = parts.Select(part => html.IndexOf(part, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, places);
+        Assert.Equal(places.Order(), places);
+        Assert.Contains("class=\"empty-state\"", html);
+        Assert.DoesNotContain("unit-name", html);
+        Assert.DoesNotContain(Switcher, html);
+        Assert.DoesNotContain("ریال", html);
+        Assert.DoesNotContain("روش پرداخت", html);
+        Assert.DoesNotContain("سهم شما", html);
+        Assert.DoesNotContain("role=\"alert\"", html);
+        await NotFound(client, $"/?unit={unit}");
+
+        // The account menu offers no way to a unit, and names the manager only.
+        var menu = await Home(client, "/account");
+        Assert.DoesNotContain("رفتن به نمای واحد من", menu);
+        Assert.Contains("<dd>مدیر</dd>", menu);
+        Assert.Contains("رفتن به نمای مدیر", await Home(client, "/account?view=resident"));
+    }
+
+    [Fact]
+    public async Task The_switcher_says_tenant_for_a_tenant_and_owner_for_the_owner_of_an_empty_unit()
+    {
+        await using var world = await SettingsWorld.Create();
+        var two = await world.Unit("2");
+        await world.Change($"/manager/units/{two}/tenant", "1405/10/02",
+            SettingsWorld.TenantName, SettingsWorld.Tenant);
+        var six = await world.Unit("6", SettingsWorld.TenantName, SettingsWorld.Tenant);
+        var page = await world.Manager.GetStringAsync($"/manager/units/{six}");
+        await TestApp.Post(world.Manager, $"/manager/units/{six}", page,
+            new() { ["_handler"] = "unit-occupancy", ["Occupancy.Empty"] = "true" });
+
+        var html = await Home(await Resident(world, SettingsWorld.Tenant), $"{Switcher}?unit={two}");
+
+        var cards = Regex.Matches(html, "(?s)<section class=\"card unit-choice\".*?</section>")
+            .Select(match => Text(match.Value)).ToList();
+        Assert.Equal(
+        [
+            $"✓ واحد ۲ (انتخاب‌شده) مستأجر {Monthly} ۰ تسویه دیدن واحد ۲",
+            $"واحد ۶ مالک {Monthly} ۰ تسویه {Project} ۰ تسویه دیدن واحد ۶",
+        ], cards);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/my-account")]
+    [InlineData("/building")]
+    public async Task The_way_to_the_account_menu_and_back_keeps_the_chosen_unit(string address)
+    {
+        await using var world = await SettingsWorld.Create();
+        await world.Unit("5");
+        var nine = await world.Unit("9");
+        var client = await Resident(world, SettingsWorld.Owner);
+        var menu = $"/account?view=resident&unit={nine}";
+
+        Assert.Contains($"<a href=\"{menu}\">حساب</a>", await Home(client, $"{address}?unit={nine}"));
+        Assert.Contains("<a href=\"/account?view=resident\">حساب</a>", await Home(client, address));
+
+        var html = await Home(client, menu);
+        Assert.Contains($"<a href=\"/?unit={nine}\">→ بازگشت</a>", html);
+        Assert.Contains($"href=\"/account/password?view=resident&unit={nine}\">تغییر رمز عبور</a>", html);
+    }
+
+    [Fact]
+    public async Task The_chosen_unit_is_kept_through_the_theme_choice_and_the_password_change()
+    {
+        await using var world = await SettingsWorld.Create();
+        await world.Unit("5");
+        var nine = await world.Unit("9");
+        var client = await Resident(world, SettingsWorld.Owner);
+        var menu = $"/account?view=resident&unit={nine}";
+        var password = $"/account/password?view=resident&unit={nine}";
+
+        var form = Regex.Match(await client.GetStringAsync(menu),
+            "(?s)<form[^>]*class=\"appearance\".*?</form>").Value;
+        var chosen = await TestApp.Post(client, menu, form, new() { ["theme"] = "dark" });
+        Assert.Equal($"{menu}&changed=appearance", TestApp.PathOf(chosen.Headers.Location));
+        Assert.Contains($"<a href=\"/?unit={nine}\">→ بازگشت</a>", await Home(client, $"{menu}&changed=appearance"));
+
+        Assert.Contains($"<a href=\"{menu}\">→ بازگشت</a>", await Home(client, password));
+        var changed = await TestApp.Submit(client, password, new()
+        {
+            ["Input.Current"] = "first-pass-1", ["Input.Replacement"] = "second-pass-2",
+            ["Input.Repeat"] = "second-pass-2",
+        });
+        Assert.Equal($"{password}&saved=true", TestApp.PathOf(changed.Headers.Location));
+        Assert.Contains($"<a href=\"{menu}\">→ بازگشت</a>", await Home(client, $"{password}&saved=true"));
+    }
+
+    [Fact]
+    public async Task The_manager_view_does_not_carry_the_unit_and_only_a_number_is_carried()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await world.Unit("2", "مدیر نمونه", TestApp.Manager);
+        var other = await world.Unit("7");
+        var client = world.App.Client();
+        await TestApp.SignIn(client, TestApp.Manager, TestApp.Password);
+
+        var resident = await Home(client, $"/account?view=resident&unit={unit}");
+        Assert.Contains("<a class=\"button primary\" href=\"/manager\">رفتن به نمای مدیر</a>", resident);
+        var manager = await Home(client, $"/account?unit={unit}");
+        Assert.Contains("<a href=\"/manager\">→ بازگشت</a>", manager);
+        Assert.Contains("<a class=\"button primary\" href=\"/\">رفتن به نمای واحد من</a>", manager);
+        Assert.Contains("href=\"/account/password\">", manager);
+
+        foreach (var asked in new[] { "abc", "-1", "%2F%2Felsewhere.example", "1%26returnUrl%3Dx", "" })
+        {
+            var html = await Home(client, $"/account?view=resident&unit={asked}");
+            Assert.Contains("<a href=\"/\">→ بازگشت</a>", html);
+            Assert.Contains("href=\"/account/password?view=resident\">", html);
+        }
+
+        // A unit that is not theirs shows nothing on the way back.
+        Assert.Contains($"<a href=\"/?unit={other}\">→ بازگشت</a>",
+            await Home(client, $"/account?view=resident&unit={other}"));
+        await NotFound(client, $"/?unit={other}");
+    }
+
     private static async Task NotFound(HttpClient client, string address)
     {
         var response = await client.GetAsync(address);

@@ -1,4 +1,3 @@
-@using System.Globalization
 @using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Navigation
 
@@ -46,7 +45,7 @@
         };
 
         var unit = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).GetValueOrDefault("unit");
-        kept = tabs == Resident && int.TryParse(unit, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+        kept = tabs == Resident && View.Unit(unit) is { } id
             ? $"?unit={id}"
             : "";
     }

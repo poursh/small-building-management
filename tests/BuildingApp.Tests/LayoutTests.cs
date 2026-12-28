@@ -57,9 +57,13 @@ public class LayoutTests
     public async Task The_account_menu_is_in_the_order_and_styles_of_the_board(
         string menu, string password, string other, string label)
     {
-        await using var app = new TestApp();
+        // A manager who holds a unit: the way to it is only offered then.
+        await using var world = await SettingsWorld.Create();
+        await world.Unit("1", "مدیر نمونه", TestApp.Manager);
+        var client = world.App.Client();
+        await TestApp.SignIn(client, TestApp.Manager, TestApp.Password);
 
-        var html = await TestApp.Read(await (await app.SignedIn(TestApp.Both)).GetAsync(menu));
+        var html = await TestApp.Read(await client.GetAsync(menu));
 
         var parts = new[]
         {
