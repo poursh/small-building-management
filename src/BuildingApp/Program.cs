@@ -1,5 +1,5 @@
 using BuildingApp;
-using BuildingApp.Bills;
+using BuildingApp.Attachments;
 using BuildingApp.Components;
 using BuildingApp.Persistence;
 using BuildingApp.Security;

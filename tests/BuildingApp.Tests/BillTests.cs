@@ -147,32 +147,57 @@ public class BillTests
             return;
         }
 
-        var html = response.StatusCode == HttpStatusCode.OK
-            ? await TestApp.Read(response)
-            : WebUtility.HtmlDecode(await manager.GetStringAsync(TestApp.PathOf(response.Headers.Location)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await TestApp.Read(response);
+        Assert.Contains("value=\"100\"", html);
         Assert.Contains(FormSummary, html);
         Assert.Contains($">{TooLarge}</p>", html);
         Assert.Empty(Directory.GetFiles(bills));
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("/correct")]
-    public async Task A_request_too_large_for_the_server_is_answered_on_the_same_page(string page)
+    [InlineData("/new")]
+    [InlineData("/1/correct")]
+    public async Task A_request_too_large_for_the_server_keeps_what_was_typed(string page)
     {
         await using var app = new TestApp(kestrel: true);
         var manager = await app.SignedIn(TestApp.Manager);
         await UnitScreenTests.Seed(app, ("1", 1m));
         await TestApp.Submit(manager, New, ExpenseScreenTests.Fields(amount: "100"));
-        var address = $"{List}/1{page}";
+        var typed = ExpenseScreenTests.Fields(amount: "7654", date: "1405/10/02", description: "توضیح تازه", paid: true);
 
-        var response = await Send(manager, address, ExpenseScreenTests.Fields(amount: "100"), "bill.pdf",
-            new byte[31_000_000]);
+        var response = await Send(manager, List + page, typed, "bill.pdf", new byte[31_000_000]);
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        var location = TestApp.PathOf(response.Headers.Location);
-        Assert.StartsWith(address + "?", location);
-        Assert.Contains($">{TooLarge}</p>", WebUtility.HtmlDecode(await manager.GetStringAsync(location)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await TestApp.Read(response);
+        Assert.Contains($"tabindex=\"-1\" autofocus>{FormSummary}</div>", html);
+        Assert.Contains($">{TooLarge}</p>", html);
+        Assert.Contains("value=\"7654\"", html);
+        Assert.Contains("value=\"1405/10/02\"", html);
+        Assert.Contains("value=\"توضیح تازه\"", html);
+        Assert.Matches("name=\"Input.Paid\"[^>]*checked", html);
+        Assert.Empty(Directory.GetFiles(Path.Combine(app.DataFolder, "bills")));
+        // Nothing was saved, and the page that came back saves what it shows.
+        var saved = await Post(manager, List + page, html, typed, "", []);
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        Assert.Contains("۷٬۶۵۴ ریال", WebUtility.HtmlDecode(await manager.GetStringAsync($"{List}/2")));
+    }
+
+    [Fact]
+    public async Task A_request_too_large_for_the_server_is_refused_on_the_expense_page()
+    {
+        await using var app = new TestApp(kestrel: true);
+        var manager = await app.SignedIn(TestApp.Manager);
+        await UnitScreenTests.Seed(app, ("1", 1m));
+        await TestApp.Submit(manager, New, ExpenseScreenTests.Fields(amount: "100"));
+
+        var response = await Send(manager, $"{List}/1", [], "bill.pdf", new byte[31_000_000]);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await TestApp.Read(response);
+        Assert.Contains("قبض بارگذاری نشد.", html);
+        Assert.Contains($">{TooLarge}</p>", html);
+        Assert.Empty(Directory.GetFiles(Path.Combine(app.DataFolder, "bills")));
     }
 
     [Fact]

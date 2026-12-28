@@ -61,10 +61,6 @@ else
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = null!;
 
-    /// <summary>The form that was sent was too large to be read.</summary>
-    [SupplyParameterFromQuery]
-    private string? TooLarge { get; set; }
-
     [SupplyParameterFromForm(FormName = "expense")]
     private ExpenseInput? Input { get; set; }
 
@@ -76,7 +72,6 @@ else
     {
         // A sent form keeps its token; a fresh one gets its own.
         var sent = Input is not null;
-        billError = !sent && TooLarge == "true" ? BillFiles.TooLarge : null;
         Input ??= new();
         token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
         units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);

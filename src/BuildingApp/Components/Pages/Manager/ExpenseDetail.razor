@@ -200,10 +200,6 @@ else if (expense is not null)
     [SupplyParameterFromForm(Name = "Input.Upload", FormName = "bill")]
     private string? Upload { get; set; }
 
-    /// <summary>The file that was sent was too large to be read.</summary>
-    [SupplyParameterFromQuery]
-    private string? TooLarge { get; set; }
-
     [Parameter]
     public int Id { get; set; }
 
@@ -235,11 +231,6 @@ else if (expense is not null)
         {
             Navigation.NotFound();
             return;
-        }
-
-        if (TooLarge == "true" && expense.CancelledOn is null && HttpMethods.IsGet(HttpContext.Request.Method))
-        {
-            billError = BillFiles.TooLarge;
         }
 
         // Only what the stored expense bears out, whatever the address says.

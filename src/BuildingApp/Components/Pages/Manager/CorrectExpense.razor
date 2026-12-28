@@ -60,10 +60,6 @@
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = null!;
 
-    /// <summary>The form that was sent was too large to be read.</summary>
-    [SupplyParameterFromQuery]
-    private string? TooLarge { get; set; }
-
     [Parameter]
     public int Id { get; set; }
 
@@ -92,7 +88,6 @@
             Navigation.NavigateTo($"{Detail(Id)}?done=already");
         }
 
-        billError = Input is null && TooLarge == "true" ? BillFiles.TooLarge : null;
         Input ??= ExpenseInput.Of(expense);
         token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
         units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
