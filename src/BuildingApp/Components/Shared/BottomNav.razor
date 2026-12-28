@@ -1,3 +1,5 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Navigation
 
 @if (tabs is not null)
@@ -5,7 +7,7 @@
     <nav class="bottom-nav" aria-label="بخش‌ها">
         @foreach (var (address, title) in tabs)
         {
-            <a href="@address" aria-current="@(address == "/" + path ? "page" : null)">@title</a>
+            <a href="@(address + kept)" aria-current="@(address == "/" + path ? "page" : null)">@title</a>
         }
     </nav>
 }
@@ -22,6 +24,8 @@
 
     private (string Address, string Title)[]? tabs;
     private string path = "";
+    // The unit a resident has chosen, which their tabs keep.
+    private string kept = "";
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = null!;
@@ -40,5 +44,10 @@
             _ when (path == "manager" || path.StartsWith("manager/")) && user.IsInRole(RoleNames.Manager) => Manager,
             _ => null,
         };
+
+        var unit = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).GetValueOrDefault("unit");
+        kept = tabs == Resident && int.TryParse(unit, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? $"?unit={id}"
+            : "";
     }
 }

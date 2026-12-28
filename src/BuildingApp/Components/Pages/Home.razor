@@ -1,21 +1,195 @@
 @page "/"
 @attribute [Authorize(Roles = RoleNames.Manager + "," + RoleNames.Resident)]
+@using System.Data.Common
+@using System.Security.Claims
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<Home> Log
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
 
-<PageHeader Title="خانه" AccountAddress="/account?view=resident" />
-<NotBuiltYet />
+@if (failed)
+{
+    <PageHeader Title="خانه" AccountAddress="/account?view=resident" />
+    <LoadFailure Message="@ResidentText.LoadFailed" Address="@Navigation.ToBaseRelativePath(Navigation.Uri).Insert(0, "/")" />
+}
+else
+{
+    <PageHeader Title="خانه" AccountAddress="/account?view=resident">
+        @if (shown is not null)
+        {
+            <UnitChip Unit="shown.Unit" Several="several" />
+        }
+    </PageHeader>
+}
+
+@if (!failed && shown is not null)
+{
+    @foreach (var account in shown.Accounts)
+    {
+        var balance = Rials.Balance(account.Balance);
+        var heading = $"balance-{account.Kind.ToString().ToLowerInvariant()}";
+        <div class="card balance" role="group" aria-labelledby="@heading">
+            <h2 id="@heading">@ResidentText.Account(account)</h2>
+            <p class="amount">@balance.Amount ریال</p>
+            <p class="status @balance.Status.ToString().ToLowerInvariant()">@balance.Word</p>
+            @if (account.Old)
+            {
+                <p class="note">مانده از پیش از آمدن مستأجر.</p>
+            }
+        </div>
+    }
+
+    <section class="card instructions" aria-labelledby="instructions-heading">
+        <h2 id="instructions-heading">روش پرداخت</h2>
+        @if (text is null && card is null && holder is null)
+        {
+            <p>روش پرداخت هنوز ثبت نشده است. از مدیر ساختمان بپرسید.</p>
+        }
+        else
+        {
+            @if (text is not null)
+            {
+                <p class="payment-text" dir="auto">@text</p>
+            }
+            <dl class="facts">
+                @if (card is not null)
+                {
+                    <div>
+                        <dt>شماره کارت</dt>
+                        <dd><bdi dir="ltr">@CardNumber.InGroups(card)</bdi></dd>
+                    </div>
+                }
+                @if (holder is not null)
+                {
+                    <div>
+                        <dt>به نام</dt>
+                        <dd><bdi dir="auto">@holder</bdi></dd>
+                    </div>
+                }
+            </dl>
+        }
+    </section>
+
+    <h2 class="section">سهم شما در @month!.ToString()</h2>
+
+    @if (rows.Count == 0)
+    {
+        <div class="empty-state">
+            <p>هنوز هزینه‌ای ثبت نشده</p>
+            <p>وقتی مدیر هزینه‌ای برای این ماه ثبت کند، سهم شما اینجا دیده می‌شود.</p>
+        </div>
+    }
+    else
+    {
+        <ul class="list">
+            @foreach (var row in rows)
+            {
+                <li class="list-row">
+                    <span>
+                        <strong><bdi>@row.Category</bdi>@if (row.Description is not null)
+                            {
+                                <text> · <bdi>@row.Description</bdi></text>
+                            }</strong>
+                        <span class="detail">@ExpenseText.Kind(row.Kind) · @row.When</span>
+                    </span>
+                    <span class="amount">
+                        <strong>@ExpenseText.Amount(row.Share)</strong>
+                        <span class="detail">@(row.OwnUnitOnly ? "فقط واحد شما" : $"از {Rials.Format(row.Total)}")</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+}
 
 @code {
+    private ResidentUnit? shown;
+    private bool several;
+    private bool failed;
+    private string? text;
+    private string? card;
+    private string? holder;
+    private JalaliMonth? month;
+    private IReadOnlyList<Row> rows = [];
+
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = null!;
 
-    [Inject]
-    private NavigationManager Navigation { get; set; } = null!;
+    [SupplyParameterFromQuery(Name = "unit")]
+    private string? Asked { get; set; }
 
     protected override void OnInitialized()
     {
         if (!HttpContext.User.IsInRole(RoleNames.Resident))
         {
             Navigation.NavigateTo("/manager");
+            return;
+        }
+
+        var person = HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        try
+        {
+            var units = Database.ResidentUnits(person);
+            shown = ResidentText.Chosen(units, Asked);
+            several = units.Count > 1;
+            if (shown is not null)
+            {
+                text = Database.Value(BuildingSettings.PaymentTextKey);
+                card = Database.Value(BuildingSettings.CardNumberKey);
+                holder = Database.Value(BuildingSettings.CardHolderKey);
+                month = JalaliDate.Today(Clock).YearMonth;
+                rows = Shares(person, shown.Unit.Id, month);
+            }
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The home of a resident could not be read.");
+            failed = true;
+            return;
+        }
+
+        // Not theirs, unknown or no longer theirs: one answer, which shows nothing.
+        if (Asked is not null && shown is null)
+        {
+            Navigation.NotFound();
         }
     }
+
+    // The expenses of the month charged to this unit while this person held the account they are on,
+    // one row for each category and account.
+    private IReadOnlyList<Row> Shares(string person, int unit, JalaliMonth of)
+    {
+        var first = of.FirstDay.ToDateOnly();
+        var last = of.LastDay.ToDateOnly();
+        var history = Database.HistoryOf(unit);
+        var categories = Database.ExpenseCategories.ToDictionary(category => category.Id, category => category.Name);
+        var held = Database.Expenses.AsNoTracking().Include(expense => expense.Shares)
+            .Where(expense => expense.CancelledOn == null && expense.Date >= first && expense.Date <= last
+                && expense.Shares.Any(share => share.UnitId == unit))
+            .AsEnumerable()
+            .Where(expense => history.HolderOn(expense.Kind, expense.Date) == person);
+
+        return
+        [
+            .. held.GroupBy(expense => (expense.CategoryId, expense.Kind))
+                .Select(group => group.OrderByDescending(expense => expense.Date).ThenByDescending(expense => expense.Id)
+                    .ToList())
+                .OrderByDescending(group => group[0].Date).ThenByDescending(group => group[0].Id)
+                .Select(group => new Row(
+                    categories[group[0].CategoryId],
+                    group.Count == 1 ? group[0].Description : null,
+                    group[0].Kind,
+                    group.Count == 1
+                        ? JalaliDate.FromDateOnly(group[0].Date).ToString()
+                        : $"{Digits.ToPersian(group.Count.ToString())} هزینه",
+                    group.Sum(expense => expense.Shares.Single(share => share.UnitId == unit).Amount),
+                    group.Sum(expense => expense.Amount),
+                    group.All(expense => expense.Shares is [{ Weight: null }]))),
+        ];
+    }
+
+    private sealed record Row(
+        string Category, string? Description, AccountKind Kind, string When, long Share, long Total, bool OwnUnitOnly);
 }

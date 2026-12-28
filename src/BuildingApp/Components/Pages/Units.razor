@@ -1,0 +1,89 @@
+@page "/units"
+@attribute [Authorize(Roles = RoleNames.Resident)]
+@using System.Data.Common
+@using System.Security.Claims
+@using BuildingApp.Persistence
+@inject AppDbContext Database
+@inject ILogger<Units> Log
+@inject NavigationManager Navigation
+
+@if (chosen is not null)
+{
+    <PageHeader Title="انتخاب واحد" Back="@($"/?unit={chosen.Unit.Id}")" />
+
+    <p>شما به چند واحد دسترسی دارید. یکی را انتخاب کنید.</p>
+
+    @foreach (var unit in units)
+    {
+        var current = unit == chosen;
+        <section class="card unit-choice" aria-labelledby="unit-@unit.Unit.Id">
+            <h2 id="unit-@unit.Unit.Id">
+                @if (current)
+                {
+                    <span aria-hidden="true">✓ </span>
+                }
+                @UnitText.Name(unit.Unit.Number)@(current ? " (انتخاب‌شده)" : "")
+            </h2>
+            <p>@Role(unit)</p>
+            <dl class="facts">
+                @foreach (var account in unit.Accounts)
+                {
+                    <div>
+                        <dt>@ResidentText.Account(account)</dt>
+                        <BalanceCell Amount="account.Balance" />
+                    </div>
+                }
+            </dl>
+            <a class="button secondary" href="/?unit=@unit.Unit.Id">دیدن @UnitText.Name(unit.Unit.Number)</a>
+        </section>
+    }
+}
+else if (failed)
+{
+    <PageHeader Title="انتخاب واحد" Back="/" />
+    <LoadFailure Message="@ResidentText.LoadFailed" Address="@Navigation.ToBaseRelativePath(Navigation.Uri).Insert(0, "/")" />
+}
+
+@code {
+    private IReadOnlyList<ResidentUnit> units = [];
+    private ResidentUnit? chosen;
+    private HashSet<int> empty = [];
+    private bool failed;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "unit")]
+    private string? Asked { get; set; }
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            units = Database.ResidentUnits(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            chosen = ResidentText.Chosen(units, Asked);
+            empty = Database.Units.Where(unit => unit.IsEmpty).Select(unit => unit.Id).ToHashSet();
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The units of a resident could not be read.");
+            chosen = null;
+            failed = true;
+            return;
+        }
+
+        if (Asked is not null && chosen is null)
+        {
+            Navigation.NotFound();
+        }
+        else if (units.Count < 2)
+        {
+            // Nothing to choose between.
+            chosen = null;
+            Navigation.NavigateTo("/");
+        }
+    }
+
+    private string Role(ResidentUnit unit) =>
+        !unit.Unit.Owner ? "مستأجر" : unit.Rented || empty.Contains(unit.Unit.Id) ? "مالک" : "مالک و ساکن";
+}
