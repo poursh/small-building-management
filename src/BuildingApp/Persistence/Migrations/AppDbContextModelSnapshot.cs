@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228064216_AddUnits";
+    public override string LastMigrationId => "20261228065259_AddUnits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -61,17 +61,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Number")
                     .IsRequired()
-                    .HasColumnType("TEXT")
-                    .UseCollation("NOCASE");
+                    .HasColumnType("TEXT");
 
                 b.Property<long>("Weight")
                     .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
-                b.HasIndex("Number")
+                b.HasIndex("Key")
                     .IsUnique();
 
                 b.ToTable("Units");

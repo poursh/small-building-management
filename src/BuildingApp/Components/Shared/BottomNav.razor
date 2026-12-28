@@ -32,6 +32,8 @@
         path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/').ToLowerInvariant();
         tabs = user.Identity?.IsAuthenticated != true ? null : path switch
         {
+            // The pages below the unit list have none on the approved boards.
+            _ when path.StartsWith("manager/units/") => null,
             "" or "my-account" or "building" when user.IsInRole(RoleNames.Resident) => Resident,
             _ when (path == "manager" || path.StartsWith("manager/")) && user.IsInRole(RoleNames.Manager) => Manager,
             _ => null,

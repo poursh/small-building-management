@@ -116,6 +116,96 @@ public class UnitScreenTests
         Assert.Single(await Units(app));
     }
 
+    [Theory]
+    [InlineData("3", "\u200B۳")]
+    [InlineData("12", "\uFF11\uFF12")]
+    [InlineData("انبار", "انب\u0640ار")]
+    [InlineData("نیم\u200Cطبقه", "نیمطبقه")]
+    [InlineData("نیمطبقه", "نیم\u200Cطبقه")]
+    public async Task A_lookalike_number_is_a_second_unit_and_is_refused(string first, string second)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Add(client, first, "1");
+
+        var added = await Add(client, second, "1");
+
+        Assert.Contains("قبلاً ثبت شده است.", await TestApp.Read(added));
+        Assert.Equal(first, Assert.Single(await Units(app)).Number);
+        await Seed(app, ("9", 1m));
+        var other = (await Units(app)).Single(unit => unit.Number == "9").Id;
+        Assert.Contains("قبلاً ثبت شده است.", await TestApp.Read(await Rename(client, other, second)));
+        Assert.Equal("9", (await Units(app)).Single(unit => unit.Id == other).Number);
+    }
+
+    [Fact]
+    public async Task A_half_space_inside_a_word_is_shown_and_can_be_taken_out_again()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Add(client, "نیم\u200Cطبقه", "1");
+
+        Assert.Contains("واحد نیم\u200Cطبقه", await Page(client, List));
+        var id = (await Units(app))[0].Id;
+        Assert.Equal(HttpStatusCode.Redirect, (await Rename(client, id, "نیمطبقه")).StatusCode);
+        Assert.Equal("نیمطبقه", (await Units(app))[0].Number);
+    }
+
+    [Theory]
+    [InlineData(New)]
+    [InlineData("/manager/units/1")]
+    public async Task The_pages_below_the_list_have_no_bottom_navigation(string address)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("3", 1m));
+
+        Assert.DoesNotContain("<nav", await Page(client, address));
+        Assert.Contains("<nav", await Page(client, List));
+    }
+
+    [Fact]
+    public async Task A_list_that_cannot_be_read_says_so_and_offers_to_try_again()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await BreakUnits(app);
+
+        var html = await Page(client, List);
+
+        Assert.Contains("<h1>واحدها و ساکنان</h1>", html);
+        Assert.Contains("فهرست واحدها دریافت نشد. دوباره تلاش کنید.", html);
+        Assert.Matches($"<a class=\"button primary\" href=\"{List}\">تلاش دوباره</a>", html);
+        Assert.Contains("<nav", html);
+        Assert.DoesNotContain("افزودن واحد", html);
+        Assert.DoesNotContain("هنوز واحدی تعریف نشده", html);
+    }
+
+    [Fact]
+    public async Task A_unit_that_cannot_be_read_says_so_and_offers_to_try_again()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await BreakUnits(app);
+
+        var html = await Page(client, $"{List}/1");
+
+        Assert.Contains("<h1>واحد</h1>", html);
+        Assert.Contains($"<a href=\"{List}\">→ بازگشت</a>", html);
+        Assert.Contains("اطلاعات واحد دریافت نشد. دوباره تلاش کنید.", html);
+        Assert.Contains($"<a class=\"button primary\" href=\"{List}/1\">تلاش دوباره</a>", html);
+        Assert.DoesNotContain("<form", html);
+        Assert.DoesNotContain("<nav", html);
+    }
+
+    // A real failure of the database: the table is not where it is looked for.
+    private static async Task BreakUnits(TestApp app)
+    {
+        using var scope = app.Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database
+            .ExecuteSqlRawAsync("ALTER TABLE Units RENAME TO Elsewhere");
+    }
+
     [Fact]
     public async Task The_database_itself_refuses_a_second_unit_with_the_same_number()
     {

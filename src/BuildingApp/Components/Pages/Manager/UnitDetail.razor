@@ -1,9 +1,16 @@
 @page "/manager/units/{Id:int}"
 @using BuildingApp.Persistence
+@using System.Data.Common
 @inject AppDbContext Database
+@inject ILogger<UnitDetail> Log
 @inject NavigationManager Navigation
 
-@if (unit is not null)
+@if (loadFailed)
+{
+    <PageHeader Title="واحد" Back="/manager/units" />
+    <LoadFailure Message="اطلاعات واحد دریافت نشد. دوباره تلاش کنید." Address="@($"/manager/units/{Id}")" />
+}
+else if (unit is not null)
 {
     <PageHeader Title="@UnitText.Name(unit.Number)" Back="/manager/units" />
 
@@ -47,6 +54,7 @@
 
 @code {
     private Unit? unit;
+    private bool loadFailed;
     private bool weightSubmitted;
     private bool numberSubmitted;
     private string? weightError;
@@ -71,7 +79,17 @@
     {
         Input ??= new();
         Rename ??= new();
-        unit = Database.Units.Find(Id);
+        try
+        {
+            unit = Database.Units.Find(Id);
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "Unit {Id} could not be read.", Id);
+            loadFailed = true;
+            return;
+        }
+
         if (unit is null)
         {
             Navigation.NotFound();

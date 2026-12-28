@@ -1,0 +1,11 @@
+<div class="alert error" role="alert">@Message</div>
+<a class="button primary" href="@Address">تلاش دوباره</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Message { get; set; } = "";
+
+    /// <summary>The page to ask for again.</summary>
+    [Parameter, EditorRequired]
+    public string Address { get; set; } = "";
+}

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace BuildingApp.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20261228064216_AddUnits : Migration
+public partial class _20261228065259_AddUnits : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -16,7 +16,8 @@ public partial class _20261228064216_AddUnits : Migration
             {
                 Id = table.Column<int>(type: "INTEGER", nullable: false)
                     .Annotation("Sqlite:Autoincrement", true),
-                Number = table.Column<string>(type: "TEXT", nullable: false, collation: "NOCASE"),
+                Number = table.Column<string>(type: "TEXT", nullable: false),
+                Key = table.Column<string>(type: "TEXT", nullable: false),
                 Weight = table.Column<long>(type: "INTEGER", nullable: false)
             },
             constraints: table =>
@@ -25,9 +26,9 @@ public partial class _20261228064216_AddUnits : Migration
             });
 
         migrationBuilder.CreateIndex(
-            name: "IX_Units_Number",
+            name: "IX_Units_Key",
             table: "Units",
-            column: "Number",
+            column: "Key",
             unique: true);
     }
 

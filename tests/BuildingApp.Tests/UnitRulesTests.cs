@@ -17,6 +17,51 @@ public class UnitRulesTests
     public void A_typed_number_is_stored_in_one_spelling(string? typed, string stored) =>
         Assert.Equal(stored, UnitNumber.Normalize(typed));
 
+    // Text that looks the same on the screen is the same number.
+    [Theory]
+    [InlineData("\u200C3\u200C", "3")]
+    [InlineData("\u200B3", "3")]
+    [InlineData("\uFEFF3", "3")]
+    [InlineData("3\u00AD", "3")]
+    [InlineData("1\u200B2", "12")]
+    [InlineData("1\u200C2", "12")]
+    [InlineData("1\u00AD2", "12")]
+    [InlineData("\u200B 3 \u200B", "3")]
+    [InlineData("\u200B", "")]
+    [InlineData("\u200C \u200C", "")]
+    [InlineData("\uFF11\uFF12", "12")] // Full-width digits.
+    [InlineData("\uFF10\uFF13", "3")]
+    [InlineData("1 2", "1 2")]
+    [InlineData("1 \u200C 2", "1 2")]
+    [InlineData("واحد\u200C 2", "واحد 2")]
+    [InlineData("واحد \u200C\u200Cب", "واحد ب")]
+    [InlineData("انب\u0640\u0640ار", "انبار")] // Tatweel only stretches a word.
+    [InlineData("انب\u200Dار", "انبار")]
+    [InlineData("انب\u034F\uFE0Fار", "انبار")]
+    [InlineData("\u0627\u0653ب", "\u0622ب")] // Alef and a separate maddah.
+    [InlineData("\u0627\u200B\u0653ب", "\u0622ب")]
+    [InlineData("مستو\u0649", "مستو\u06CC")] // Alef maksura looks like the Persian yeh.
+    [InlineData("\u06CC\u0654", "\u0626")]
+    [InlineData("\u064A\u0654", "\u0626")]
+    [InlineData("\uFEF1", "\u06CC")] // A presentation form, as copied from a PDF.
+    [InlineData("نیم\u200Cطبقه", "نیم\u200Cطبقه")] // A half-space inside a word is part of its spelling.
+    [InlineData("نیم\u200C\u200Cطبقه", "نیم\u200Cطبقه")]
+    public void Lookalike_text_is_stored_in_one_spelling(string typed, string stored) =>
+        Assert.Equal(stored, UnitNumber.Normalize(typed));
+
+    [Theory]
+    [InlineData("نیم\u200Cطبقه", "نیمطبقه", true)]
+    [InlineData("a1", "A1", true)]
+    [InlineData("é", "É", true)]
+    [InlineData("1 2", "12", false)]
+    [InlineData("نیم طبقه", "نیم\u200Cطبقه", false)]
+    public void Two_spellings_are_one_number_when_their_keys_match(string first, string second, bool same) =>
+        Assert.Equal(same, UnitNumber.Key(UnitNumber.Normalize(first)) == UnitNumber.Key(UnitNumber.Normalize(second)));
+
+    [Fact]
+    public void Text_that_is_not_valid_Unicode_is_still_read() =>
+        Assert.EndsWith("3", UnitNumber.Normalize("\uD800\uFFFE\uFFFF3"));
+
     [Theory]
     [InlineData("1", "1")]
     [InlineData("۱٫۵", "1.5")]

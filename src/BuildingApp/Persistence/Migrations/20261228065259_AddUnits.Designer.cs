@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace BuildingApp.Persistence.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261228064216_AddUnits")]
-partial class _20261228064216_AddUnits
+[Migration("20261228065259_AddUnits")]
+partial class _20261228065259_AddUnits
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -59,17 +59,20 @@ partial class _20261228064216_AddUnits
                     .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Number")
                     .IsRequired()
-                    .HasColumnType("TEXT")
-                    .UseCollation("NOCASE");
+                    .HasColumnType("TEXT");
 
                 b.Property<long>("Weight")
                     .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
-                b.HasIndex("Number")
+                b.HasIndex("Key")
                     .IsUnique();
 
                 b.ToTable("Units");
