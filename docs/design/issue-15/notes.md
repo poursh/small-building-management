@@ -120,6 +120,53 @@ Issue 9 rule: a period with a payment is never removed.
 
 The same applies to owner correction and undo, for either account. With several payments the link goes to the newest. A date change that keeps the period is allowed; payments do not move (issue 9). Cancelled payments do not block. They stay in the list, under the same person's name.
 
+## Added wording (found during development)
+
+To be approved. Where this section differs from the two sections above, this one applies. New boards are in a fourth row of page `issue-15`, names start with `manager / units /`.
+
+### Refused date: moved later
+
+The refusal has two forms. The first sentence and the link to the newest payment are the same in both.
+
+`<name> برای حساب ماهانه پرداخت ثبت‌شده دارد و با این تاریخ دوره‌ای برایش نمی‌ماند.` followed by:
+
+| Entered date | Second sentence | Board |
+|---|---|---|
+| On or before the first day of the period | `تاریخ باید پس از <first day of the period> باشد، یا اول آن پرداخت را لغو کنید.` (as approved) | `correct date refused payment` |
+| After it, so the whole period falls before the date | `تاریخ باید پیش از <end of the period> باشد، یا اول آن پرداخت را لغو کنید.` | `correct owner date refused payment` |
+
+- `<end of the period>` is the day the next holder starts (the period's "until" date), not its last day.
+- It applies wherever a later date removes a period with a payment: correcting the owner's date, and correcting a tenant's move-out date.
+- The message sits under the date field with the error summary above, as in the approved refusal. The account name follows the blocked account (`ماهانه` or `عمرانی`).
+
+### Balance lines on the confirm pages
+
+The built wording is kept.
+
+| Page | Line | When |
+|---|---|---|
+| Change tenant, change owner | `بدهی <old holder> نزد خودش می‌ماند.` | The old holder owes in an account that changes hands |
+| Change tenant, change owner | `بستانکاری <old holder> نزد خودش می‌ماند.` | The old holder has credit in one |
+| Add tenant | `بدهی قبلی نزد <owner> می‌ماند.` or `بستانکاری قبلی نزد <owner> می‌ماند.` | The owner's monthly balance after saving is not zero |
+| All of these | Card title `مانده ماهانه پس از ثبت` or `مانده عمرانی پس از ثبت` | One card per account that changes hands |
+
+- On a change of owner both lines can show (debt in one account, credit in the other). The cards say which.
+- A settled balance has no line. It still shows in the card as `۰ تسویه`.
+- The cards show names only, without `(مالک)`.
+- Boards: `change owner confirm with balances`, `add tenant confirm with owner credit`. On change pages the list comes before the cards, as built.
+
+### No new tenant confirm
+
+The removed line `... از صفر شروع می‌شود` stays removed. In its place, after the debt and credit lines:
+
+`حساب ماهانه واحد <n> از این تاریخ به نام <owner> (مالک) است.`
+
+It matches the add-tenant line, names the owner (the facts above only say `مستأجر تازه: ندارد`) and says nothing about the starting balance. Board: `no new tenant confirm`.
+
+### States and accessibility
+
+No new empty or loading state. The refusal is the error state; the confirm lines are filled states. Keyboard use, labels, `aria-describedby`, contrast and 360 px layout are as above. Debt and credit are said in words, not by colour alone.
+
 ## User flow
 
 - Record: `پرداخت‌ها`, `ثبت پرداخت تازه`, unit, account, date, check the payer, amount, `ذخیره`.
