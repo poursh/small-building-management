@@ -27,6 +27,8 @@ public class AccessTests
         ["/manager/expenses"] = (Refused, Ok, Ok),
         ["/manager/expenses/new"] = (Refused, Ok, Ok),
         ["/manager/expenses/{Id:int}"] = (Refused, Ok, Ok),
+        // The seeded expense has no bill; BillTests has the page with one.
+        ["/manager/expenses/{Id:int}/bill"] = (Refused, HttpStatusCode.NotFound, HttpStatusCode.NotFound),
         ["/manager/expenses/{Id:int}/cancel"] = (Refused, Ok, Ok),
         ["/manager/expenses/{Id:int}/correct"] = (Refused, Ok, Ok),
         ["/manager/payments"] = (Refused, Ok, Ok),

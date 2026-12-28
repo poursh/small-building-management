@@ -29,6 +29,12 @@ public class ExpenseEntry
     /// <summary>The cancelled expense that this one corrects.</summary>
     public int? ReplacesId { get; set; }
 
+    /// <summary>
+    /// The name of the bill file in the data folder, made by the application; null without a bill. A
+    /// correction keeps the name, so that two expenses can have one file.
+    /// </summary>
+    public string? Bill { get; set; }
+
     public List<ExpenseShare> Shares { get; set; } = [];
 
     public long Amount => Shares.Sum(share => share.Amount);
