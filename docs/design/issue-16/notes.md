@@ -82,3 +82,56 @@ All can be designed as written. "Totalled by category" is read as per category *
 2. A shared category with several expenses is one row with a count.
 3. A one-unit share says `فقط واحد شما` instead of a building total.
 4. The lowest unit number shows first; the choice is kept in the address, not remembered after sign-out.
+
+## Proposed, not approved: gaps found during development
+
+Everything in this section waits for the user's approval. The boards carry `(proposed)` in their name or are listed here, on page `issue-16`.
+
+### 1. A resident with no unit
+
+**Who reaches it.** A manager who was an owner or tenant and holds no account now, after a change of owner or tenant, or after a correction or undo. They get there by `حساب`, `رفتن به نمای واحد من`, or a bookmark of `/`.
+
+Nobody else should: a person who is not a manager and has left every unit is refused at sign-in, and an open session ends at its next request. The app always records a person before making them a resident.
+
+**Board:** `resident / home / no unit (proposed)`.
+
+| Part, top to bottom | Content |
+|---|---|
+| Header | `خانه`, `حساب`. No unit chip |
+| Empty state (the existing component) | Title `واحدی به نام شما ثبت نیست`, text `اکنون مالک یا مستأجر هیچ واحدی نیستید.` |
+| Primary button | `رفتن به نمای مدیر` (existing wording), to `/manager`. Only for a manager |
+| Bottom navigation | As today, `خانه` current |
+
+No balance cards, payment instructions or share list.
+
+- **Flow:** account menu, `رفتن به نمای واحد من`, this screen, `رفتن به نمای مدیر`, overview.
+- **States:** this is the empty state of the home. A failed read shows the approved error. `?unit=` with any value stays the approved not found page. No loading state.
+- **Accessibility:** header link, button, navigation, in that order. The button is a native link with visible text. The message is normal text, not an alert. One column, wraps down to 320 px, approved colour pairs.
+- `حساب من` and `ساختمان` (issues 17 and 18) should use the same block for this person.
+
+**Optional, changes the approved account menu:** show `رفتن به نمای واحد من` only while the manager holds a unit, and read their role as `مدیر` instead of the built `مدیر و ساکن`. The screen above is still needed for a bookmark or typed address.
+
+### 2. Role word on the unit switcher
+
+Proposed: confirm what is built.
+
+| On the unit | Word |
+|---|---|
+| Tenant | `مستأجر` |
+| Owner who lives there | `مالک و ساکن` |
+| Owner of a rented unit | `مالک` |
+| Owner of an empty unit | `مالک` |
+
+The account menu keeps `مالک` for every owner, as built.
+
+**Board:** `resident / unit switcher / filled tenant and empty unit (proposed)`: unit 2 `مستأجر` with `حساب ماهانه`; unit 6 `مالک` (empty) with `حساب ماهانه` and `حساب عمرانی`.
+
+### 3. The chosen unit after the account menu
+
+Proposed: keep it, as the bottom tabs do. No visual change, no board, no new wording.
+
+- `حساب` on a resident page with unit 9 chosen goes to `/account?view=resident&unit=9`.
+- `→ بازگشت` on the account menu then goes to `/?unit=9`.
+- The unit is also kept through a change of `ظاهر برنامه`, and through `تغییر رمز عبور` and its back link.
+- `رفتن به نمای مدیر` does not carry it; coming back shows the lowest unit number.
+- Only a number is carried. A unit that is no longer theirs gives the approved not found page on return.
