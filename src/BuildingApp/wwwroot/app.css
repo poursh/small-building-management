@@ -854,7 +854,3 @@ form:has(#split-all:checked) .one-unit {
     .card.backup p {
         margin: 0;
     }
-
-    .card.backup dd:last-child {
-        margin-bottom: 0;
-    }

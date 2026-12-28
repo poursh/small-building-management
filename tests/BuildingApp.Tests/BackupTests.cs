@@ -66,10 +66,11 @@ public class BackupTests
         var download = await world.Manager.GetAsync(DownloadOf(html));
 
         Assert.Contains($"role=\"status\">{Ready}</div>", html);
-        Assert.Contains("<dt>نام فایل:</dt>", html);
-        Assert.Contains("<bdi dir=\"ltr\">backup-14051006.zip</bdi>", html);
-        Assert.Contains("<dt>حجم:</dt>", html);
-        Assert.Contains("۱ مگابایت", html);
+        // Each label and its value are one row, which app.css keeps on one line while they fit.
+        Assert.Matches("<dl class=\"facts\">"
+            + "\\s*<div>\\s*<dt>نام فایل:</dt>\\s*<dd><bdi dir=\"ltr\">backup-14051006.zip</bdi></dd>\\s*</div>"
+            + "\\s*<div>\\s*<dt>حجم:</dt>\\s*<dd>۱ مگابایت</dd>\\s*</div>"
+            + "\\s*</dl>", html);
         Assert.Contains(">دانلود فایل</a>", html);
         Assert.Contains(Again, html);
         Assert.DoesNotContain(Make, html);

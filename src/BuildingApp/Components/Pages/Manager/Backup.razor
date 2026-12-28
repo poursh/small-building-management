@@ -35,12 +35,18 @@
         }
         else if (prepared is not null)
         {
-            <dl class="card backup">
-                <dt>نام فایل:</dt>
-                <dd><bdi dir="ltr">@prepared.FileName</bdi></dd>
-                <dt>حجم:</dt>
-                <dd>@Megabytes(prepared.Size)</dd>
-            </dl>
+            <div class="card backup">
+                <dl class="facts">
+                    <div>
+                        <dt>نام فایل:</dt>
+                        <dd><bdi dir="ltr">@prepared.FileName</bdi></dd>
+                    </div>
+                    <div>
+                        <dt>حجم:</dt>
+                        <dd>@Megabytes(prepared.Size)</dd>
+                    </div>
+                </dl>
+            </div>
             <a class="button primary" href="@BackupDownload.Address(prepared.Id)" data-enhance-nav="false"
                data-backup-file="@prepared.Id">دانلود فایل</a>
             <button type="submit" class="button secondary">ساخت پشتیبان تازه</button>

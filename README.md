@@ -82,22 +82,31 @@ The file does not have `keys/`, so after a restore everyone signs in again, with
 
 Restore into an empty data folder. Never unpack a backup over existing data: files left beside the old database can damage the restored one. Keep the old data until you have checked the restored application.
 
-With `dotnet run`, from the repository root (PowerShell), with the application stopped. Set `$backup` to where you keep the file:
+With `dotnet run`, from the repository root (PowerShell). Stop the application first. Set `$backup` to where you keep the file, and run the whole block at once:
 
 ```powershell
-$backup = "$HOME\Downloads\backup-14051006.zip"
-if (Test-Path src/BuildingApp/data) {
-    Move-Item src/BuildingApp/data "$HOME\building-data-old-$(Get-Date -Format yyyyMMdd-HHmmss)"
-}
-if (Test-Path src/BuildingApp/data) {
-    Write-Error "The old data folder is still there. Nothing was restored."
-} else {
-    Expand-Archive $backup -DestinationPath src/BuildingApp/data -ErrorAction Stop
+& {
+    $backup = "$HOME\Downloads\backup-14051006.zip"
+    $data = "$PWD\src\BuildingApp\data"
+    # Beside the repository folder: outside it, and on the same drive.
+    $old = "$PWD\..\building-data-old-$(Get-Date -Format yyyyMMdd-HHmmss)"
+
+    # Everything is checked before anything is moved.
+    if (-not (Test-Path $backup)) { Write-Error "There is no file $backup. Nothing was changed."; return }
+    $running = [bool](Get-Process BuildingApp -ErrorAction SilentlyContinue)
+    try {
+        Get-ChildItem $data -File -Recurse -ErrorAction SilentlyContinue |
+            ForEach-Object { [System.IO.File]::Open($_.FullName, 'Open', 'Read', 'None').Close() }
+    } catch { $running = $true }
+    if ($running) { Write-Error "The application is running. Stop it first. Nothing was changed."; return }
+
+    if (Test-Path $data) { Move-Item $data $old -ErrorAction Stop }
+    Expand-Archive $backup -DestinationPath $data -ErrorAction Stop
     dotnet run --project src/BuildingApp
 }
 ```
 
-The `building-data-old-...` folder in your home folder holds personal data: delete it when the restore is checked.
+The `building-data-old-...` folder beside the repository folder holds personal data: delete it when the restore is checked.
 
 With Docker, restore into a new volume. The name has the time in it, so that every restore gets a new, empty one. Set `backup` to the full path of the file:
 
