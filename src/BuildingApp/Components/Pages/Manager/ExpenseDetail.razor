@@ -1,0 +1,225 @@
+@page "/manager/expenses/{Id:int}"
+@using BuildingApp.Persistence
+@using System.Data.Common
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<ExpenseDetail> Log
+@inject NavigationManager Navigation
+
+@if (loadFailed)
+{
+    <PageHeader Title="جزئیات هزینه" Back="@ExpenseText.List" />
+    <LoadFailure Message="هزینه دریافت نشد. دوباره تلاش کنید." Address="@($"{ExpenseText.List}/{Id}")" />
+}
+else if (expense is not null)
+{
+    var date = JalaliDate.FromDateOnly(expense.Date);
+    <PageHeader Title="جزئیات هزینه" Back="@ExpenseText.ListOf(date.YearMonth)" />
+
+    var cancelled = expense.CancelledOn is not null;
+
+    @if (success is not null)
+    {
+        <div class="alert success" role="status">✓ @success</div>
+    }
+    @if (Done == "already" && cancelled)
+    {
+        <div class="alert warning" role="status">این هزینه پیش‌تر لغو شده است.</div>
+    }
+    @if (cancelled)
+    {
+        <div class="alert warning">@(replacement is null
+            ? "این هزینه لغو شده و در مانده‌ها حساب نمی‌شود."
+            : "این هزینه اصلاح و لغو شده است و در مانده‌ها حساب نمی‌شود.")</div>
+    }
+    @if (expense.ReplacesId is not null)
+    {
+        <div class="alert info">این هزینه جایگزین یک هزینه لغوشده است.</div>
+    }
+
+    <section class="card expense" aria-labelledby="category">
+        <h2 id="category"><bdi>@category</bdi></h2>
+        <dl class="facts">
+            <div>
+                <dt>مبلغ</dt>
+                <dd>@ExpenseText.Amount(expense.Amount)</dd>
+            </div>
+            <div>
+                <dt>تاریخ</dt>
+                <dd>@date.ToString()</dd>
+            </div>
+            <div>
+                <dt>حساب</dt>
+                <dd>@ExpenseText.Kind(expense.Kind)</dd>
+            </div>
+            <div>
+                <dt>تقسیم</dt>
+                <dd>@(expense.Shares is [{ Weight: null }] ? $"فقط {shares[0].Unit}" : "همه واحدها")</dd>
+            </div>
+            <div>
+                <dt>وضعیت</dt>
+                <dd>
+                    @if (cancelled)
+                    {
+                        <text><span aria-hidden="true">✕</span> @ExpenseText.Cancelled</text>
+                    }
+                    else
+                    {
+                        @ExpenseText.Status(expense.Paid)
+                    }
+                </dd>
+            </div>
+            @if (expense.Description is not null)
+            {
+                <div>
+                    <dt>توضیح</dt>
+                    <dd><bdi>@expense.Description</bdi></dd>
+                </div>
+            }
+            @if (expense.CancelledOn is DateOnly day)
+            {
+                <div>
+                    <dt>تاریخ لغو</dt>
+                    <dd>@HandoverDate.Show(day)</dd>
+                </div>
+            }
+        </dl>
+    </section>
+
+    @* A cancelled expense offers nothing but the way to what replaced it, and from there back. *@
+    @if (expense.ReplacesId is not null && (!cancelled || replacement is not null))
+    {
+        <a class="button secondary" href="@ExpenseText.List/@expense.ReplacesId">دیدن هزینه قبلی</a>
+    }
+    @if (replacement is not null)
+    {
+        <a class="button secondary" href="@ExpenseText.List/@replacement">دیدن هزینه جایگزین</a>
+    }
+    @* The form is also there for one sent after the expense was cancelled, which finds nothing to mark. *@
+    @if (!cancelled || Wanted is not null)
+    {
+        <form method="post" @formname="paid" @onsubmit="MarkAsync">
+            <AntiforgeryToken />
+            @* The wanted state, so that sending it twice changes nothing more. *@
+            <input type="hidden" name="Input.Paid" value="@(expense.Paid ? "false" : "true")" />
+            <button type="submit" class="button @(expense.Paid ? "secondary" : "primary")">@(expense.Paid ? "برگرداندن به «پرداخت‌نشده»" : "ثبت به‌عنوان پرداخت‌شده")</button>
+        </form>
+    }
+    @if (!cancelled)
+    {
+        <div class="button-row">
+            <a class="button secondary" href="@ExpenseText.List/@Id/correct">اصلاح</a>
+            <a class="button danger" href="@ExpenseText.List/@Id/cancel">لغو هزینه</a>
+        </div>
+    }
+
+    <section class="card shares" aria-labelledby="shares">
+        <h2 id="shares">سهم واحدها</h2>
+        <ul>
+            @foreach (var share in shares)
+            {
+                <li>
+                    <span>
+                        <strong>@share.Unit</strong>
+                        @if (share.Name is null)
+                        {
+                            <span class="detail warning">مالک ثبت نشده</span>
+                        }
+                        else
+                        {
+                            <span class="detail"><bdi>@share.Name</bdi> (@(share.Owner ? "مالک" : "مستأجر"))</span>
+                        }
+                    </span>
+                    <span>@ExpenseText.Amount(share.Amount)</span>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private ExpenseEntry? expense;
+    private string category = "";
+    private IReadOnlyList<Line> shares = [];
+    private bool loadFailed;
+    // The id of the expense that corrects this one.
+    private int? replacement;
+    private string? success;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    /// <summary>What was just done, on the address a form sends to.</summary>
+    [SupplyParameterFromQuery]
+    private string? Done { get; set; }
+
+    [SupplyParameterFromForm(Name = "Input.Paid", FormName = "paid")]
+    private string? Wanted { get; set; }
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            expense = Database.Expenses.AsNoTracking().Include(e => e.Shares).SingleOrDefault(e => e.Id == Id);
+            if (expense is not null)
+            {
+                Read(expense);
+            }
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "Expense {Id} could not be read.", Id);
+            loadFailed = true;
+            return;
+        }
+
+        if (expense is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        // Only what the stored expense bears out, whatever the address says.
+        success = Done switch
+        {
+            "corrected" when expense.ReplacesId is not null && expense.CancelledOn is null =>
+                "اصلاح ثبت شد. هزینه قبلی لغو شد.",
+            "cancelled" when expense.CancelledOn is not null && replacement is null => "هزینه لغو شد.",
+            "paid" when expense.Paid && expense.CancelledOn is null => "وضعیت به «پرداخت‌شده» تغییر کرد.",
+            "unpaid" when !expense.Paid && expense.CancelledOn is null => "وضعیت به «پرداخت‌نشده» تغییر کرد.",
+            _ => null,
+        };
+    }
+
+    private async Task MarkAsync()
+    {
+        var paid = Wanted == "true";
+        var changed = await Database.Expenses.Where(e => e.Id == Id && e.CancelledOn == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(e => e.Paid, paid));
+        Navigation.NavigateTo(changed == 0
+            ? $"{ExpenseText.List}/{Id}"
+            : $"{ExpenseText.List}/{Id}?done={(paid ? "paid" : "unpaid")}");
+    }
+
+    // Each share with whoever holds the account of its unit on the date of the expense.
+    private void Read(ExpenseEntry stored)
+    {
+        category = Database.ExpenseCategories.Find(stored.CategoryId)!.Name;
+        replacement = Database.Expenses.Where(e => e.ReplacesId == stored.Id).Select(e => (int?)e.Id)
+            .SingleOrDefault();
+        var people = Database.People.ToDictionary(person => person.Id, person => person.Name);
+        var holdings = Database.Holdings.AsNoTracking().ToLookup(holding => holding.UnitId);
+        var charged = stored.Shares.ToDictionary(share => share.UnitId, share => share.Amount);
+        var units = Database.Units.Where(unit => charged.Keys.Contains(unit.Id)).ToList();
+
+        shares = [.. UnitNumber.InOrder(units, unit => unit.Number, unit => unit.Id).Select(unit =>
+        {
+            var history = new UnitHistory([.. holdings[unit.Id]]);
+            var holder = history.HolderOn(stored.Kind, stored.Date);
+            return new Line(UnitText.Name(unit.Number), holder is null ? null : people[holder],
+                holder is not null && history.Owned(holder, stored.Date), charged[unit.Id]);
+        })];
+    }
+
+    private sealed record Line(string Unit, string? Name, bool Owner, long Amount);
+}

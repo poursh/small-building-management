@@ -1,0 +1,119 @@
+@page "/manager/expenses/new"
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<PageHeader Title="هزینه تازه" Back="@ExpenseText.List" />
+
+@if (units.Count == 0)
+{
+    <div class="empty-state">
+        <p>هنوز واحدی ثبت نشده است</p>
+        <p>برای ثبت هزینه، اول واحدها را ثبت کنید.</p>
+    </div>
+    <a class="button primary" href="/manager/units">رفتن به واحدها</a>
+}
+else
+{
+    @if (errors.Any)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>@UnitText.NotSaved</div>
+    }
+    else if (previous is not null)
+    {
+        <div class="alert success" role="status">
+            <p>✓ هزینه ذخیره شد: <bdi>@previousCategory</bdi>، @ExpenseText.Amount(previous.Amount).</p>
+            <p>هزینه بعدی را وارد کنید.</p>
+        </div>
+    }
+
+    <form method="post" @formname="expense" @onsubmit="SaveAsync" novalidate>
+        <AntiforgeryToken />
+        <input type="hidden" name="Input.Token" value="@token" />
+
+        <ExpenseFields Input="Input!" Errors="errors" Categories="categories" Units="units" Owned="owned"
+                       FocusFirst="@(!errors.Any)"
+                       StartDate="@(previous is null ? JalaliDate.Today(Clock).ToString() : HandoverDate.Show(previous.Date))" />
+
+        <button type="submit" class="button primary">ذخیره</button>
+        <button type="submit" name="Input.Next" value="true" class="button secondary">ذخیره و ثبت بعدی</button>
+    </form>
+}
+
+@code {
+    private IReadOnlyList<Unit> units = [];
+    private IReadOnlyList<ExpenseCategory> categories = [];
+    private HashSet<int> owned = [];
+    private string token = "";
+    // The expense just saved with "save and next".
+    private ExpenseEntry? previous;
+    private string? previousCategory;
+    private ExpenseErrors errors = ExpenseErrors.None;
+
+    [SupplyParameterFromForm(FormName = "expense")]
+    private ExpenseInput? Input { get; set; }
+
+    /// <summary>The expense saved before this fresh form.</summary>
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // A sent form keeps its token; a fresh one gets its own.
+        var sent = Input is not null;
+        Input ??= new();
+        token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
+        units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
+        categories = Database.ExpenseCategories.OrderBy(category => category.Id).ToList();
+        owned = [.. Database.Holdings.Where(holding => holding.Until == null).Select(holding => holding.UnitId)];
+
+        if (!sent && int.TryParse(Saved, out var id))
+        {
+            previous = Database.Expenses.AsNoTracking().Include(expense => expense.Shares)
+                .SingleOrDefault(expense => expense.Id == id);
+            previousCategory = categories.SingleOrDefault(category => category.Id == previous?.CategoryId)?.Name;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (units.Count == 0)
+        {
+            return;
+        }
+
+        // Holds the write lock from here, so that a form sent twice at once is saved once.
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        var key = Guid.Parse(token);
+        var stored = await Database.Expenses.AsNoTracking().SingleOrDefaultAsync(expense => expense.Token == key);
+        if (stored is not null)
+        {
+            Leave(stored);
+            return;
+        }
+
+        var values = Input!.Read(categories, units, Clock);
+        errors = values.Errors;
+        if (errors.Any)
+        {
+            return;
+        }
+
+        var split = values.Unit is int unit
+            ? ExpenseSplit.OneUnit(values.Amount, unit)
+            : ExpenseSplit.Shared(
+                values.Amount, units.ToDictionary(u => u.Id, u => u.Weight), [.. units.Select(u => u.Id)]);
+        var expense = values.Entry(split, key);
+        Database.Expenses.Add(expense);
+        await Database.SaveChangesAsync();
+        await transaction.CommitAsync();
+        Leave(expense);
+    }
+
+    // A new address, so that reloading does not send the form again.
+    private void Leave(ExpenseEntry expense) => Navigation.NavigateTo(Input!.Next
+        ? $"{ExpenseText.New}?saved={expense.Id}"
+        : $"{ExpenseText.ListOf(JalaliDate.FromDateOnly(expense.Date).YearMonth)}&saved=true");
+}

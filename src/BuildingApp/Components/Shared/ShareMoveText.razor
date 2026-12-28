@@ -1,0 +1,15 @@
+@* The sentence of a confirmation about shares that move: docs/design/issue-12/notes.md. *@
+سهم هزینه‌های @Accounts واحد @Range از <bdi>@Move.Giver.Name</bdi>@Owner(Move.Giver) به <bdi>@Move.Receiver.Name</bdi>@Owner(Move.Receiver) می‌رود.
+
+@code {
+    [Parameter, EditorRequired]
+    public ShareMove Move { get; set; } = null!;
+
+    private string Accounts => string.Join(" و ", Move.Kinds.Select(ExpenseText.Kind));
+
+    private string Range => Move.Until is { } until
+        ? $"از {HandoverDate.Show(Move.From)} تا پیش از {HandoverDate.Show(until)}"
+        : $"از {HandoverDate.Show(Move.From)} به بعد";
+
+    private static string Owner(Mover mover) => mover.AsOwner ? " (مالک)" : "";
+}

@@ -41,7 +41,7 @@
             @foreach (var (value, word) in Themes)
             {
                 var active = value == theme;
-                <button type="submit" name="theme" value="@value" aria-pressed="@(active ? "true" : "false")"
+                <button type="submit" name="theme" value="@value" aria-pressed="@(active ? "true" : "false")" tabindex="0"
                         autofocus="@(active && Changed == AppearanceChanged)">
                     @if (active)
                     {

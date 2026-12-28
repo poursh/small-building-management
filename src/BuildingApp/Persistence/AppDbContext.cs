@@ -22,6 +22,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<OpeningBalance> OpeningBalances => Set<OpeningBalance>();
 
+    public DbSet<ExpenseEntry> Expenses => Set<ExpenseEntry>();
+
+    public DbSet<ExpenseShare> ExpenseShares => Set<ExpenseShare>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -40,7 +44,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         modelBuilder.Entity<Person>()
             .HasOne<IdentityUser>().WithOne().HasForeignKey<Person>(person => person.Id)
             .OnDelete(DeleteBehavior.Restrict);
-        // A table that refers to a holding (shares, payments, opening balances) must do so with
+        modelBuilder.Entity<ExpenseEntry>(expense =>
+        {
+            expense.HasOne<ExpenseCategory>().WithMany().HasForeignKey(e => e.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+            expense.HasIndex(e => e.Token).IsUnique();
+            // An expense is corrected once.
+            expense.HasOne<ExpenseEntry>().WithOne().HasForeignKey<ExpenseEntry>(e => e.ReplacesId)
+                .OnDelete(DeleteBehavior.Restrict);
+            expense.HasMany(e => e.Shares).WithOne().HasForeignKey(s => s.ExpenseId);
+        });
+        modelBuilder.Entity<ExpenseShare>(share =>
+        {
+            share.HasKey(s => new { s.ExpenseId, s.UnitId });
+            share.HasOne<Unit>().WithMany().HasForeignKey(s => s.UnitId).OnDelete(DeleteBehavior.Restrict);
+            share.Property(s => s.Weight).HasConversion(
+                weight => (long?)(weight * 100), hundredths => hundredths / 100m);
+        });
+        // A table that refers to a holding (payments, opening balances) must do so with
         // DeleteBehavior.Restrict, set explicitly: adding a tenant and correcting an entry can remove
         // a holding, and that must fail rather than take entries with it.
         modelBuilder.Entity<Holding>(holding =>
