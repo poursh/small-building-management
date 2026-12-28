@@ -34,6 +34,12 @@ public sealed class UnitHistory(IReadOnlyList<Holding> holdings)
         ? Owned(monthly.PersonId, until.AddDays(-1))
         : monthly.PersonId == Owner;
 
+    /// <summary>
+    /// Whether the period before runs on into the one after it: a tenancy that was handed straight
+    /// to the next tenant. One that ended with a departure stays ended, whatever happens later.
+    /// </summary>
+    public bool HandedOn(Holding previous) => !previous.TenantLeft && !EndedAsOwners(previous);
+
     /// <summary>A tenant who came, or one who left with nothing recorded since; null if neither.</summary>
     public LastChange? LastTenantChange()
     {
@@ -41,8 +47,10 @@ public sealed class UnitHistory(IReadOnlyList<Holding> holdings)
         if (monthly.PersonId != Owner)
         {
             var previous = Before(monthly);
-            // The owner's own period can be replaced from its first day; a tenancy is never emptied.
+            // The owner's own period can be replaced from its first day; a tenancy is never emptied,
+            // and nobody comes before the day the last tenant left.
             var earliest = previous is null ? Holding.BooksStart
+                : previous.TenantLeft ? previous.Until!.Value
                 : BeganAsOwners(previous) ? previous.From
                 : previous.From.AddDays(1);
             return new(monthly, previous, false, monthly.From, earliest);
@@ -61,7 +69,7 @@ public sealed class UnitHistory(IReadOnlyList<Holding> holdings)
     /// happened, which is an undo. A period of the owner's own does not count for the tenant.
     /// </summary>
     public string? PreviousHolder(LastChange change) => change.Previous is { } previous
-        && (previous.Kind == AccountKind.Project || !EndedAsOwners(previous))
+        && (previous.Kind == AccountKind.Project || HandedOn(previous))
             ? previous.PersonId
             : null;
 

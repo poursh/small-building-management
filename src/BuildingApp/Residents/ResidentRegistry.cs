@@ -113,6 +113,9 @@ public partial class ResidentRegistry(
         Allow(date, database.LastTakenDay(unit.Id, AccountKind.Monthly, ownerMovesIn: tenant is null),
             unchanged: monthly.PersonId == person);
         unit.IsEmpty = false;
+        // The tenant leaves and nobody comes.
+        var owner = Current(unit.Id, AccountKind.Project).PersonId;
+        monthly.TenantLeft = person == owner && monthly.PersonId != owner;
         await HandOverAsync([monthly], person, date);
     }
 

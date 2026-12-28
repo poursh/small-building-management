@@ -32,4 +32,10 @@ public class Holding
     /// Null while the holding is current.
     /// </summary>
     public DateOnly? Until { get; set; }
+
+    /// <summary>
+    /// The tenant left and the owner took the account back on <see cref="Until"/>. Kept here
+    /// because the owner's period has no days when the next tenant came on that same day.
+    /// </summary>
+    public bool TenantLeft { get; set; }
 }

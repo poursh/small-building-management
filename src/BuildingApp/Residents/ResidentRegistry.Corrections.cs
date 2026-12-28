@@ -51,7 +51,7 @@ public partial class ResidentRegistry
                 await GiveToOwnersAsync(unit.Id, date, change.Date);
             }
         }
-        else if (change.Previous is { } previous && !history.EndedAsOwners(previous))
+        else if (change.Previous is { } previous && history.HandedOn(previous))
         {
             previous.Until = date;
             change.Holding.From = date;
@@ -83,13 +83,14 @@ public partial class ResidentRegistry
             Trim([.. history.Monthly.Where(history.BeganAsOwners)], change.Date, null);
             await database.SaveChangesAsync();
             change.Holding.Until = null;
+            change.Holding.TenantLeft = false;
             unit.IsEmpty = false;
             await database.SaveChangesAsync();
             return;
         }
 
         var previous = change.Previous;
-        var tenant = previous is not null && !history.EndedAsOwners(previous);
+        var tenant = previous is not null && history.HandedOn(previous);
         database.Holdings.Remove(change.Holding);
         await database.SaveChangesAsync();
         if (tenant)
@@ -219,17 +220,18 @@ public partial class ResidentRegistry
     private async Task GiveAsync(int unit, string person, DateOnly from, DateOnly? until)
     {
         var history = Tracked(unit);
-        var before = history.Monthly.SingleOrDefault(holding =>
-            holding.PersonId == person && holding.Until == from && history.EndedAsOwners(holding));
+        var before = history.Monthly.SingleOrDefault(holding => holding.PersonId == person
+            && holding.Until == from && !holding.TenantLeft && history.EndedAsOwners(holding));
         // A former owner who stayed on as tenant keeps that period apart.
         var after = history.Monthly.SingleOrDefault(holding => holding.PersonId == person && holding.From == until
             && history.BeganAsOwners(holding) && history.EndedAsOwners(holding));
         if (before is not null && after is not null)
         {
-            var end = after.Until;
+            var (end, left) = (after.Until, after.TenantLeft);
             database.Holdings.Remove(after);
             await database.SaveChangesAsync();
             before.Until = end;
+            before.TenantLeft = left;
         }
         else if (before is not null)
         {

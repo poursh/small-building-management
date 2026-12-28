@@ -403,10 +403,11 @@ else if (unit is not null && change is not null)
         if (ownerSide)
         {
             returning = NameOf(previous!.PersonId);
-            var monthly = history.Current(AccountKind.Monthly).PersonId;
-            monthlyReturnsTo = monthly == recorded!.Id ? returning : null;
+            // One held since before the sale was rented then, and stays with that person.
+            var monthly = history.Current(AccountKind.Monthly);
+            monthlyReturnsTo = monthly.PersonId == recorded!.Id && monthly.From >= change.Date ? returning : null;
         }
-        else if (previous is not null && !history.EndedAsOwners(previous))
+        else if (previous is not null && history.HandedOn(previous))
         {
             returning = NameOf(previous.PersonId);
         }

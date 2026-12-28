@@ -361,6 +361,80 @@ public class CorrectionTests
         await world.AssertSignsIn(Tenant);
     }
 
+    // A tenant came on the very day the last one left: the owner's period in between has no days.
+    [Fact]
+    public async Task Undoing_a_tenant_who_came_on_the_day_of_a_departure_leaves_the_departure()
+    {
+        await using var world = await World.Create();
+        await world.LeaveAndCome("۱۴۰۵/۱۰/۰۱");
+
+        var confirm = await world.ReviewUndo("correct-tenant");
+        await world.Save("correct-tenant", confirm, "undo");
+
+        var shown = WebUtility.HtmlDecode(confirm);
+        Assert.Contains($"حساب ماهانه دوباره به نام <bdi>{OwnerName}</bdi> (مالک) است.", shown);
+        Assert.DoesNotContain("دوباره مستأجر", shown);
+        await world.AssertHoldings(
+            (Monthly, Tenant, Start, Day(10, 1)), (Monthly, Owner, Day(10, 1), null), (Project, Owner, Start, null));
+        Assert.Contains(WrongSignIn, await TestApp.Read(await TestApp.SignIn(world.App.Client(), Tenant, Pass)));
+    }
+
+    [Fact]
+    public async Task Moving_an_arrival_later_than_a_departure_does_not_lengthen_the_old_tenancy()
+    {
+        await using var world = await World.Create();
+        await world.LeaveAndCome("۱۴۰۵/۱۰/۰۱");
+
+        var early = WebUtility.HtmlDecode(await world.Review("correct-tenant", "۱۴۰۵/۰۹/۳۰", "", "", ""));
+        await world.Save("correct-tenant", await world.Review("correct-tenant", "۱۴۰۵/۱۰/۰۴", "", "", ""));
+
+        Assert.Contains("تاریخ باید ۱۴۰۵/۱۰/۰۱ یا پس از آن باشد.", early);
+        await world.AssertHoldings(
+            (Monthly, Tenant, Start, Day(10, 1)), (Monthly, Owner, Day(10, 1), Day(10, 4)),
+            (Monthly, Next, Day(10, 4), null), (Project, Owner, Start, null));
+    }
+
+    [Fact]
+    public async Task An_arrival_moved_back_to_the_day_of_a_departure_keeps_the_departure()
+    {
+        await using var world = await World.Create();
+        await world.LeaveAndCome("۱۴۰۵/۱۰/۰۴");
+
+        await world.Save("correct-tenant", await world.Review("correct-tenant", "۱۴۰۵/۱۰/۰۱", "", "", ""));
+        await world.Save("correct-tenant", await world.ReviewUndo("correct-tenant"), "undo");
+
+        await world.AssertHoldings(
+            (Monthly, Tenant, Start, Day(10, 1)), (Monthly, Owner, Day(10, 1), null), (Project, Owner, Start, null));
+    }
+
+    [Fact]
+    public async Task A_departure_that_was_undone_is_no_longer_one()
+    {
+        await using var world = await World.Create();
+        await world.AddTenant("۱۴۰۵/۰۹/۰۱", TenantName, Tenant);
+        await world.Change("change-tenant", "۱۴۰۵/۱۰/۰۱", "", "", "", noNew: true);
+        await world.Save("correct-tenant", await world.ReviewUndo("correct-tenant"), "undo");
+        await world.Change("change-tenant", "۱۴۰۵/۱۰/۰۱", NextName, Next, Pass);
+
+        await world.Save("correct-tenant", await world.ReviewUndo("correct-tenant"), "undo");
+
+        await world.AssertHoldings((Monthly, Tenant, Start, null), (Project, Owner, Start, null));
+    }
+
+    [Fact]
+    public async Task Undoing_a_sale_to_the_sitting_tenant_says_nothing_of_the_monthly_account()
+    {
+        await using var world = await World.Create();
+        await world.AddTenant("۱۴۰۵/۰۹/۰۱", TenantName, Tenant);
+        await world.Change("change-owner", "۱۴۰۵/۱۰/۰۱", TenantName, Tenant, "");
+
+        var confirm = await world.ReviewUndo("correct-owner");
+        await world.Save("correct-owner", confirm, "undo");
+
+        Assert.DoesNotContain("حساب ماهانه", WebUtility.HtmlDecode(confirm));
+        await world.AssertHoldings((Monthly, Tenant, Start, null), (Project, Owner, Start, null));
+    }
+
     [Fact]
     public async Task The_first_owner_has_no_date_and_no_undo()
     {
@@ -641,6 +715,14 @@ public class CorrectionTests
 
         public async Task AddTenant(string date, string name, string phone) =>
             await Save("tenant", await Review("tenant", date, name, phone, Pass));
+
+        // The first tenant leaves on 1 Dey, and the next one comes on the date given.
+        public async Task LeaveAndCome(string date)
+        {
+            await AddTenant("۱۴۰۵/۰۹/۰۱", TenantName, Tenant);
+            await Change("change-tenant", "۱۴۰۵/۱۰/۰۱", "", "", "", noNew: true);
+            await AddTenant(date, NextName, Next);
+        }
 
         public async Task SetEmpty()
         {
