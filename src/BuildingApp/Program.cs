@@ -1,4 +1,5 @@
 using BuildingApp;
+using BuildingApp.Attachments;
 using BuildingApp.Components;
 using BuildingApp.Persistence;
 using BuildingApp.Security;
@@ -15,6 +16,7 @@ if (isCommand)
 // Add services to the container.
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton<DataFolder>();
+builder.Services.AddSingleton<BillFiles>();
 builder.Services.AddDbContext<AppDbContext>((services, options) =>
     options.UseSqlite($"Data Source={services.GetRequiredService<DataFolder>().Database}"));
 builder.Services.AddSignIn();
@@ -44,11 +46,14 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseAuthentication();
 app.UseAuthorization();
+// Before the antiforgery check, which reads the form.
+app.UseOversizedBillAnswer();
 app.UseAntiforgery();
 app.UsePersianAntiforgeryRefusal();
 
 app.MapStaticAssets().AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
+app.MapBillDownload();
 app.MapRazorComponents<App>();
 
 app.Run();

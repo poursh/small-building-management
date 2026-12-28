@@ -25,7 +25,17 @@ public class AccessTests
         ["/account/password"] = (Ok, Ok, Ok),
         ["/manager"] = (Refused, Ok, Ok),
         ["/manager/expenses"] = (Refused, Ok, Ok),
+        ["/manager/expenses/new"] = (Refused, Ok, Ok),
+        ["/manager/expenses/{Id:int}"] = (Refused, Ok, Ok),
+        // The seeded expense has no bill; BillTests has the page with one.
+        ["/manager/expenses/{Id:int}/bill"] = (Refused, HttpStatusCode.NotFound, HttpStatusCode.NotFound),
+        ["/manager/expenses/{Id:int}/cancel"] = (Refused, Ok, Ok),
+        ["/manager/expenses/{Id:int}/correct"] = (Refused, Ok, Ok),
         ["/manager/payments"] = (Refused, Ok, Ok),
+        ["/manager/payments/new"] = (Refused, Ok, Ok),
+        ["/manager/payments/{Id:int}"] = (Refused, Ok, Ok),
+        ["/manager/payments/{Id:int}/cancel"] = (Refused, Ok, Ok),
+        ["/manager/payments/{Id:int}/correct"] = (Refused, Ok, Ok),
         ["/manager/units"] = (Refused, Ok, Ok),
         ["/manager/units/new"] = (Refused, Ok, Ok),
         ["/manager/units/{Id:int}"] = (Refused, Ok, Ok),
@@ -166,7 +176,8 @@ public class AccessTests
         Assert.Equal(["/Error", "/not-found", "/sign-in"], openPages.Order(StringComparer.Ordinal));
     }
 
-    // Unit 1 has an owner, unit 2 has none, so that every page has something to show.
+    // Unit 1 has an owner, unit 2 has none, and there is one expense and one payment, so that every page has
+    // something to show.
     private static string Asked(string pattern) => pattern
         .Replace("{Id:int}", pattern.EndsWith("/owner") ? "2" : "1")
         .Replace("{PersonId}", Sample);
@@ -184,6 +195,17 @@ public class AccessTests
             database.Holdings.Add(new Holding { UnitId = 1, Kind = kind, PersonId = Sample, From = Holding.BooksStart });
         }
 
+        database.Expenses.Add(new ExpenseEntry
+        {
+            CategoryId = 1, Date = Holding.BooksStart, Token = Guid.NewGuid(),
+            Shares = [new ExpenseShare { UnitId = 1, Amount = 1000 }],
+        });
+        await database.SaveChangesAsync();
+        database.Payments.Add(new PaymentEntry
+        {
+            UnitId = 1, HoldingId = database.Holdings.First().Id, Date = Holding.BooksStart, Amount = 1000,
+            Token = Guid.NewGuid(),
+        });
         await database.SaveChangesAsync();
     }
 
