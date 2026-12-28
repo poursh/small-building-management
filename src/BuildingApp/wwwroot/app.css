@@ -276,3 +276,47 @@ input {
     .sign-in form {
         text-align: right;
     }
+
+.list {
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+    .list li + li {
+        margin-top: 0.5rem;
+    }
+
+.list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 3.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--divider);
+    border-radius: 0.75rem;
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+}
+
+    .list-row > span {
+        min-width: 0;
+    }
+
+    .list-row .detail {
+        display: block;
+        color: var(--muted);
+        font-size: 0.75rem;
+    }
+
+    .list-row .action {
+        flex: none;
+        color: var(--primary);
+    }
+
+/* A second form on a page, set apart from the first. */
+form + form {
+    margin-top: 2rem;
+}

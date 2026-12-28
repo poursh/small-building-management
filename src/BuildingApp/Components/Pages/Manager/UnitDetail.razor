@@ -1,0 +1,138 @@
+@page "/manager/units/{Id:int}"
+@using BuildingApp.Persistence
+@inject AppDbContext Database
+@inject NavigationManager Navigation
+
+@if (unit is not null)
+{
+    <PageHeader Title="@UnitText.Name(unit.Number)" Back="/manager/units" />
+
+    @if (!submitted && Saved == "weight")
+    {
+        <div class="alert success" role="status">✓ وزن ذخیره شد.</div>
+    }
+    @if (!submitted && Saved == "number")
+    {
+        <div class="alert success" role="status">✓ شماره ذخیره شد.</div>
+    }
+    @if (weightError is not null)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>وزن ذخیره نشد.</div>
+    }
+    @if (numberError is not null)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>شماره ذخیره نشد.</div>
+    }
+
+    <form method="post" @formname="unit-weight" @onsubmit="SaveWeightAsync" novalidate>
+        <AntiforgeryToken />
+
+        <TextField Id="weight" Name="Input.Weight" Label="@UnitText.Weights" InputMode="decimal"
+                   Value="@(weightSubmitted ? Input!.Weight : UnitWeight.Format(unit.Weight))"
+                   Help="تغییر وزن، ماه‌های گذشته را عوض نمی‌کند." Error="@weightError" />
+
+        <button type="submit" class="button primary">ذخیره وزن</button>
+    </form>
+
+    <form method="post" @formname="unit-number" @onsubmit="SaveNumberAsync" novalidate>
+        <AntiforgeryToken />
+
+        <TextField Id="number" Name="Rename.Number" Label="@UnitText.Numbers"
+                   Value="@(numberSubmitted ? Rename!.Number : Digits.ToPersian(unit.Number))"
+                   Error="@numberError" />
+
+        <button type="submit" class="button secondary">ذخیره شماره</button>
+    </form>
+}
+
+@code {
+    private Unit? unit;
+    private bool weightSubmitted;
+    private bool numberSubmitted;
+    private string? weightError;
+    private string? numberError;
+
+    private bool submitted => weightSubmitted || numberSubmitted;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "unit-weight")]
+    private WeightFields? Input { get; set; }
+
+    [SupplyParameterFromForm(FormName = "unit-number")]
+    private NumberFields? Rename { get; set; }
+
+    /// <summary>Set on the address the page sends to after a change.</summary>
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        Rename ??= new();
+        unit = Database.Units.Find(Id);
+        if (unit is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    private async Task SaveWeightAsync()
+    {
+        if (unit is null)
+        {
+            return;
+        }
+
+        weightSubmitted = true;
+        weightError = UnitText.WeightError(UnitWeight.Read(Input!.Weight, out var weight));
+        if (weightError is null)
+        {
+            unit.Weight = weight;
+            await Database.SaveChangesAsync();
+            SavedNow("weight");
+        }
+    }
+
+    private async Task SaveNumberAsync()
+    {
+        if (unit is null)
+        {
+            return;
+        }
+
+        numberSubmitted = true;
+        var number = UnitNumber.Normalize(Rename!.Number);
+        numberError = UnitText.NumberError(number)
+            ?? (Database.Units.IsTaken(number, except: unit.Id) ? UnitText.Taken(number) : null);
+        if (numberError is not null)
+        {
+            return;
+        }
+
+        var before = unit.Number;
+        unit.Number = number;
+        if (await Database.TrySaveUnitAsync())
+        {
+            SavedNow("number");
+            return;
+        }
+
+        unit.Number = before;
+        numberError = UnitText.Taken(number);
+    }
+
+    // A new address, so that reloading does not send the form again.
+    private void SavedNow(string what) => Navigation.NavigateTo($"/manager/units/{Id}?saved={what}");
+
+    private sealed class WeightFields
+    {
+        public string? Weight { get; set; }
+    }
+
+    private sealed class NumberFields
+    {
+        public string? Number { get; set; }
+    }
+}

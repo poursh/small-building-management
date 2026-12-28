@@ -24,6 +24,8 @@ public class AccessTests
         ["/manager/expenses"] = (Refused, Ok, Ok),
         ["/manager/payments"] = (Refused, Ok, Ok),
         ["/manager/units"] = (Refused, Ok, Ok),
+        ["/manager/units/new"] = (Refused, Ok, Ok),
+        ["/manager/units/{Id:int}"] = (Refused, Ok, Ok),
         ["/manager/settings"] = (Refused, Ok, Ok),
         ["/not-found"] = (Ok, Ok, Ok),
         ["/Error"] = (Ok, Ok, Ok),
@@ -37,7 +39,7 @@ public class AccessTests
     {
         await using var app = new TestApp();
 
-        var response = await app.Client().GetAsync(address);
+        var response = await app.Client().GetAsync(Asked(address));
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.StartsWith("/sign-in", TestApp.PathOf(response.Headers.Location));
@@ -146,12 +148,16 @@ public class AccessTests
         Assert.Equal(["/Error", "/not-found", "/sign-in"], openPages.Order(StringComparer.Ordinal));
     }
 
+    private static string Asked(string pattern) => pattern.Replace("{Id:int}", "1");
+
     private static async Task Gets(string visitor, string address, HttpStatusCode expected)
     {
         await using var app = new TestApp();
         var client = visitor == SignedOut ? app.Client() : await app.SignedIn(visitor);
+        // The first unit, so that the page of one unit has a unit to show.
+        await UnitScreenTests.Seed(app, ("1", 1m));
 
-        var response = await client.GetAsync(address);
+        var response = await client.GetAsync(Asked(address));
 
         Assert.Equal(expected, response.StatusCode);
     }

@@ -1,0 +1,357 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using BuildingApp.Persistence;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BuildingApp.Tests;
+
+// The units of the building: docs/design/issue-22/notes.md, "units and people". All data is invented.
+public class UnitScreenTests
+{
+    private const string List = "/manager/units";
+    private const string New = "/manager/units/new";
+    private const string Summary = "ذخیره نشد. موارد زیر را درست کنید.";
+    private const string WeightSummary = "وزن ذخیره نشد.";
+    private const string NumberSummary = "شماره ذخیره نشد.";
+    private const string NotPositive = "وزن باید بیشتر از صفر باشد.";
+    private const string TooPrecise = "حداکثر دو رقم اعشار.";
+
+    [Fact]
+    public async Task The_empty_list_has_the_approved_words_and_one_way_to_add()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+
+        var html = await Page(client, List);
+
+        Assert.Contains("<h1>واحدها و ساکنان</h1>", html);
+        Assert.Contains("هنوز واحدی تعریف نشده", html);
+        Assert.Contains("واحد اول را با شماره، وزن و مالک اضافه کنید.", html);
+        Assert.Single(Regex.Matches(html, ">افزودن واحد</a>"));
+        Assert.Contains($"href=\"{New}\"", html);
+    }
+
+    [Fact]
+    public async Task The_new_unit_form_is_the_approved_one_with_weight_one()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+
+        var html = await Page(client, New);
+
+        Assert.Contains("<h1>واحد تازه</h1>", html);
+        Assert.Contains($"<a href=\"{List}\">→ بازگشت</a>", html);
+        Assert.Contains(">شماره واحد</label>", html);
+        Assert.Contains(">وزن سهم</label>", html);
+        Assert.Equal("۱", ValueOf(html, "Input.Weight"));
+        Assert.Contains("عدد مثبت، تا دو رقم اعشار", html);
+        Assert.Contains(">ذخیره واحد</button>", html);
+        Assert.DoesNotContain("aria-invalid", html);
+    }
+
+    [Fact]
+    public async Task An_added_unit_has_weight_one_and_is_listed()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+
+        var response = await Add(client, "۳", "۱");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var unit = Assert.Single(await Units(app));
+        Assert.Equal(("3", 1m), (unit.Number, unit.Weight));
+        var html = await Page(client, TestApp.PathOf(response.Headers.Location));
+        Assert.Contains("✓ واحد ذخیره شد.", html);
+        Assert.Contains("واحد ۳", html);
+        Assert.Contains("وزن ۱", html);
+        Assert.Contains("ویرایش ‹", html);
+        Assert.Contains($"href=\"/manager/units/{unit.Id}\"", html);
+        Assert.Contains(">افزودن واحد</a>", html);
+        Assert.DoesNotContain("هنوز واحدی تعریف نشده", html);
+    }
+
+    [Fact]
+    public async Task The_list_shows_every_unit_with_its_weight_in_unit_order()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("مغازه", 2m), ("10", 0.25m), ("2", 1.5m));
+
+        var html = await Page(client, List);
+
+        var places = new[] { "واحد ۲<", "وزن ۱٫۵<", "واحد ۱۰<", "وزن ۰٫۲۵<", "واحد مغازه<", "وزن ۲<" }
+            .Select(text => html.IndexOf(text, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, places);
+        Assert.Equal(places.Order(), places);
+    }
+
+    [Theory]
+    [InlineData("", "۱", "شماره واحد را وارد کنید.")]
+    [InlineData("123456789012345678901", "۱", "شماره واحد حداکثر ۲۰ نویسه است.")]
+    [InlineData("۳", "۱", "واحد ۳ قبلاً ثبت شده است.")]
+    [InlineData("٠٣", "۱", "واحد ۳ قبلاً ثبت شده است.")]
+    [InlineData("۴", "", "وزن را وارد کنید.")]
+    [InlineData("۴", "یک", "وزن را با رقم بنویسید.")]
+    [InlineData("۴", "۰", NotPositive)]
+    [InlineData("۴", "-۲", NotPositive)]
+    [InlineData("۴", "۱٫۲۵۵", TooPrecise)]
+    [InlineData("۴", "10000", "وزن حداکثر ۹٬۹۹۹٫۹۹ است.")]
+    public async Task A_wrong_new_unit_is_not_saved_and_the_typed_text_stays(string number, string weight, string message)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("3", 1m));
+
+        var response = await Add(client, number, weight);
+
+        var html = await TestApp.Read(response);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(Summary, html);
+        Assert.Contains(message, html);
+        Assert.Contains("aria-invalid=\"true\"", html);
+        Assert.Equal(number, ValueOf(html, "Input.Number"));
+        Assert.Equal(weight, ValueOf(html, "Input.Weight"));
+        Assert.Single(await Units(app));
+    }
+
+    [Fact]
+    public async Task The_database_itself_refuses_a_second_unit_with_the_same_number()
+    {
+        await using var app = new TestApp();
+        await Seed(app, ("A1", 1m));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => Seed(app, ("a1", 1m)));
+    }
+
+    [Theory]
+    [InlineData("۰٫۱", 10)]
+    [InlineData("۲٫۳۵", 235)]
+    [InlineData("١.1", 110)]
+    [InlineData("9999.99", 999999)]
+    public async Task A_weight_is_stored_without_floating_point(string typed, long hundredths)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("3", 1m));
+        var id = (await Units(app))[0].Id;
+
+        var response = await ChangeWeight(client, id, typed);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        await using var database = new SqliteConnection(
+            $"Data Source={Path.Combine(app.DataFolder, "building.db")};Pooling=False");
+        await database.OpenAsync();
+        var command = database.CreateCommand();
+        command.CommandText = "SELECT typeof(Weight), Weight FROM Units";
+        await using var row = await command.ExecuteReaderAsync();
+        Assert.True(await row.ReadAsync());
+        Assert.Equal(("integer", hundredths), (row.GetString(0), row.GetInt64(1)));
+        Assert.Equal(hundredths / 100m, (await Units(app))[0].Weight);
+        Assert.Contains("✓ وزن ذخیره شد.", await Page(client, TestApp.PathOf(response.Headers.Location)));
+    }
+
+    [Fact]
+    public async Task The_unit_page_shows_the_stored_number_and_weight()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("3", 1.5m));
+        var id = (await Units(app))[0].Id;
+
+        var html = await Page(client, $"{List}/{id}");
+
+        Assert.Contains("<h1>واحد ۳</h1>", html);
+        Assert.Contains($"<a href=\"{List}\">→ بازگشت</a>", html);
+        Assert.Contains(">وزن سهم</label>", html);
+        Assert.Equal("۱٫۵", ValueOf(html, "Input.Weight"));
+        Assert.Contains("تغییر وزن، ماه‌های گذشته را عوض نمی‌کند.", html);
+        Assert.Contains(">ذخیره وزن</button>", html);
+        Assert.Contains(">شماره واحد</label>", html);
+        Assert.Equal("۳", ValueOf(html, "Rename.Number"));
+        Assert.Contains(">ذخیره شماره</button>", html);
+        Assert.DoesNotContain("aria-invalid", html);
+        Assert.DoesNotContain("حذف", html);
+    }
+
+    [Theory]
+    [InlineData("", "وزن را وارد کنید.")]
+    [InlineData("۰", NotPositive)]
+    [InlineData("۱٫۲۵۵", TooPrecise)]
+    public async Task A_wrong_weight_changes_nothing(string weight, string message)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("3", 1.5m));
+        var id = (await Units(app))[0].Id;
+
+        var response = await ChangeWeight(client, id, weight);
+
+        var html = await TestApp.Read(response);
+        Assert.Contains(WeightSummary, html);
+        Assert.Contains(message, html);
+        Assert.DoesNotContain(NumberSummary, html);
+        Assert.Equal(weight, ValueOf(html, "Input.Weight"));
+        Assert.Equal("۳", ValueOf(html, "Rename.Number"));
+        Assert.Equal(1.5m, (await Units(app))[0].Weight);
+    }
+
+    [Theory]
+    [InlineData("۳۰", "30")]
+    [InlineData("مغازه", "مغازه")]
+    [InlineData("۳", "3")] // Saving its own number again is not a second unit.
+    public async Task A_unit_can_be_renumbered_and_keeps_its_identity_and_weight(string typed, string stored)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("3", 1.5m));
+        var id = (await Units(app))[0].Id;
+
+        var response = await Rename(client, id, typed);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var unit = Assert.Single(await Units(app));
+        Assert.Equal((id, stored, 1.5m), (unit.Id, unit.Number, unit.Weight));
+        Assert.Contains("✓ شماره ذخیره شد.", await Page(client, TestApp.PathOf(response.Headers.Location)));
+    }
+
+    [Theory]
+    [InlineData("", "شماره واحد را وارد کنید.")]
+    [InlineData("۴", "واحد ۴ قبلاً ثبت شده است.")]
+    public async Task A_wrong_number_changes_nothing(string number, string message)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("3", 1.5m), ("4", 1m));
+        var id = (await Units(app)).Single(unit => unit.Number == "3").Id;
+
+        var response = await Rename(client, id, number);
+
+        var html = await TestApp.Read(response);
+        Assert.Contains(NumberSummary, html);
+        Assert.Contains(message, html);
+        Assert.DoesNotContain(WeightSummary, html);
+        Assert.Contains("<h1>واحد ۳</h1>", html);
+        Assert.Equal(number, ValueOf(html, "Rename.Number"));
+        Assert.Equal("۱٫۵", ValueOf(html, "Input.Weight"));
+        Assert.Equal(["3", "4"], (await Units(app)).Select(unit => unit.Number).Order());
+    }
+
+    [Fact]
+    public async Task An_unknown_unit_is_not_found()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+
+        var response = await client.GetAsync($"{List}/999");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("صفحه پیدا نشد", await TestApp.Read(response));
+    }
+
+    [Theory]
+    [InlineData(TestApp.Resident, HttpStatusCode.Forbidden)]
+    [InlineData("", HttpStatusCode.Redirect)]
+    public async Task Only_the_manager_can_submit_the_forms(string visitor, HttpStatusCode expected)
+    {
+        await using var app = new TestApp();
+        var client = visitor == "" ? app.Client() : await app.SignedIn(visitor);
+        await Seed(app, ("3", 1m));
+        var id = (await Units(app))[0].Id;
+        // A valid token of the visitor's own, so that only the access rule stands in the way.
+        var source = await client.GetStringAsync(visitor == "" ? "/sign-in" : "/account/password");
+
+        foreach (var (address, form, fields) in new[]
+        {
+            (New, "new-unit", new Dictionary<string, string> { ["Input.Number"] = "4", ["Input.Weight"] = "1" }),
+            ($"{List}/{id}", "unit-weight", new Dictionary<string, string> { ["Input.Weight"] = "2" }),
+            ($"{List}/{id}", "unit-number", new Dictionary<string, string> { ["Rename.Number"] = "4" }),
+        })
+        {
+            var token = Regex.Match(source, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+            fields["__RequestVerificationToken"] = token;
+            fields["_handler"] = form;
+
+            var response = await client.PostAsync(address, new FormUrlEncodedContent(fields));
+
+            Assert.Equal(expected, response.StatusCode);
+        }
+
+        var unit = Assert.Single(await Units(app));
+        Assert.Equal(("3", 1m), (unit.Number, unit.Weight));
+    }
+
+    [Theory]
+    [InlineData(New)]
+    [InlineData("/manager/units/1")]
+    public async Task A_post_without_the_antiforgery_token_changes_nothing(string address)
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Seed(app, ("3", 1m));
+
+        var response = await client.PostAsync(address, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["_handler"] = address == New ? "new-unit" : "unit-weight",
+            ["Input.Number"] = "4",
+            ["Input.Weight"] = "2",
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var unit = Assert.Single(await Units(app));
+        Assert.Equal(("3", 1m), (unit.Number, unit.Weight));
+    }
+
+    private static Task<HttpResponseMessage> Add(HttpClient client, string number, string weight) =>
+        TestApp.Submit(client, New, new() { ["Input.Number"] = number, ["Input.Weight"] = weight });
+
+    private static Task<HttpResponseMessage> ChangeWeight(HttpClient client, int id, string weight) =>
+        SubmitForm(client, $"{List}/{id}", "unit-weight", "Input.Weight", weight);
+
+    private static Task<HttpResponseMessage> Rename(HttpClient client, int id, string number) =>
+        SubmitForm(client, $"{List}/{id}", "unit-number", "Rename.Number", number);
+
+    // The unit page has two forms; the hidden fields of one of them are posted.
+    private static async Task<HttpResponseMessage> SubmitForm(
+        HttpClient client, string address, string name, string field, string value)
+    {
+        var page = await client.GetStringAsync(address);
+        var form = Regex.Matches(page, "<form.*?</form>", RegexOptions.Singleline)
+            .Select(match => match.Value)
+            .Single(html => html.Contains($"name=\"{field}\""));
+        Assert.Contains($"value=\"{name}\"", form);
+        return await TestApp.Post(client, address, form, new() { [field] = value });
+    }
+
+    private static async Task<string> Page(HttpClient client, string address)
+    {
+        var response = await client.GetAsync(address);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await TestApp.Read(response);
+    }
+
+    private static string ValueOf(string html, string name)
+    {
+        var input = Regex.Match(html, $"<input[^>]*name=\"{Regex.Escape(name)}\"[^>]*>").Value;
+        Assert.NotEqual("", input);
+        return Regex.Match(input, " value=\"([^\"]*)\"").Groups[1].Value;
+    }
+
+    internal static async Task Seed(TestApp app, params (string Number, decimal Weight)[] units)
+    {
+        using var scope = app.Factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        foreach (var (number, weight) in units)
+        {
+            database.Units.Add(new Unit { Number = number, Weight = weight });
+            await database.SaveChangesAsync();
+        }
+    }
+
+    private static async Task<List<Unit>> Units(TestApp app)
+    {
+        using var scope = app.Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Units.ToListAsync();
+    }
+}
