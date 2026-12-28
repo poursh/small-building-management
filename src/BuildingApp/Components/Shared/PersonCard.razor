@@ -14,11 +14,16 @@
             <dd>@HandoverDate.Show(since)</dd>
         </div>
     }
+    @ChildContent
 </dl>
 
 @code {
     [Parameter, EditorRequired]
     public Resident Person { get; set; } = null!;
+
+    /// <summary>Further rows, such as balances.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
 
     /// <summary>The first day of a tenancy.</summary>
     [Parameter]

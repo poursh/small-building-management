@@ -25,8 +25,11 @@ public static class ShareMoves
     /// </summary>
     /// <param name="tenantChange">Whether the change is of the tenant, not of the owner.</param>
     /// <param name="first">A part of the change that moves shares without their being named.</param>
+    /// <param name="look">Looks at the records as the change would leave them.</param>
+    /// <exception cref="PaymentBlockedException">The change would remove a period with a payment.</exception>
     public static async Task<IReadOnlyList<ShareMove>> MovesOfAsync(
-        this AppDbContext database, int unit, bool tenantChange, Func<Task> change, Func<Task>? first = null)
+        this AppDbContext database, int unit, bool tenantChange, Func<Task> change, Func<Task>? first = null,
+        Action? look = null)
     {
         var charged = (
             from share in database.ExpenseShares
@@ -35,7 +38,9 @@ public static class ShareMoves
             select new { expense.Kind, expense.Date })
             .ToList()
             .ToLookup(expense => expense.Kind, expense => expense.Date);
-        if (charged.Count == 0)
+        // With a payment the change is tried even without shares: it may be refused.
+        if (charged.Count == 0 && look is null
+            && !database.Payments.Any(payment => payment.UnitId == unit && payment.CancelledOn == null))
         {
             return [];
         }
@@ -53,6 +58,7 @@ public static class ShareMoves
             var before = database.Holdings.AsNoTracking().Where(holding => holding.UnitId == unit).ToList();
             await change();
             var after = database.Holdings.AsNoTracking().Where(holding => holding.UnitId == unit).ToList();
+            look?.Invoke();
 
             var (old, changed) = (new UnitHistory(before), new UnitHistory(after));
             var moves = Enum.GetValues<AccountKind>().SelectMany(kind =>

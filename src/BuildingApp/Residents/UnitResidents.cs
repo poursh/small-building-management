@@ -19,7 +19,8 @@ public sealed record UnitResidents(Resident? Owner, Resident? Tenant)
 }
 
 /// <summary>Someone who held an account of a unit and holds none of it now.</summary>
-public sealed record FormerHolder(string Name, bool Owner, DateOnly Until);
+public sealed record FormerHolder(
+    string Person, string Name, bool Owner, DateOnly Until, IReadOnlyList<AccountKind> Accounts);
 
 /// <summary>A unit a person holds an account of, and as what.</summary>
 public sealed record HeldUnit(int Id, string Number, bool Owner);
@@ -73,7 +74,13 @@ public static class ResidentQueries
                     && (holding.Kind == AccountKind.Project || !owned.Any(ownership => ownership.Id == holding.Id
                         && holding.From < (ownership.Until ?? DateOnly.MaxValue) && ownership.From < holding.Until)))
                 .Select(holding => new FormerHolder(
-                    holding.Name, holding.Kind == AccountKind.Project, holding.Until!.Value))
+                    holding.Id, holding.Name, holding.Kind == AccountKind.Project, holding.Until!.Value,
+                    // A former owner may have held the monthly account as well.
+                    holding.Kind == AccountKind.Monthly ? [AccountKind.Monthly]
+                        : holdings.Any(monthly => monthly.Kind == AccountKind.Monthly && monthly.Id == holding.Id
+                            && monthly.From < holding.Until
+                            && holding.From < (monthly.Until ?? DateOnly.MaxValue))
+                            ? [AccountKind.Monthly, AccountKind.Project] : [AccountKind.Project]))
                 .OrderByDescending(former => former.Until)
         ];
     }

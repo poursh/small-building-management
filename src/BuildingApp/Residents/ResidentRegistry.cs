@@ -212,7 +212,7 @@ public partial class ResidentRegistry(
         {
             if (holding.From == date)
             {
-                database.Holdings.Remove(holding);
+                Remove(holding);
             }
             else
             {
