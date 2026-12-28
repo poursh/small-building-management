@@ -1,0 +1,78 @@
+@page "/manager/payments/{Id:int}/cancel"
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+@if (line is not null)
+{
+    <PageHeader Title="لغو پرداخت" Back="@PaymentText.Detail(Id)" />
+
+    <div class="alert warning">
+        <p>این پرداخت لغو شود؟ مانده واحد دوباره حساب می‌شود و مبلغ آن از صندوق کم می‌شود.</p>
+        <p>ردیف حذف نمی‌شود و برای شما دیده می‌شود. لغو برگشت‌پذیر نیست.</p>
+    </div>
+
+    <section class="card consequences" aria-labelledby="payer">
+        <h2 id="payer">@line.Unit · <bdi>@line.Name</bdi> (@PaymentText.Role(line.Owner))</h2>
+        <dl class="facts">
+            <div>
+                <dt>مبلغ</dt>
+                <dd>@ExpenseText.Amount(line.Payment.Amount)</dd>
+            </div>
+            <div>
+                <dt>تاریخ</dt>
+                <dd>@HandoverDate.Show(line.Payment.Date)</dd>
+            </div>
+            <div>
+                <dt>حساب</dt>
+                <dd>@ExpenseText.Kind(line.Payment.Kind)</dd>
+            </div>
+        </dl>
+    </section>
+
+    <form method="post" @formname="cancel" @onsubmit="CancelAsync">
+        <AntiforgeryToken />
+        <input type="hidden" name="Input.Confirmed" value="true" />
+        <button type="submit" class="button danger">بله، لغو شود</button>
+        <a class="button secondary" href="@PaymentText.Detail(Id)">انصراف</a>
+    </form>
+}
+
+@code {
+    private PaymentLine? line;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm(Name = "Input.Confirmed", FormName = "cancel")]
+    private string? Confirmed { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Database.Payments.AsNoTracking().SingleOrDefault(p => p.Id == Id) is not { } payment)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        // A sent form is answered where it is saved.
+        if (Confirmed is null && payment.CancelledOn is not null)
+        {
+            Navigation.NavigateTo(PaymentText.Detail(Id));
+        }
+
+        line = Database.Named([payment])[0];
+    }
+
+    private async Task CancelAsync()
+    {
+        var today = JalaliDate.Today(Clock).ToDateOnly();
+        await Database.Payments.Where(p => p.Id == Id && p.CancelledOn == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.CancelledOn, today));
+        // A corrected payment was cancelled by its correction, not here.
+        var corrected = await Database.Payments.AnyAsync(p => p.ReplacesId == Id);
+        Navigation.NavigateTo(corrected ? PaymentText.Detail(Id) : $"{PaymentText.Detail(Id)}?done=cancelled");
+    }
+}

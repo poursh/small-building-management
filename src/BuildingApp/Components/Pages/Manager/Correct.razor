@@ -118,7 +118,15 @@ else if (unit is not null && change is not null)
     }
     else
     {
-        @if (undoRefused)
+        @if (undoBlocked is not null)
+        {
+            <div class="alert error" role="alert" tabindex="-1" autofocus>
+                <p>برگرداندن ممکن نیست.</p>
+                <p>برای حساب @ExpenseText.Kind(undoBlocked.Kind) @UnitText.Name(unit.Number) به نام <bdi>@blockedName</bdi> پرداخت ثبت شده است. اول آن پرداخت را لغو کنید، سپس دوباره برگردانید.</p>
+            </div>
+            <PaymentBlockedLink Blocked="undoBlocked" />
+        }
+        else if (undoRefused)
         {
             <div class="alert error" role="alert" tabindex="-1" autofocus>
                 <p>برگرداندن ممکن نیست.</p>
@@ -179,6 +187,10 @@ else if (unit is not null && change is not null)
                 <TextField Id="date" Name="Input.Date" Direction="ltr" InputMode="numeric"
                            Label="@(change.Departure ? "تاریخ تحویل درست" : ownerSide ? "تاریخ انتقال" : "تاریخ تحویل")"
                            Value="@(Input!.Date ?? HandoverDate.Show(change.Date))" Error="@dateError" />
+                @if (blocked is not null)
+                {
+                    <PaymentBlockedLink Blocked="blocked" />
+                }
             }
 
             @if (!change.Departure)
@@ -221,6 +233,10 @@ else if (unit is not null && change is not null)
     private bool confirmingUndo;
     private bool nothingChanged;
     private bool undoRefused;
+    // A payment on a period that the date, or the undo, would remove.
+    private PaymentBlockedException? blocked;
+    private PaymentBlockedException? undoBlocked;
+    private string? blockedName;
     private bool losesAccess;
     private string? returning;
     private string? monthlyReturnsTo;
@@ -353,21 +369,46 @@ else if (unit is not null && change is not null)
 
         if (!saving)
         {
-            confirming = true;
             secret = candidate is null ? null : Confirmations.Protect(candidate.Password);
             losesAccess = !HoldsAnotherPart(recorded!.Id);
-            // A wrong person is put right first: only what the date moves is named, with the right one.
-            moves = await Database.MovesOfAsync(Id, tenantChange: !ownerSide,
-                change: () => day == change.Date ? Task.CompletedTask : ApplyAsync(null, day),
-                first: candidate is null ? null
-                    : async () => await ApplyAsync(await Registry.SaveAsync(candidate), change.Date));
+            try
+            {
+                // A wrong person is put right first: only what the date moves is named, with the right one.
+                moves = await Database.MovesOfAsync(Id, tenantChange: !ownerSide,
+                    change: () => day == change.Date ? Task.CompletedTask : ApplyAsync(null, day),
+                    first: candidate is null ? null
+                        : async () => await ApplyAsync(await Registry.SaveAsync(candidate), change.Date));
+                confirming = true;
+            }
+            catch (PaymentBlockedException refused)
+            {
+                Refuse(refused);
+            }
+
             return;
         }
 
-        await ApplyAsync(candidate is null ? null : await Registry.SaveAsync(candidate), day);
+        try
+        {
+            await ApplyAsync(candidate is null ? null : await Registry.SaveAsync(candidate), day);
+        }
+        catch (PaymentBlockedException refused)
+        {
+            await transaction.RollbackAsync();
+            Database.ChangeTracker.Clear();
+            Refuse(refused);
+            return;
+        }
+
         Confirmations.Saved(Input.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo($"/manager/units/{Id}?saved=correction");
+    }
+
+    private void Refuse(PaymentBlockedException refused)
+    {
+        blocked = refused;
+        dateError = PaymentText.DateRefused(Database.PayerName(refused), refused, day);
     }
 
     private Task ApplyAsync(string? person, DateOnly date) => ownerSide
@@ -399,14 +440,27 @@ else if (unit is not null && change is not null)
             return;
         }
 
-        if (!saving)
+        try
         {
-            DescribeUndo();
-            moves = await Database.MovesOfAsync(Id, tenantChange: !ownerSide, UndoChangeAsync);
+            if (!saving)
+            {
+                DescribeUndo();
+                moves = await Database.MovesOfAsync(Id, tenantChange: !ownerSide, UndoChangeAsync);
+                return;
+            }
+
+            await UndoChangeAsync();
+        }
+        catch (PaymentBlockedException refused)
+        {
+            await transaction.RollbackAsync();
+            Database.ChangeTracker.Clear();
+            confirmingUndo = false;
+            undoBlocked = refused;
+            blockedName = Database.PayerName(refused);
             return;
         }
 
-        await UndoChangeAsync();
         Confirmations.Saved(Undo.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo($"/manager/units/{Id}?saved=undo");

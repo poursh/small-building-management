@@ -1,0 +1,21 @@
+@* docs/design/issue-15/notes.md, "Balances on the change-of-holder screens". *@
+<section class="card consequences" aria-labelledby="@Heading">
+    <h2 id="@Heading">مانده @ExpenseText.Kind(After.Kind) پس از ثبت</h2>
+    <dl class="facts">
+        <div>
+            <dt><bdi>@After.Giver</bdi></dt>
+            <BalanceCell Amount="After.GiverBalance" />
+        </div>
+        <div>
+            <dt><bdi>@After.Receiver</bdi></dt>
+            <BalanceCell Amount="After.ReceiverBalance" />
+        </div>
+    </dl>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public BalancesAfter After { get; set; } = null!;
+
+    private string Heading => $"after-{PaymentInput.KindValue(After.Kind)}";
+}
