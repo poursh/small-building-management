@@ -141,7 +141,7 @@ public class OverviewTests
 
         var html = await world.Page(Address);
 
-        Assert.Contains(">هزینه‌های پرداخت‌نشده · ۲۸٬۹۰۰ ریال</h2>", html);
+        Assert.Contains(">هزینه‌های پرداخت‌نشده · <span class=\"whole\">۲۸٬۹۰۰ ریال</span></h2>", html);
         Assert.DoesNotContain("هزینه پرداخت‌نشده‌ای نیست.", html);
         Assert.Equal(
             [

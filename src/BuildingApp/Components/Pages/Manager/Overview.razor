@@ -33,13 +33,14 @@ else
 
         @FundCard(view.Fund)
 
-        <h2 class="section">هزینه‌های پرداخت‌نشده@(view.Unpaid.Count > 0 ? $" · {ExpenseText.Amount(view.Unpaid.Sum(row => row.Amount))}" : "")</h2>
         @if (view.Unpaid.Count == 0)
         {
+            <h2 class="section">هزینه‌های پرداخت‌نشده</h2>
             <p class="empty-state">هزینه پرداخت‌نشده‌ای نیست.</p>
         }
         else
         {
+            <h2 class="section">هزینه‌های پرداخت‌نشده · <span class="whole">@ExpenseText.Amount(view.Unpaid.Sum(row => row.Amount))</span></h2>
             <ul class="list">
                 @foreach (var row in view.Unpaid)
                 {
