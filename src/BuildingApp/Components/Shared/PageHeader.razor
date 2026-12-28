@@ -6,6 +6,7 @@
         <a href="@Back">→ بازگشت</a>
     }
     <h1>@Title</h1>
+    @ChildContent
     @if (AccountAddress is not null)
     {
         <a href="@AccountAddress">حساب</a>
@@ -22,4 +23,8 @@
 
     [Parameter]
     public string? AccountAddress { get; set; }
+
+    /// <summary>Shown between the title and the way to the account.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
 }
