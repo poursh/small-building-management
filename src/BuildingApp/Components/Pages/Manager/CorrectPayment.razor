@@ -76,7 +76,6 @@
         Date = HandoverDate.Show(stored.Date),
         Payer = Database.Holdings.Where(holding => holding.Id == stored.HoldingId)
             .Select(holding => holding.PersonId).SingleOrDefault(),
-        For = PayerList.KeyOf(stored.UnitId, stored.Kind, stored.Date),
         Amount = Rials.Format(stored.Amount),
         Description = stored.Description,
     };

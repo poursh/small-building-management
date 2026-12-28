@@ -128,6 +128,52 @@ public class PaymentTests
         Assert.Empty(await Stored(world));
     }
 
+    // The form is from before the tenant changed; the amount is typed on it.
+    [Fact]
+    public async Task A_holder_who_changed_while_the_form_was_open_is_not_saved()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await Rented(world);
+        var open = await Show(world, Fields(unit));
+        var former = Payer(open);
+        await world.Change($"/manager/units/{unit}/change-tenant", "1405/10/04", NextName, Next);
+
+        var response = await TestApp.Post(
+            world.Manager, New, open, new(Fields(unit, "4321")) { ["Input.Payer"] = former });
+        var refused = await response.Content.ReadAsStringAsync();
+        var html = WebUtility.HtmlDecode(refused);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(CheckPayer, html);
+        Assert.Contains("value=\"4321\"", html);
+        Assert.Equal(await Person(world, Next), Payer(refused));
+        Assert.Empty(await Stored(world));
+
+        // The former holder, chosen now with the warning on the page, is accepted.
+        Assert.Contains($"data-payer-note=\"{former}\"", refused);
+        var chosen = await TestApp.Post(
+            world.Manager, New, refused, new(Fields(unit, "4321")) { ["Input.Payer"] = former });
+
+        Assert.Equal(HttpStatusCode.Redirect, chosen.StatusCode);
+        Assert.Single(await Stored(world));
+    }
+
+    // The one chosen holds the account by the time of saving, which the form did not show.
+    [Fact]
+    public async Task A_chosen_former_holder_who_holds_the_account_again_is_asked_about()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await Rented(world);
+        var open = await Show(world, Fields(unit));
+        await world.Change($"/manager/units/{unit}/change-tenant", "1405/10/04", noNew: true);
+
+        var response = await TestApp.Post(
+            world.Manager, New, open, new(Fields(unit)) { ["Input.Payer"] = await Person(world, Owner) });
+
+        Assert.Contains(CheckPayer, await TestApp.Read(response));
+        Assert.Empty(await Stored(world));
+    }
+
     [Fact]
     public async Task A_saved_payment_is_shown_on_the_list_of_its_month()
     {
@@ -398,6 +444,34 @@ public class PaymentTests
 
         Assert.Equal(await Person(world, Owner), Payer(page));
         Assert.Equal(await Person(world, Tenant), Payer(moved));
+    }
+
+    [Fact]
+    public async Task A_correction_asks_about_the_payer_when_the_holder_changed_while_it_was_open()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await Rented(world);
+        var id = await Pay(world, unit, "800");
+        var address = $"{List}/{id}/correct";
+        var open = await world.Manager.GetStringAsync(address);
+        var recorded = Payer(open);
+        await world.Change($"/manager/units/{unit}/change-tenant", "1405/10/04", NextName, Next);
+
+        var response = await TestApp.Post(
+            world.Manager, address, open, new(Fields(unit, "900")) { ["Input.Payer"] = recorded });
+        var refused = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains(CheckPayer, WebUtility.HtmlDecode(refused));
+        Assert.Contains("value=\"900\"", refused);
+        Assert.Null(Assert.Single(await Stored(world)).CancelledOn);
+
+        // Sent again with the warning on the page, the recorded payer is kept.
+        var again = await TestApp.Post(
+            world.Manager, address, refused, new(Fields(unit, "900")) { ["Input.Payer"] = recorded });
+
+        Assert.Equal(HttpStatusCode.Redirect, again.StatusCode);
+        var stored = await Stored(world);
+        Assert.Equal((stored[0].HoldingId, 900L), (stored[1].HoldingId, stored[1].Amount));
     }
 
     [Fact]
