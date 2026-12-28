@@ -1,4 +1,227 @@
 @page "/manager"
+@using BuildingApp.Persistence
+@using System.Data.Common
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<Overview> Log
 
+@* docs/design/issue-19/notes.md *@
 <PageHeader Title="نمای کلی" AccountAddress="/account" />
-<NotBuiltYet />
+
+@if (view is null)
+{
+    <LoadFailure Message="فهرست واحدها دریافت نشد. دوباره تلاش کنید." Address="/manager" />
+}
+else if (view.Units.Count == 0)
+{
+    <div class="alert info">برای شروع: ۱) واحدها و ساکنان ۲) مانده‌های اول دوره ۳) اولین هزینه</div>
+    @FundCard(view.Fund)
+    <div class="empty-state">
+        <p>هنوز واحدی تعریف نشده</p>
+        <p>اول واحدها، مالکان و مستأجران را وارد کنید.</p>
+    </div>
+    <a class="button primary" href="/manager/units/new">افزودن واحد</a>
+    <a class="button secondary" href="/manager/settings/opening-balances">ورود مانده‌های اول دوره</a>
+}
+else
+{
+    <div class="overview">
+        <div class="button-row">
+            <a class="button primary" href="@ExpenseText.New">ثبت هزینه</a>
+            <a class="button secondary" href="@PaymentText.New">ثبت پرداخت</a>
+        </div>
+
+        @FundCard(view.Fund)
+
+        <h2 class="section">هزینه‌های پرداخت‌نشده@(view.Unpaid.Count > 0 ? $" · {ExpenseText.Amount(view.Unpaid.Sum(row => row.Amount))}" : "")</h2>
+        @if (view.Unpaid.Count == 0)
+        {
+            <p class="empty-state">هزینه پرداخت‌نشده‌ای نیست.</p>
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var row in view.Unpaid)
+                {
+                    <li>
+                        <a class="list-row" href="@ExpenseText.List/@row.Id">
+                            <span>
+                                <strong><bdi>@row.Category</bdi>@if (row.Description is not null)
+                                    {<text> · <bdi>@row.Description</bdi></text>}</strong>
+                                <span class="detail"><span class="whole">@row.Date.ToString()</span> · @ExpenseText.Kind(row.Kind)@if (row.Unit is not null)
+                                    {<text> · <span class="whole">@row.Unit</span></text>}</span>
+                            </span>
+                            <span class="amount">
+                                <strong class="whole">@ExpenseText.Amount(row.Amount)</strong>
+                                <span class="detail">@ExpenseText.Status(false) <span aria-hidden="true">‹</span></span>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+
+        <h2 class="section">واحدها (مبلغ‌ها به ریال)</h2>
+        <ul class="list units">
+            @foreach (var unit in view.Units)
+            {
+                <li>
+                    <a class="list-row unit-card" href="/manager/units/@unit.Id">
+                        <strong>
+                            @unit.Name ·
+                            @if (unit.Owner is null)
+                            {
+                                <text>مالک ثبت نشده</text>
+                            }
+                            else if (unit.Tenant is not null)
+                            {
+                                <bdi>@unit.Tenant</bdi> <text>(مالک: <bdi>@unit.Owner</bdi>)</text>
+                            }
+                            else if (unit.IsEmpty)
+                            {
+                                <text>خالی (مالک: <bdi>@unit.Owner</bdi>)</text>
+                            }
+                            else
+                            {
+                                <bdi>@unit.Owner</bdi>
+                            }
+                        </strong>
+                        @foreach (var (label, amount) in unit.Balances)
+                        {
+                            <span class="pair">
+                                <span>@label</span>
+                                @Value(amount)
+                            </span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+
+        @if (view.Former.Count > 0)
+        {
+            <h2 class="section">پیشین‌ها با مانده (مبلغ‌ها به ریال)</h2>
+            <ul class="list former">
+                @foreach (var row in view.Former)
+                {
+                    <li>
+                        <a class="list-row" href="/manager/units/@row.UnitId">
+                            <span>
+                                <strong>@row.Unit · <bdi>@row.Name</bdi></strong>
+                                <span class="detail"><span class="whole">@PaymentText.Role(row.Owner) تا @JalaliDate.FromDateOnly(row.LastDay).ToString()</span> · @ExpenseText.Kind(row.Kind)</span>
+                            </span>
+                            <span class="amount">@Value(row.Balance)</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    // Null when the building could not be read.
+    private Building? view;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            view = Read();
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The overview could not be read.");
+        }
+    }
+
+    private Building Read()
+    {
+        var residents = Database.CurrentResidents();
+        var units = new List<UnitCard>();
+        var former = new List<FormerLine>();
+        foreach (var unit in UnitNumber.InOrder(Database.Units.AsNoTracking().ToList(), unit => unit.Number, unit => unit.Id))
+        {
+            var people = residents.GetValueOrDefault(unit.Id) ?? UnitResidents.None;
+            var ledger = new UnitLedger(Database, unit.Id);
+            var name = UnitText.Name(unit.Number);
+
+            var monthly = people.Tenant ?? people.Owner;
+            var balances = new List<(string, long)>
+            {
+                ("ماهانه", ledger.Balance(monthly?.Id, AccountKind.Monthly)),
+                ("عمرانی", ledger.Balance(people.Owner?.Id, AccountKind.Project)),
+            };
+            if (people is { Tenant: not null, Owner: not null }
+                && ledger.Balance(people.Owner.Id, AccountKind.Monthly) is var old and not 0)
+            {
+                balances.Add(("ماهانه قبلی (مالک)", old));
+            }
+
+            units.Add(new(unit.Id, name, people.Owner?.Name, people.Tenant?.Name, unit.IsEmpty, balances));
+
+            // The latest end date first, as the former holders come.
+            foreach (var row in ledger.FormerRows(people, Database.FormerHolders(unit.Id)))
+            {
+                if (row is { Account: { } kind, Balance: { } balance and not 0 })
+                {
+                    former.Add(new(unit.Id, name, row.Former.Name, row.Former.Owner,
+                        row.Former.Until.AddDays(-1), kind, balance));
+                }
+            }
+        }
+
+        return new(Database.FundBalance(), Unpaid(), units, former);
+    }
+
+    private IReadOnlyList<UnpaidLine> Unpaid()
+    {
+        var expenses = Database.Expenses.AsNoTracking().Include(expense => expense.Shares)
+            .Where(expense => !expense.Paid && expense.CancelledOn == null)
+            .OrderByDescending(expense => expense.Date).ThenByDescending(expense => expense.Id)
+            .ToList();
+        var categories = Database.ExpenseCategories.ToDictionary(category => category.Id, category => category.Name);
+        var units = Database.Units.ToDictionary(unit => unit.Id, unit => unit.Number);
+
+        return
+        [
+            .. expenses.Select(expense => new UnpaidLine(
+                expense.Id, categories[expense.CategoryId], expense.Description,
+                JalaliDate.FromDateOnly(expense.Date), expense.Kind,
+                expense.Shares is [{ Weight: null } only] ? UnitText.Name(units[only.UnitId]) : null,
+                expense.Amount)),
+        ];
+    }
+
+    // The interface has no minus sign: a fund below zero is named a deficit.
+    private static RenderFragment FundCard(long fund)
+    {
+        var balance = Rials.Balance(fund);
+        return @<section class="card fund">
+            <p class="label">موجودی صندوق ساختمان</p>
+            <p class="total"><span class="whole">@balance.Amount ریال</span></p>
+            @if (balance.Status == BalanceStatus.Owes)
+            {
+                <p class="deficit">کسری</p>
+            }
+        </section>;
+    }
+
+    private static RenderFragment Value(long amount)
+    {
+        var balance = Rials.Balance(amount);
+        return @<span class="whole @balance.Status.ToString().ToLowerInvariant()">@balance.ToString()</span>;
+    }
+
+    private sealed record Building(
+        long Fund, IReadOnlyList<UnpaidLine> Unpaid, IReadOnlyList<UnitCard> Units, IReadOnlyList<FormerLine> Former);
+
+    private sealed record UnpaidLine(
+        int Id, string Category, string? Description, JalaliDate Date, AccountKind Kind, string? Unit, long Amount);
+
+    private sealed record UnitCard(
+        int Id, string Name, string? Owner, string? Tenant, bool IsEmpty, IReadOnlyList<(string, long)> Balances);
+
+    private sealed record FormerLine(
+        int UnitId, string Unit, string Name, bool Owner, DateOnly LastDay, AccountKind Kind, long Balance);
+}
