@@ -1,7 +1,8 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Navigation
 
-<a class="skip-link" href="@(Navigation.Uri.Split('#')[0] + "#content")">رفتن به محتوا</a>
+@* Enhanced navigation only scrolls to a fragment; left to the browser, the link also moves the focus. *@
+<a class="skip-link" data-enhance-nav="false" href="@(Navigation.Uri.Split('#')[0] + "#content")">رفتن به محتوا</a>
 <main id="content" tabindex="-1">
     @Body
 </main>
