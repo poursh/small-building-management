@@ -26,6 +26,9 @@ public sealed class BackupStore(DataFolder folder, TimeProvider clock, ILogger<B
     private PreparedBackup? current;
     private ITimer? expiry;
 
+    /// <summary>Run between the copy of the database and that of the bill files; for the tests.</summary>
+    public Action? DatabaseCopied { get; set; }
+
     private string Folder => Path.Combine(folder.Root, "backup");
 
     /// <summary>Removes the file that is kept, and whatever an earlier run left behind.</summary>
@@ -113,9 +116,19 @@ public sealed class BackupStore(DataFolder folder, TimeProvider clock, ILogger<B
                 DeleteDatabase(database);
                 Delete(zip);
                 CopyDatabase(database);
+                DatabaseCopied?.Invoke();
                 var bills = WriteZip(zip, database);
-                if (attempt == 3 || BillsOf(database).All(bills.Contains))
+                var missing = BillsOf(database).Where(bill => !bills.Contains(bill)).Distinct().ToList();
+                if (missing.Count == 0)
                 {
+                    break;
+                }
+
+                if (attempt == 3)
+                {
+                    // The file was lost before this backup: the rest is still worth keeping.
+                    log.LogWarning("The backup is made without bill files that the database names: {Bills}",
+                        string.Join(", ", missing));
                     break;
                 }
             }

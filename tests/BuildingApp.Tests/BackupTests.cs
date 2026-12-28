@@ -1,11 +1,14 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
 using System.Text.RegularExpressions;
+using BuildingApp.BackupArchive;
 using BuildingApp.Domain;
 using BuildingApp.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace BuildingApp.Tests;
 
@@ -173,6 +176,80 @@ public class BackupTests
         await writer;
     }
 
+    [Fact]
+    public async Task A_bill_replaced_while_the_backup_is_made_is_copied_again()
+    {
+        await using var app = new TestApp();
+        var manager = await app.SignedIn(TestApp.Manager);
+        await AddExpense(app, "old.pdf");
+        AddBill(app.DataFolder, "old.pdf", Bill);
+        var copies = 0;
+        Store(app).DatabaseCopied = () =>
+        {
+            if (++copies > 1)
+            {
+                return;
+            }
+
+            AddBill(app.DataFolder, "new.pdf", Bill);
+            using var scope = app.Factory.Services.CreateScope();
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            database.Expenses.Single().Bill = "new.pdf";
+            database.SaveChanges();
+            File.Delete(Path.Combine(app.DataFolder, "bills", "old.pdf"));
+        };
+
+        var bytes = await Download(manager);
+
+        Assert.Equal(2, copies);
+        using var restored = new TempFolder();
+        ZipFile.ExtractToDirectory(new MemoryStream(bytes), restored.Path);
+        Assert.Equal("new.pdf", Scalar(Path.Combine(restored.Path, "building.db"), "SELECT Bill FROM Expenses"));
+        Assert.Equal(Bill, File.ReadAllBytes(Path.Combine(restored.Path, "bills", "new.pdf")));
+        Assert.False(File.Exists(Path.Combine(restored.Path, "bills", "old.pdf")));
+    }
+
+    [Fact]
+    public async Task A_bill_that_stays_missing_is_logged_and_the_backup_is_still_made()
+    {
+        var log = new Warnings();
+        await using var app = new TestApp(services: services => services.AddSingleton<ILoggerProvider>(log));
+        var manager = await app.SignedIn(TestApp.Manager);
+        await AddExpense(app, "lost.pdf");
+        await AddExpense(app, "kept.pdf");
+        AddBill(app.DataFolder, "kept.pdf", Bill);
+        var copies = 0;
+        Store(app).DatabaseCopied = () => copies++;
+
+        var ready = await MakeBackup(manager);
+
+        Assert.Equal(3, copies);
+        Assert.Contains(Ready, await TestApp.Read(await manager.GetAsync(ready)));
+        var warning = Assert.Single(log.Messages, message => message.Contains("backup"));
+        Assert.Contains("lost.pdf", warning);
+        Assert.DoesNotContain("kept.pdf", warning);
+    }
+
+    [Fact]
+    public async Task A_failure_after_the_database_is_copied_leaves_no_file_behind()
+    {
+        await using var app = new TestApp();
+        var manager = await app.SignedIn(TestApp.Manager);
+        var copied = 0;
+        Store(app).DatabaseCopied = () =>
+        {
+            copied = Directory.GetFiles(Kept(app.DataFolder), "*.db").Length;
+            // The zip is begun, and then the bill files cannot be listed.
+            Directory.Delete(Path.Combine(app.DataFolder, "bills"), recursive: true);
+        };
+
+        var html = await TestApp.Read(await TestApp.Submit(manager, Page, []));
+
+        Assert.Equal(1, copied);
+        Assert.Contains(Failed, html);
+        Assert.Empty(Directory.GetFiles(Kept(app.DataFolder)));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(TestApp.Resident)]
@@ -290,6 +367,19 @@ public class BackupTests
         Assert.Equal(HttpStatusCode.Redirect, (await TestApp.Post(manager, Page, html, [])).StatusCode);
     }
 
+    private static BackupStore Store(TestApp app) => app.Factory.Services.GetRequiredService<BackupStore>();
+
+    private static async Task AddExpense(TestApp app, string bill)
+    {
+        using var scope = app.Factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        database.Expenses.Add(new ExpenseEntry
+        {
+            CategoryId = 1, Date = SettingsWorld.Start, Token = Guid.NewGuid(), Bill = bill,
+        });
+        await database.SaveChangesAsync();
+    }
+
     private static string Kept(string dataFolder) => Path.Combine(dataFolder, "backup");
 
     private static void AddBill(string dataFolder, string name, byte[] content) =>
@@ -335,6 +425,32 @@ public class BackupTests
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         return command.ExecuteScalar();
+    }
+
+    /// <summary>Keeps the warnings that are logged.</summary>
+    private sealed class Warnings : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<string> Messages { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                Messages.Enqueue(formatter(state, exception));
+            }
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     /// <summary>A clock whose timers go off when a test moves it past their time.</summary>

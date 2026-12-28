@@ -2,9 +2,9 @@
 
 Penpot file: the connected file (the one that holds `issue-22`). Page: `issue-20`, one board, 360 px, Persian, right to left. No dark board; colours follow issues 22 and 29.
 
-The approved boards on `issue-22` cover the screen: `manager / settings / filled` (the fourth row), `backup empty`, `backup loading`, `backup filled`, `backup error`. Only one state is added, so that the prepared file can be removed from the server. **That addition is not yet approved.**
+The approved boards on `issue-22` cover the screen: `manager / settings / filled` (the fourth row), `backup empty`, `backup loading`, `backup filled`, `backup error`. Only one state is added, so that the prepared file can be removed from the server. **Approved by the user**, with the designs of #14 to #20.
 
-Does not depend on the unapproved designs of #14 to #16 (the backup takes whatever bill files exist).
+Does not depend on the designs of #14 to #16 (the backup takes whatever bill files exist).
 
 ## Screens
 

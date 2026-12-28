@@ -82,28 +82,38 @@ The file does not have `keys/`, so after a restore everyone signs in again, with
 
 Restore into an empty data folder. Never unpack a backup over existing data: files left beside the old database can damage the restored one. Keep the old data until you have checked the restored application.
 
-With `dotnet run`, from the repository root (PowerShell), with the application stopped:
+With `dotnet run`, from the repository root (PowerShell), with the application stopped. Set `$backup` to where you keep the file:
 
 ```powershell
-Move-Item src/BuildingApp/data $HOME/building-data-old   # skip when there is no data folder
-Expand-Archive backup-14051006.zip -DestinationPath src/BuildingApp/data
-dotnet run --project src/BuildingApp
+$backup = "$HOME\Downloads\backup-14051006.zip"
+if (Test-Path src/BuildingApp/data) {
+    Move-Item src/BuildingApp/data "$HOME\building-data-old-$(Get-Date -Format yyyyMMdd-HHmmss)"
+}
+if (Test-Path src/BuildingApp/data) {
+    Write-Error "The old data folder is still there. Nothing was restored."
+} else {
+    Expand-Archive $backup -DestinationPath src/BuildingApp/data -ErrorAction Stop
+    dotnet run --project src/BuildingApp
+}
 ```
 
-`building-data-old` in your home folder holds personal data: delete it when the restore is checked.
+The `building-data-old-...` folder in your home folder holds personal data: delete it when the restore is checked.
 
-With Docker, from the folder that holds the backup, restore into a new volume:
+With Docker, restore into a new volume. The name has the time in it, so that every restore gets a new, empty one. Set `backup` to the full path of the file:
 
 ```bash
+backup=/full/path/to/backup-14051006.zip
+volume=building-app-restored-$(date +%Y%m%d-%H%M%S)
 docker stop building-app && docker rm building-app
-docker volume create building-app-restored
-# The application runs as user 1654, which must own the files.
-docker run --rm -v building-app-restored:/data -v "$PWD":/backup:ro alpine \
-  sh -c 'unzip /backup/backup-14051006.zip -d /data && chown -R 1654:1654 /data'
-docker run -d --name building-app -p 8080:8080 -v building-app-restored:/data building-app
+# The application runs as user 1654, which must own the files. It is started only if the restore works.
+docker volume create "$volume" &&
+docker run --rm -v "$volume":/data --mount type=bind,source="$backup",target=/backup.zip,readonly alpine \
+  sh -c 'unzip /backup.zip -d /data && chown -R 1654:1654 /data' &&
+docker run -d --name building-app -p 8080:8080 -v "$volume":/data building-app ||
+echo "The restore failed. Do not use the volume $volume."
 ```
 
-Then sign in and check the balances and a bill. The old volume `building-app-data` is unchanged; remove it with `docker volume rm building-app-data` when it is no longer needed. From then on use the name `building-app-restored`.
+Then sign in and check the balances and a bill. Note the new volume's name (`docker volume ls`) and use it in place of `building-app-data` from then on. The volume used before is unchanged; remove it with `docker volume rm` when it is no longer needed. If the restore failed, start the application again on it with the `docker run` command under [Docker](#docker), with that volume's name.
 
 ## Database changes
 
