@@ -88,7 +88,7 @@ public class PaymentInstructionTests
 
         var html = await TestApp.Read(response);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Matches($"tabindex=\"-1\" autofocus><a href=\"[^\"]*#(card|holder)\">{Summary}</a>", html);
+        Assert.Matches($"tabindex=\"-1\" autofocus><a data-enhance-nav=\"false\" href=\"[^\"]*#(card|holder)\">{Summary}</a>", html);
         Assert.Contains($">{message}</p>", html);
         Assert.Single(Regex.Matches(html, "aria-invalid=\"true\""));
         Assert.Equal("متن نمونه", TextOf(html));

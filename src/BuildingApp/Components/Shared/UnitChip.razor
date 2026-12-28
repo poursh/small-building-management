@@ -1,0 +1,17 @@
+@* The unit on the header of a resident's page: the way to the switcher when there is a choice. *@
+@if (Several)
+{
+    <a href="/units?unit=@Unit.Id" aria-label="@(UnitText.Name(Unit.Number))، تغییر واحد">@UnitText.Name(Unit.Number) <span aria-hidden="true">▾</span></a>
+}
+else
+{
+    <span class="unit-name">@UnitText.Name(Unit.Number)</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public HeldUnit Unit { get; set; } = null!;
+
+    [Parameter]
+    public bool Several { get; set; }
+}

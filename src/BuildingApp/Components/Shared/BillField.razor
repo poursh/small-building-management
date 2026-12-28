@@ -1,0 +1,48 @@
+@* The file field of a bill, hidden behind its second label; without scripts the field itself shows. *@
+<noscript>
+    <style>
+        .file-field input { position: static; width: 100%; height: auto; min-height: 3rem; padding: 0.5rem 0.75rem; opacity: 1; text-align: start; }
+        .file-field .file-choose { display: none; }
+    </style>
+</noscript>
+<div class="file-field">
+    <label id="bill-label" for="bill">@Label</label>
+    <input id="bill" type="file" name="Input.File" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+           aria-labelledby="bill-label" aria-invalid="@(Error is null ? null : "true")"
+           aria-describedby="@DescribedBy" />
+    <label class="file-choose" for="bill" data-change="تغییر">@Choose</label>
+    <p id="bill-hint" class="field-help">@Help</p>
+    @if (Error is not null)
+    {
+        <p id="bill-error" class="field-error">@Error</p>
+    }
+    @* A refusal of the file already asks for another one. *@
+    @if (Again && (Error is null || Error == BillFiles.NotStored))
+    {
+        <p id="bill-again" class="field-help">@BillText.Again</p>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string Label { get; set; } = BillText.Optional;
+
+    [Parameter]
+    public string Choose { get; set; } = BillText.Choose;
+
+    [Parameter]
+    public string Help { get; set; } = BillText.Types;
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>A file was chosen on a form that was not saved.</summary>
+    [Parameter]
+    public bool Again { get; set; }
+
+    private string DescribedBy => string.Join(' ', new[]
+    {
+        "bill-hint", Error is null ? null : "bill-error",
+        Again && (Error is null || Error == BillFiles.NotStored) ? "bill-again" : null,
+    }.OfType<string>());
+}

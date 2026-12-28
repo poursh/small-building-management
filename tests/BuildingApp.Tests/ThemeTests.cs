@@ -253,8 +253,8 @@ public class ThemeTests
                 ? $"{option.Item1} true <span aria-hidden=\"true\">✓ </span>{option.Item2}"
                 : $"{option.Item1} false {option.Item2}"),
             Options(html).Select(button => $"{button.Value} {button.Pressed} {button.Content}"));
-        Assert.DoesNotContain("data-enhance", html);
-        Assert.DoesNotContain("autofocus", html);
+        Assert.DoesNotMatch("data-enhance(?!-nav)", html); // No enhanced form; the skip link has data-enhance-nav.
+        Assert.DoesNotContain(" autofocus", html); // The attribute, not the router's selector.
     }
 
     [Fact]
@@ -267,7 +267,10 @@ public class ThemeTests
         var html = await TestApp.Read(await client.GetAsync(Changed));
 
         Assert.Equal(["light"], Options(html).Where(button => button.Focused).Select(button => button.Value));
-        Assert.Single(Regex.Matches(html, "autofocus"));
+        Assert.Single(Regex.Matches(html, " autofocus"));
+        // With a tabindex of its own, the router, which gives -1 to what it focuses, leaves every
+        // option in the Tab order.
+        Assert.Equal(3, Regex.Matches(html, "<button type=\"submit\" name=\"theme\"[^>]*tabindex=\"0\"").Count);
     }
 
     private static IEnumerable<(string Value, string Pressed, string Content, bool Focused)> Options(string html) =>

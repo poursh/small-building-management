@@ -1,0 +1,146 @@
+@page "/manager/payments/{Id:int}"
+@using BuildingApp.Persistence
+@using System.Data.Common
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<PaymentDetail> Log
+@inject NavigationManager Navigation
+
+@if (loadFailed)
+{
+    <PageHeader Title="جزئیات پرداخت" Back="@PaymentText.List" />
+    <LoadFailure Message="پرداخت‌ها دریافت نشد. دوباره تلاش کنید." Address="@PaymentText.Detail(Id)" />
+}
+else if (line is not null)
+{
+    var payment = line.Payment;
+    var cancelled = payment.CancelledOn is not null;
+
+    <PageHeader Title="جزئیات پرداخت" Back="@PaymentText.ListOf(payment.Date)" />
+
+    @if (success is not null)
+    {
+        <div class="alert success" role="status">✓ @success</div>
+    }
+    @if (cancelled)
+    {
+        <div class="alert warning">@(replacement is null
+            ? "این پرداخت لغو شده و در مانده‌ها حساب نمی‌شود."
+            : "این پرداخت اصلاح و لغو شده است و در مانده‌ها حساب نمی‌شود.")</div>
+    }
+    @if (payment.ReplacesId is not null)
+    {
+        <div class="alert info">این پرداخت جایگزین یک پرداخت لغوشده است.</div>
+    }
+
+    <section class="card payment" aria-labelledby="payer">
+        <h2 id="payer">@line.Unit · <bdi>@line.Name</bdi> (@PaymentText.Role(line.Owner))</h2>
+        <dl class="facts">
+            <div>
+                <dt>مبلغ</dt>
+                <dd>@ExpenseText.Amount(payment.Amount)</dd>
+            </div>
+            <div>
+                <dt>تاریخ</dt>
+                <dd>@HandoverDate.Show(payment.Date)</dd>
+            </div>
+            <div>
+                <dt>حساب</dt>
+                <dd>@ExpenseText.Kind(payment.Kind)</dd>
+            </div>
+            @if (payment.Description is not null)
+            {
+                <div>
+                    <dt>توضیح</dt>
+                    <dd><bdi>@payment.Description</bdi></dd>
+                </div>
+            }
+            <div>
+                <dt>وضعیت</dt>
+                <dd>
+                    @if (cancelled)
+                    {
+                        <text><span aria-hidden="true">✕</span> @ExpenseText.Cancelled</text>
+                    }
+                    else
+                    {
+                        @PaymentText.Recorded
+                    }
+                </dd>
+            </div>
+            @if (payment.CancelledOn is DateOnly day)
+            {
+                <div>
+                    <dt>تاریخ لغو</dt>
+                    <dd>@HandoverDate.Show(day)</dd>
+                </div>
+            }
+        </dl>
+    </section>
+
+    @* A cancelled payment offers nothing but the way to what replaced it, and from there back. *@
+    @if (payment.ReplacesId is int old && (!cancelled || replacement is not null))
+    {
+        <a class="button secondary" href="@PaymentText.Detail(old)">دیدن پرداخت قبلی</a>
+    }
+    @if (replacement is int next)
+    {
+        <a class="button secondary" href="@PaymentText.Detail(next)">دیدن پرداخت جایگزین</a>
+    }
+    @if (!cancelled)
+    {
+        <div class="button-row">
+            <a class="button secondary" href="@PaymentText.Detail(Id)/correct">اصلاح</a>
+            <a class="button danger" href="@PaymentText.Detail(Id)/cancel">لغو پرداخت</a>
+        </div>
+    }
+}
+
+@code {
+    private PaymentLine? line;
+    private bool loadFailed;
+    // The id of the payment that corrects this one.
+    private int? replacement;
+    private string? success;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    /// <summary>What was just done, on the address a form sends to.</summary>
+    [SupplyParameterFromQuery]
+    private string? Done { get; set; }
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            if (Database.Payments.AsNoTracking().SingleOrDefault(p => p.Id == Id) is { } payment)
+            {
+                line = Database.Named([payment])[0];
+                replacement = Database.Payments.Where(p => p.ReplacesId == Id).Select(p => (int?)p.Id)
+                    .SingleOrDefault();
+            }
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "Payment {Id} could not be read.", Id);
+            loadFailed = true;
+            return;
+        }
+
+        if (line is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        // Only what the stored payment bears out, whatever the address says.
+        var cancelled = line.Payment.CancelledOn is not null;
+        success = Done switch
+        {
+            "corrected" when line.Payment.ReplacesId is not null && !cancelled => "اصلاح ثبت شد. پرداخت قبلی لغو شد.",
+            "cancelled" when cancelled && replacement is null => "پرداخت لغو شد.",
+            _ => null,
+        };
+    }
+}
