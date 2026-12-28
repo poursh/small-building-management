@@ -268,6 +268,9 @@ public class ThemeTests
 
         Assert.Equal(["light"], Options(html).Where(button => button.Focused).Select(button => button.Value));
         Assert.Single(Regex.Matches(html, " autofocus"));
+        // With a tabindex of its own, the router, which gives -1 to what it focuses, leaves every
+        // option in the Tab order.
+        Assert.Equal(3, Regex.Matches(html, "<button type=\"submit\" name=\"theme\"[^>]*tabindex=\"0\"").Count);
     }
 
     private static IEnumerable<(string Value, string Pressed, string Content, bool Focused)> Options(string html) =>
