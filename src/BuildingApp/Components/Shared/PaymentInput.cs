@@ -18,7 +18,7 @@ public sealed class PaymentInput
 
     public string? Payer { get; set; }
 
-    /// <summary>The unit, account and date the payer list on the form was made for.</summary>
+    /// <summary>The unit, account, date and holder the payer list on the form was made for.</summary>
     public string? For { get; set; }
 
     public string? Amount { get; set; }
@@ -86,9 +86,14 @@ public sealed class PayerList
             return new() { Unit = unit };
         }
 
-        var key = KeyOf(unit.Id, input.Account, day);
+        var chosenFor = KeyOf(unit.Id, input.Account, day);
+        var key = $"{chosenFor}|{ledger.HolderOn(input.Account, day)}";
+        // For the same unit, account and date the form showed another holder.
+        var holderChanged = input.For != key
+            && input.For?.StartsWith($"{chosenFor}|", StringComparison.Ordinal) == true;
         var payers = ledger.Payers(input.Account, day).ToList();
-        var kept = recorded?.HoldingId is { } holding && KeyOf(recorded.UnitId, recorded.Kind, recorded.Date) == key
+        var kept = recorded?.HoldingId is { } holding
+            && KeyOf(recorded.UnitId, recorded.Kind, recorded.Date) == chosenFor
             ? ledger.Recorded(holding, recorded.Date)
             : null;
         if (kept is not null)
@@ -113,7 +118,7 @@ public sealed class PayerList
         var holder = choices.SingleOrDefault(choice => choice.Payer.Person == ledger.HolderOn(input.Account, day));
         var sent = choices.SingleOrDefault(choice => choice.Payer.Person == input.Payer);
         var usual = choices.SingleOrDefault(choice => choice.Payer.Person == kept?.Person) ?? holder;
-        var seen = sent is not null && (input.For == key || sent == usual);
+        var seen = sent is not null && !holderChanged && (input.For == key || sent == usual);
 
         return new()
         {
