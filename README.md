@@ -64,11 +64,46 @@ A signed-in user changes their own password from the account menu. A wrong curre
 
 ## Data
 
-Everything the application stores is in one data folder: the database `building.db`, the bill images in `bills/`, and in `keys/` the keys that protect sign-in. Keep `keys/` with the data: without it everyone has to sign in again. Anyone who can read it can forge a sign-in, so protect the data folder.
+Everything the application stores is in one data folder: the database `building.db`, the bill images in `bills/`, a prepared backup in `backup/`, and in `keys/` the keys that protect sign-in. Keep `keys/` with the data: without it everyone has to sign in again. Anyone who can read it can forge a sign-in, so protect the data folder.
 
 The `DataFolder` setting (or environment variable) names it. A relative path is taken from the application's folder. The default is `data`, which is `src/BuildingApp/data` with `dotnet run`. In the container it is `/data`.
 
 The data folder, database files, uploaded files and backups are never committed.
+
+## Backup and restore
+
+The manager downloads a backup from تنظیمات, پشتیبان‌گیری. It is one ZIP file, `backup-<Jalali date>.zip`, with the database (`building.db`) and the bill images (`bills/`). It can be taken while the application is in use.
+
+The file holds all personal data and the password hashes. Keep it in a safe place, and not in the repository or a shared folder. The copy prepared on the server is in `backup/` in the data folder; it is removed when a new one is made, when the application starts, and after one hour.
+
+The file does not have `keys/`, so after a restore everyone signs in again, with the passwords they had when the backup was taken.
+
+### Restoring
+
+Restore into an empty data folder. Never unpack a backup over existing data: files left beside the old database can damage the restored one. Keep the old data until you have checked the restored application.
+
+With `dotnet run`, from the repository root (PowerShell), with the application stopped:
+
+```powershell
+Move-Item src/BuildingApp/data $HOME/building-data-old   # skip when there is no data folder
+Expand-Archive backup-14051006.zip -DestinationPath src/BuildingApp/data
+dotnet run --project src/BuildingApp
+```
+
+`building-data-old` in your home folder holds personal data: delete it when the restore is checked.
+
+With Docker, from the folder that holds the backup, restore into a new volume:
+
+```bash
+docker stop building-app && docker rm building-app
+docker volume create building-app-restored
+# The application runs as user 1654, which must own the files.
+docker run --rm -v building-app-restored:/data -v "$PWD":/backup:ro alpine \
+  sh -c 'unzip /backup/backup-14051006.zip -d /data && chown -R 1654:1654 /data'
+docker run -d --name building-app -p 8080:8080 -v building-app-restored:/data building-app
+```
+
+Then sign in and check the balances and a bill. The old volume `building-app-data` is unchanged; remove it with `docker volume rm building-app-data` when it is no longer needed. From then on use the name `building-app-restored`.
 
 ## Database changes
 

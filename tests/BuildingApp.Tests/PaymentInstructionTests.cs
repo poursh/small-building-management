@@ -121,8 +121,8 @@ public class PaymentInstructionTests
         var html = await world.Page(Settings);
 
         Assert.Contains("دو مورد هنوز کامل نشده است.", html);
-        Assert.Equal(3, Regex.Matches(html, "class=\"list-row\"").Count);
-        Assert.Equal(3, Regex.Matches(html, "باز کردن <span aria-hidden=\"true\">‹</span>").Count);
+        Assert.Equal(4, Regex.Matches(html, "class=\"list-row\"").Count);
+        Assert.Equal(4, Regex.Matches(html, "باز کردن <span aria-hidden=\"true\">‹</span>").Count);
         Assert.Equal(2, Regex.Matches(html, "<span class=\"detail warning\">ثبت نشده</span>").Count);
         Assert.Matches($"(?s)دسته‌های هزینه.*href=\"{Balances}\".*مانده‌های اول دوره.*href=\"{Instructions}\".*روش پرداخت", html);
 

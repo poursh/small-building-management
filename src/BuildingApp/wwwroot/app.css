@@ -845,3 +845,16 @@ form:has(#split-all:checked) .one-unit {
         .unit-card .pair > :last-child {
             margin-inline-start: auto;
         }
+
+/* The backup page: docs/design/issue-20/notes.md. */
+.card.backup {
+    margin-top: 1rem;
+}
+
+    .card.backup p {
+        margin: 0;
+    }
+
+    .card.backup dd:last-child {
+        margin-bottom: 0;
+    }

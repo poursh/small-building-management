@@ -1,0 +1,91 @@
+@page "/manager/settings/backup"
+@using BuildingApp.BackupArchive
+@inject BackupStore Backups
+@inject NavigationManager Navigation
+
+<PageHeader Title="پشتیبان‌گیری" Back="/manager/settings" />
+
+<div data-backup-state>
+    @if (failed)
+    {
+        <div class="alert error" role="alert">پشتیبان ساخته نشد. دوباره تلاش کنید. اگر تکرار شد، فضای دیسک سرور را بررسی کنید.</div>
+    }
+    else if (prepared is not null)
+    {
+        <div class="alert success" role="status">✓ فایل پشتیبان آماده شد. اگر دانلود شروع نشد، دکمه زیر را بزنید.</div>
+    }
+    else if (File is not null)
+    {
+        <div class="alert error" role="alert">این فایل پشتیبان دیگر روی سرور نیست. پشتیبان تازه بسازید.</div>
+    }
+</div>
+
+<section class="card backup" aria-labelledby="backup-heading">
+    <h2 id="backup-heading">دانلود پشتیبان</h2>
+    <p>یک فایل شامل پایگاه داده و تصویر قبض‌ها. این فایل اطلاعات خصوصی دارد؛ آن را جای امن نگه دارید.</p>
+</section>
+
+<form method="post" @formname="backup" @onsubmit="MakeAsync" data-backup>
+    <AntiforgeryToken />
+
+    <div data-backup-state>
+        @if (failed)
+        {
+            <button type="submit" class="button primary">تلاش دوباره</button>
+        }
+        else if (prepared is not null)
+        {
+            <dl class="card backup">
+                <dt>نام فایل:</dt>
+                <dd><bdi dir="ltr">@prepared.FileName</bdi></dd>
+                <dt>حجم:</dt>
+                <dd>@Megabytes(prepared.Size)</dd>
+            </dl>
+            <a class="button primary" href="@BackupDownload.Address(prepared.Id)" data-enhance-nav="false"
+               data-backup-file="@prepared.Id">دانلود فایل</a>
+            <button type="submit" class="button secondary">ساخت پشتیبان تازه</button>
+        }
+        else
+        {
+            <button type="submit" class="button primary">ساخت و دانلود پشتیبان</button>
+        }
+    </div>
+</form>
+
+@* Shown by backup.js while the file is made; without the script the browser shows its own progress. *@
+<div data-backup-preparing hidden>
+    <div class="alert info">
+        <p>در حال آماده‌سازی پشتیبان…</p>
+        <p>ممکن است چند دقیقه طول بکشد. صفحه را نبندید.</p>
+    </div>
+    <button type="button" class="button primary" disabled>در حال آماده‌سازی…</button>
+</div>
+<p class="visually-hidden" role="status" data-backup-announce="در حال آماده‌سازی پشتیبان… ممکن است چند دقیقه طول بکشد. صفحه را نبندید."></p>
+
+@code {
+    private bool failed;
+    private PreparedBackup? prepared;
+
+    /// <summary>Set on the address of the ready page.</summary>
+    [SupplyParameterFromQuery]
+    private string? File { get; set; }
+
+    protected override void OnInitialized() => prepared = File is null ? null : Backups.Find(File);
+
+    private async Task MakeAsync()
+    {
+        if (await Backups.MakeAsync() is { } made)
+        {
+            // A new address, so that reloading does not make another file.
+            Navigation.NavigateTo(BackupDownload.ReadyAddress(made.Id));
+            return;
+        }
+
+        prepared = null;
+        failed = true;
+    }
+
+    // Whole megabytes, rounded up, so that a small file is not said to hold nothing.
+    private static string Megabytes(long size) =>
+        $"{Digits.ToPersian($"{Math.Max(1, (long)Math.Ceiling(size / (1024d * 1024)))}")} مگابایت";
+}
