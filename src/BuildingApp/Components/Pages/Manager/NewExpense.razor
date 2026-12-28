@@ -34,7 +34,8 @@ else
         <input type="hidden" name="Input.Token" value="@token" />
 
         <label for="category">دسته</label>
-        <select id="category" name="Input.Category" autofocus="@(!Refused)"
+        @* With a tabindex of its own, the router, which gives -1 to what it focuses, leaves it in the Tab order. *@
+        <select id="category" name="Input.Category" autofocus="@(!Refused)" tabindex="0"
                 aria-invalid="@Invalid(categoryError)" aria-describedby="@Described("category", categoryError)">
             <option value="">انتخاب کنید</option>
             @foreach (var category in categories)

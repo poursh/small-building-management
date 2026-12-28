@@ -47,6 +47,20 @@ public class ExpenseScreenTests
         Assert.DoesNotContain("aria-invalid", html);
     }
 
+    // After a link is followed with scripts on, the router moves the focus. It must take the field
+    // with autofocus where a page has one, and must not take that field out of the Tab order.
+    [Fact]
+    public async Task The_router_leaves_the_focus_to_a_field_that_asks_for_it()
+    {
+        await using var world = await World();
+
+        var html = await world.Page(New);
+
+        Assert.Contains(
+            "<blazor-focus-on-navigate selector=\"[autofocus], body:not(:has([autofocus])) h1\">", html);
+        Assert.Matches("<select id=\"category\"[^>]*tabindex=\"0\"", html);
+    }
+
     [Fact]
     public async Task With_no_units_there_is_no_form()
     {
