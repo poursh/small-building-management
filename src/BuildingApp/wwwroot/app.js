@@ -12,12 +12,22 @@ document.addEventListener('change', event => {
 // navigation fetches the page again when the address loses its fragment, which empties a form that was
 // not saved (#46). The page on screen is the right one, so the event stops here. This script is loaded
 // before Blazor's, so that this listener runs first.
+// Back while a file is sent cancels the upload in most browsers, and with the event stopped nothing would
+// replace the page. So the send is stopped here, also where the browser would go on (WebKit), and the form
+// is free again. A followed fragment link fires popstate too and leaves the send alone.
+let followed;
+addEventListener('click', event => followed = event.target.closest('a')?.href, true);
 let shown = location.href;
 const page = address => address.split('#')[0];
 addEventListener('popstate', event => {
     if (page(location.href) === page(shown) && (location.hash || shown.includes('#'))) {
         event.stopImmediatePropagation();
+        if (location.href !== followed && document.querySelector('[data-uploading]:not([hidden])')) {
+            window.stop();
+            showAsNotSent();
+        }
     }
+    followed = null;
     shown = location.href;
 });
 // Enhanced navigation changes the page without a popstate. Blazor is there once the scripts have run.
@@ -74,16 +84,22 @@ document.addEventListener('submit', event => {
     });
 });
 
-// Coming back with the browser's Back button must not show a form that is still being sent.
-window.addEventListener('pageshow', event => {
-    if (!event.persisted) {
-        return;
-    }
+// The form as it was before it was sent, with its values: the progress goes, the buttons work again.
+function showAsNotSent() {
     for (const box of document.querySelectorAll('[data-uploading]:not([hidden])')) {
         box.hidden = true;
-        for (const button of box.closest('form').querySelectorAll('button[data-text]')) {
+        const form = box.closest('form');
+        form.querySelector('[data-announce]').textContent = '';
+        for (const button of form.querySelectorAll('button[data-text]')) {
             button.disabled = false;
             button.textContent = button.dataset.text;
         }
+    }
+}
+
+// Coming back with the browser's Back button must not show a form that is still being sent.
+window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+        showAsNotSent();
     }
 });
