@@ -878,6 +878,11 @@ form:has(#split-all:checked) .one-unit {
             margin-inline-start: auto;
         }
 
+        /* The title holds typed text: a word wider than the row, such as an address, is broken. */
+        .entry .pair > :first-child {
+            min-width: 0;
+        }
+
     .entry .after {
         margin-top: 0.5rem;
         padding-top: 0.5rem;

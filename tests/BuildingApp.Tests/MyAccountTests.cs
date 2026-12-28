@@ -249,6 +249,19 @@ public class MyAccountTests
         Assert.DoesNotContain("class=\"card balance\"", html);
     }
 
+    // No browser here: the rule that lets the title of a row, which holds typed text, shrink below its
+    // longest word, so that the word breaks. Amounts and dates stay whole.
+    [Fact]
+    public void A_long_unbroken_description_breaks_and_amounts_and_dates_stay_whole()
+    {
+        var css = File.ReadAllText(
+            Path.Combine(RepositoryFolder.Root, "src", "BuildingApp", "wwwroot", "app.css"));
+
+        Assert.Matches(@"\.entry \.pair > :first-child\s*\{\s*min-width: 0;\s*\}", css);
+        Assert.Matches(@"\.list-row\.entry\s*\{[^}]*overflow-wrap: break-word;", css);
+        Assert.Matches(@"\.entry \.whole, \.card\.balance \.whole\s*\{\s*white-space: nowrap;", css);
+    }
+
     private static async Task<string> Get(HttpClient client, string address)
     {
         var response = await client.GetAsync(address);

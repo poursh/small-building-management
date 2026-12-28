@@ -2,7 +2,7 @@
 
 Penpot file: the connected file (the one that holds `issue-22`). Page: `issue-17`. Boards are named `resident / my account / <state>`, Persian, right to left, 360 px wide (one at 320 px). All names and amounts are invented. "Today" is 6 Dey 1405. No dark boards; colours follow issues 22 and 29.
 
-The approved boards on `issue-22` still apply where this page does not replace them. **Not yet approved.**
+The approved boards on `issue-22` still apply where this page does not replace them. **Approved by the user (2026-12-29)**, with the opening balance at the bottom of the list.
 
 ## Changes to the approved design
 
@@ -76,13 +76,13 @@ Home, tab `حساب من`, choose the account if there are two, read from the ne
 - **Account choice:** built like the appearance choice of issue 33: buttons with `aria-pressed` in a form, in a group labelled `حساب`. It works without a script.
 - **Labels:** the rows are one list (`ul`), newest first. Each item reads as title, amount, date, total, balance. Add hidden text `ریال کل هزینه` after `از <total>`.
 - **Contrast:** approved pairs. **Meaning without colour:** a row is `سهم` or `پرداخت` in words; balances have `بدهکار`, `بستانکار` or `تسویه`.
-- **Small screens:** no word or number breaks in the middle at 320 px. Keep an amount with `ریال`, a date, and `<number> <word>` unbroken; when label and value do not fit, the value moves to its own line. Text wraps only at spaces. (`app.css` sets `overflow-wrap: anywhere` on the body; these parts must override it.)
+- **Small screens:** no word or number breaks in the middle at 320 px. Keep an amount with `ریال`, a date, and `<number> <word>` unbroken; when label and value do not fit, the value moves to its own line. Text wraps only at spaces; a single unbroken string wider than the row, such as a web address in a description, breaks to fit it. (`app.css` sets `overflow-wrap: anywhere` on the body; these parts must override it.)
 
 ## Criteria notes
 
-- **"The list starts with the opening balance ... in date order":** the approved design lists the newest entry first, with the opening balance at the bottom. This design keeps the approved order and reads "starts" as the start in time. If the criterion means top of the screen, the order has to turn around (oldest first); that is a change to the approved design. Please decide.
+- **"The list starts with the opening balance ... in date order":** the approved design lists the newest entry first, with the opening balance at the bottom. This design keeps the approved order and reads "starts" as the start in time. Decided: the opening balance stays at the bottom.
 
-## Decisions to check
+## Approved decisions
 
 1. Newest first, opening balance at the bottom (see above).
 2. Each share shows `از <expense total>`.
