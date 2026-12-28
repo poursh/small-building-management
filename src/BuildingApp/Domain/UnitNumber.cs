@@ -9,6 +9,7 @@ public enum NumberProblem
     None,
     Missing,
     NotAllowed,
+    Mixed,
     TooLong,
 }
 
@@ -69,6 +70,13 @@ public static partial class UnitNumber
         if (!number.Any(letters.Contains))
         {
             return NumberProblem.Missing;
+        }
+
+        // Persian and Latin letters run in opposite directions, so different mixed names can be
+        // shown the same.
+        if (number.Any(PersianLetters.Contains) && number.Any(LatinLetters.Contains))
+        {
+            return NumberProblem.Mixed;
         }
 
         return number.Length > MaxLength ? NumberProblem.TooLong : NumberProblem.None;

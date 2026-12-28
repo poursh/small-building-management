@@ -115,6 +115,12 @@ public class UnitRulesTests
     [InlineData("( / )", NumberProblem.Missing)]
     [InlineData(".\u200C.", NumberProblem.Missing)]
     [InlineData("123456789012345678901", NumberProblem.TooLong)]
+    [InlineData("A-ب", NumberProblem.Mixed)]
+    [InlineData("ب-A", NumberProblem.Mixed)]
+    [InlineData("بلوک A 1", NumberProblem.Mixed)]
+    [InlineData("بلوک 1-A", NumberProblem.Mixed)]
+    [InlineData("A 1 ب", NumberProblem.Mixed)]
+    [InlineData("Bلوک", NumberProblem.Mixed)]
     public void A_number_needs_a_letter_or_digit_and_is_short(string typed, NumberProblem problem) =>
         Assert.Equal(problem, UnitNumber.Check(UnitNumber.Normalize(typed)));
 

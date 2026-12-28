@@ -11,8 +11,8 @@ public static class UnitText
     public static string Name(string number) => $"واحد {Isolated(Digits.ToPersian(number), number)}";
 
     // In a right-to-left line the parts of "1-2", "B-1" or "1 2" change places. An isolate reads
-    // them in one direction: right to left when there is a Persian letter, so that "A-ب" and "ب-A"
-    // do not look the same, and left to right otherwise. Plain digits and a Persian word need none.
+    // them in one direction: right to left for a Persian name, left to right otherwise. Plain
+    // digits and a Persian word need none.
     private static string Isolated(string shown, string number) =>
         number.All(char.IsAsciiDigit) || number.All(c => c == '\u200C' || IsPersian(c))
             ? shown
@@ -26,6 +26,7 @@ public static class UnitText
         NumberProblem.None => null,
         NumberProblem.Missing => "شماره واحد را وارد کنید.",
         NumberProblem.NotAllowed => "فقط حرف، رقم، فاصله و نشانه‌های - / . ( ) پذیرفته می‌شود.",
+        NumberProblem.Mixed => "حروف فارسی و لاتین را با هم در یک شماره ننویسید.",
         _ => "شماره واحد حداکثر ۲۰ نویسه است.",
     };
 
