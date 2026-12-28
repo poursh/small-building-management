@@ -112,21 +112,15 @@ public class ColourTests
         var files = Directory.EnumerateFiles(Source, "*", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(Source, file).Replace('\\', '/'))
             .Where(file => !file.StartsWith("bin/") && !file.StartsWith("obj/"))
-            .Where(file => file.EndsWith(".css") || file.EndsWith(".razor"))
+            .Where(file => Scanned.Contains(Path.GetExtension(file)))
             .ToList();
         Assert.Contains("wwwroot/app.css", files);
         Assert.Contains("Components/App.razor", files);
+        Assert.Contains("Program.cs", files);
 
         var found = files.SelectMany(file =>
-        {
-            var text = WithoutComments(File.ReadAllText(Path.Combine(Source, file)));
-            if (file == "wwwroot/app.css")
-            {
-                text = Regex.Replace(text, @":root\s*\{[^}]*\}", "");
-            }
-
-            return WrittenColours(file, text).Select(colour => $"{file}: {colour}");
-        });
+            WrittenColours(file, File.ReadAllText(Path.Combine(Source, file)))
+                .Select(colour => $"{file}: {colour}"));
 
         Assert.Empty(found);
     }
@@ -140,6 +134,25 @@ public class ColourTests
     [InlineData("a.razor", "<path fill=\"white\" />")]
     [InlineData("a.razor", "<path stroke=\"#0F6B66\" />")]
     [InlineData("a.razor", "<style>p { color: navy; }</style>")]
+    [InlineData("a.razor", "<p style='color: red'>x</p>")]
+    [InlineData("a.razor", "<path fill='white' />")]
+    [InlineData("a.razor", "<font color='red'>x</font>")]
+    [InlineData("a.razor", "<p style=\"@(true ? \"color: red\" : \"\")\">x</p>")]
+    [InlineData("a.razor", "<p style=\"color: @(\"red\")\">x</p>")]
+    [InlineData("a.razor", "<path fill=\"@(paid ? \"green\" : \"none\")\" />")]
+    [InlineData("a.razor", "@code { string Style = \"color: red\"; }")]
+    [InlineData("wwwroot/app.css", ":root { --text: #000; }\n:root { color: red; }")]
+    [InlineData("wwwroot/app.css", ":root { --text: #000; }\n:root { --late: #111; }")]
+    [InlineData("a.css", "p { background: Canvas; }")]
+    [InlineData("a.css", "p { color: CanvasText }")]
+    [InlineData("a.css", "p { border-color: ButtonBorder; }")]
+    [InlineData("a.razor", "<p style=\"color: LinkText\">x</p>")]
+    [InlineData("wwwroot/icon.svg", "<svg><path fill=\"#fff\" /></svg>")]
+    [InlineData("wwwroot/icon.svg", "<svg><path stroke='black' /></svg>")]
+    [InlineData("wwwroot/icon.svg", "<svg><style>path { fill: red }</style></svg>")]
+    [InlineData("a.cs", "var style = \"color: red\";")]
+    [InlineData("a.cs", "var html = \"<p style='margin: 0; background: navy'>\";")]
+    [InlineData("a.cs", "const string Accent = \"#0F6B66\";")]
     public void A_written_colour_is_found(string file, string text) => Assert.NotEmpty(WrittenColours(file, text));
 
     [Theory]
@@ -147,7 +160,26 @@ public class ColourTests
     [InlineData("a.css", ".red:hover { fill: currentColor; }")]
     [InlineData("a.razor", "<a href=\"#content\">Paid in green &#8594;</a>")]
     [InlineData("a.razor", "<path style=\"fill: var(--primary)\" stroke=\"currentColor\" />")]
+    [InlineData("a.css", "p { transition: background 0.2s; grid-area: menu; background: url(\"red.png\"); }")]
+    [InlineData("a.razor", "<p style=\"width: @(item.Tan)%; height: @field\">رنگ قرمز: #۱۲۳</p>")]
+    [InlineData("a.razor", "<p style='color: @(\"var(--danger)\")'>x</p>")]
+    [InlineData("wwwroot/icon.svg",
+        "<svg fill=\"none\" stroke=\"currentColor\" color=\"inherit\"><path fill=\"transparent\" stroke=\"var(--primary)\" />" +
+        "<path fill=\"url(#add)\" /><use href=\"#bad\" /></svg>")]
+    [InlineData("a.cs", "#region Colours\n// see #123\nvar red = Color.Red; Paint(color: red, fill: tan);\n#endregion")]
+    [InlineData("a.cs", "var message = \"The red unit: green light, بدهکار\";")]
     public void A_shared_colour_is_accepted(string file, string text) => Assert.Empty(WrittenColours(file, text));
+
+    private static readonly string[] Scanned = [".css", ".razor", ".svg", ".cs"];
+
+    // The CSS system colours, current and old.
+    private const string SystemNames =
+        "accentcolor|accentcolortext|activeborder|activecaption|activetext|appworkspace|background|buttonborder|" +
+        "buttonface|buttonhighlight|buttonshadow|buttontext|canvas|canvastext|captiontext|field|fieldtext|" +
+        "graytext|highlight|highlighttext|inactiveborder|inactivecaption|inactivecaptiontext|infobackground|" +
+        "infotext|linktext|mark|marktext|menu|menutext|scrollbar|selecteditem|selecteditemtext|" +
+        "threeddarkshadow|threedface|threedhighlight|threedlightshadow|threedshadow|visitedtext|window|" +
+        "windowframe|windowtext";
 
     private const string Names =
         "aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|" +
@@ -166,26 +198,87 @@ public class ColourTests
         "seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|" +
         "teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen";
 
-    // Hex and colour functions anywhere; colour names only where a style is written.
+    // A razor expression in brackets may hold quotes of the attribute's own kind.
+    private const string Expression = @"@\((?>""[^""\n]*""|[^()""]|\((?<depth>)|\)(?<-depth>))*(?(depth)(?!))\)";
+
+    private const string Quoted =
+        @"(?:""(?<value>(?:" + Expression + @"|[^""])*)""|'(?<value>(?:" + Expression + @"|[^'])*)')";
+
+    private const string Declaration =
+        @"(?<=(?:[;{]|^)\s*)(?<property>-{0,2}[a-z][\w-]*)\s*:\s*(?<value>[^;{}]+)";
+
+    // The properties that take a colour; a name elsewhere (a grid area, a transition) is not one.
+    private const string ColourProperty =
+        @"^(?:--[\w-]+|(?:-[a-z]+-)?(?:[a-z-]*color|[a-z-]*shadow|[a-z-]*stroke|fill|filter|" +
+        @"(?:background|border|outline|column-rule|text-decoration|text-emphasis|mask)[a-z-]*))$";
+
+    // Hex and colour functions anywhere; colour names only where a style is written. C# that names a colour
+    // without a style declaration (Color.Red) is not checked: it cannot be told from ordinary code.
     private static IEnumerable<string> WrittenColours(string file, string text)
     {
-        var literals = Regex.Matches(text,
-            @"(?<![&\w])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(",
-            RegexOptions.IgnoreCase);
+        text = WithoutComments(text);
+        if (file.EndsWith(".cs") || file.EndsWith(".razor"))
+        {
+            text = Regex.Replace(text, @"^[ \t]*//.*$", "", RegexOptions.Multiline);
+        }
 
-        const string declaration = @"(?<=(?:[;{]|^)\s*)[\w-]+\s*:\s*(?<value>[^;{}]+)";
-        var styles = file.EndsWith(".css")
-            ? Values(text, declaration)
-            : Values(text, @"<style[^>]*>(?<value>.*?)</style>").SelectMany(block => Values(block, declaration))
-                .Concat(Values(text, @"\sstyle\s*=\s*""(?<value>[^""]*)""")
-                    .SelectMany(style => Values(style, declaration)))
-                .Concat(Values(text, @"\s(?:fill|stroke|color|bgcolor|stop-color)\s*=\s*""(?<value>[^""]*)"""));
+        if (file == "wwwroot/app.css")
+        {
+            // Only the one dark block and the first light block may write colours.
+            text = new Regex(DarkPattern).Replace(text, "", 1);
+            text = new Regex(RootPattern).Replace(text, "", 1);
+        }
 
-        var named = styles.SelectMany(value =>
-            Regex.Matches(value, $@"(?<![\w-])(?:{Names})(?![\w-])", RegexOptions.IgnoreCase));
+        // "#add" in a link or a reference is an id, not a colour.
+        var literals = Regex.Matches(
+                Regex.Replace(text, @"url\(\s*[""']?#[\w-]+[""']?\s*\)|href\s*=\s*[""']#[\w-]*[""']", ""),
+                @"(?<![&\w])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])" +
+                @"|(?<![\w.-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*(?:[\d.]|from\b|var\()" +
+                @"|(?<![\w.-])color\(\s*(?:from\b|srgb|display-p3|rec2020|a98-rgb|prophoto-rgb|xyz)",
+                RegexOptions.IgnoreCase)
+            .Select(match => match.Value);
 
-        return literals.Concat(named).Select(match => match.Value);
+        return literals.Concat(StyleValues(file, text).SelectMany(NamedColours));
     }
+
+    private static IEnumerable<string> StyleValues(string file, string text)
+    {
+        if (file.EndsWith(".css"))
+        {
+            return Declared(text);
+        }
+
+        var blocks = Values(text, @"<style[^>]*>(?<value>.*?)</style>").SelectMany(Declared);
+        var styles = Values(text, @"(?<![\w-])style\s*=\s*" + Quoted).Select(Strings).SelectMany(Declared);
+        var attributes = Values(text,
+                @"(?<![\w-])(?:fill|stroke|color|bgcolor|stop-color|flood-color|lighting-color)\s*=\s*" + Quoted)
+            .Select(Strings);
+        var code = file.EndsWith(".svg")
+            ? []
+            : Values(text, @"""(?<value>(?:\\.|[^""\\\n])*)""").SelectMany(Declared);
+
+        return blocks.Concat(styles).Concat(attributes).Concat(code);
+    }
+
+    // The values of the declarations that take a colour.
+    private static IEnumerable<string> Declared(string style) =>
+        Regex.Matches(style, Declaration, RegexOptions.IgnoreCase)
+            .Where(match => Regex.IsMatch(match.Groups["property"].Value, ColourProperty, RegexOptions.IgnoreCase))
+            .Select(match => match.Groups["value"].Value);
+
+    // Of a razor expression only its strings are style; its names are C#.
+    private static string Strings(string value)
+    {
+        value = Regex.Replace(value, Expression, expression =>
+            string.Join(' ', Values(expression.Value, @"""(?<value>[^""\n]*)""")));
+
+        return Regex.Replace(value, @"@[\w.]+", "");
+    }
+
+    private static IEnumerable<string> NamedColours(string value) =>
+        Regex.Matches(Regex.Replace(value, @"url\([^)]*\)", ""),
+                $@"(?<![\w.-])(?:{Names}|{SystemNames})(?![\w-])", RegexOptions.IgnoreCase)
+            .Select(match => match.Value);
 
     private static IEnumerable<string> Values(string text, string pattern) =>
         Regex.Matches(text, pattern, RegexOptions.IgnoreCase | RegexOptions.Singleline)
@@ -194,10 +287,14 @@ public class ColourTests
     private static string WithoutComments(string text) =>
         Regex.Replace(text, @"/\*.*?\*/|@\*.*?\*@|<!--.*?-->", "", RegexOptions.Singleline);
 
-    private static string LightBlock() => Regex.Match(Css, @":root\s*\{[^}]*\}").Value;
+    private const string RootPattern = @":root\s*\{[^}]*\}";
 
-    private static string DarkBlock() =>
-        Regex.Match(Css, Regex.Escape(DarkQuery) + @"\s*\{\s*:root\s*\{[^}]*\}\s*\}").Value;
+    private static readonly string DarkPattern =
+        Regex.Escape(DarkQuery) + @"\s*\{\s*" + RootPattern + @"\s*\}";
+
+    private static string LightBlock() => Regex.Match(Css, RootPattern).Value;
+
+    private static string DarkBlock() => Regex.Match(Css, DarkPattern).Value;
 
     private static Dictionary<string, string> Light() => Properties(LightBlock());
 
