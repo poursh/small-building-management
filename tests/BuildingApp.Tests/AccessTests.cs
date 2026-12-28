@@ -19,6 +19,8 @@ public class AccessTests
     private static readonly Dictionary<string, (HttpStatusCode Resident, HttpStatusCode Manager, HttpStatusCode Both)> Pages = new()
     {
         ["/"] = (Ok, HttpStatusCode.Redirect, Ok),
+        // With no unit, or one, there is nothing to choose between; ResidentHomeTests has the page with two.
+        ["/units"] = (HttpStatusCode.Redirect, Refused, HttpStatusCode.Redirect),
         ["/my-account"] = (Ok, Refused, Ok),
         ["/building"] = (Ok, Refused, Ok),
         ["/account"] = (Ok, Ok, Ok),

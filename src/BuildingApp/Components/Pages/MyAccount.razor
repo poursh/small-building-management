@@ -1,5 +1,10 @@
 @page "/my-account"
 @attribute [Authorize(Roles = RoleNames.Resident)]
 
-<PageHeader Title="حساب من" AccountAddress="/account?view=resident" />
+<PageHeader Title="حساب من" AccountAddress="@View.Address("/account", true, Asked)" />
 <NotBuiltYet />
+
+@code {
+    [SupplyParameterFromQuery(Name = "unit")]
+    private string? Asked { get; set; }
+}
