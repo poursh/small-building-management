@@ -35,8 +35,8 @@ addEventListener('DOMContentLoaded', () =>
     Blazor.addEventListener('enhancedload', () => shown = location.href));
 
 // The payment form (docs/design/issue-15): a change of unit, account or date asks the server for the
-// payer list again, and only that part of the page is replaced, so the focus stays. Without this
-// script the form has a button for it.
+// payer list again, and only that part of the page is replaced; a focused control in it gets the focus
+// back (#51). Without this script the form has a button for it.
 let payerRequest = 0;
 document.addEventListener('change', async event => {
     const field = event.target;
@@ -66,8 +66,13 @@ document.addEventListener('change', async event => {
         return;
     }
 
+    // The payer list, or the link about a missing owner: found again by its id or its address.
+    const held = document.activeElement;
     form.querySelector('[data-payer]').innerHTML = payer.innerHTML;
     form.querySelector('[data-payer-warnings]').innerHTML = page.querySelector('[data-payer-warnings]').innerHTML;
+    if (!held.isConnected) {
+        form.querySelector(held.id ? `#${held.id}` : `a[href="${held.getAttribute('href')}"]`)?.focus();
+    }
     form.querySelector('[name="Input.For"]').value = page.querySelector('[name="Input.For"]').value;
     const blocked = payer.dataset.blocked === 'true';
     for (const button of form.querySelectorAll('button[type="submit"]')) {
