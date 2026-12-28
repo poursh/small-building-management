@@ -716,11 +716,6 @@ form:has(#split-all:checked) .one-unit {
         accent-color: var(--primary);
     }
 
-.button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
 .bill-image {
     display: block;
     max-width: 100%;
