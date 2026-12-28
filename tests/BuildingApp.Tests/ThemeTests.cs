@@ -253,7 +253,7 @@ public class ThemeTests
                 ? $"{option.Item1} true <span aria-hidden=\"true\">✓ </span>{option.Item2}"
                 : $"{option.Item1} false {option.Item2}"),
             Options(html).Select(button => $"{button.Value} {button.Pressed} {button.Content}"));
-        Assert.DoesNotContain("data-enhance", html);
+        Assert.DoesNotMatch("data-enhance(?!-nav)", html); // No enhanced form; the skip link has data-enhance-nav.
         Assert.DoesNotContain(" autofocus", html); // The attribute, not the router's selector.
     }
 
