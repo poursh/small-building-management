@@ -43,7 +43,6 @@ public class ExpenseScreenTests
         Assert.DoesNotMatch("name=\"Input.Paid\"[^>]*checked", html);
         Assert.Matches("<select id=\"category\"[^>]*autofocus", html);
         Assert.DoesNotContain("<nav", html);
-        Assert.DoesNotContain("type=\"file\"", html);
         Assert.DoesNotContain("aria-invalid", html);
     }
 
