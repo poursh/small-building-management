@@ -228,7 +228,7 @@ public class BackupTests
         var old = await manager.GetAsync(download);
         Assert.Equal(HttpStatusCode.Redirect, old.StatusCode);
         var html = await TestApp.Read(await manager.GetAsync(TestApp.PathOf(old.Headers.Location)));
-        Assert.Contains($"role=\"alert\">{Gone}</div>", html);
+        Assert.Contains($"<div class=\"alert warning\" role=\"alert\">{Gone}</div>", html);
         Assert.Contains(About, html);
         Assert.Contains(Make, html);
     }
