@@ -20,8 +20,9 @@
 
 <body>
     <Routes />
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    @* app.js first: its popstate listener has to be added before Blazor's. *@
     <script src="@Assets["app.js"]"></script>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
 </html>
