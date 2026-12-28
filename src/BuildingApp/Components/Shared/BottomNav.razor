@@ -32,8 +32,9 @@
         path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/').ToLowerInvariant();
         tabs = user.Identity?.IsAuthenticated != true ? null : path switch
         {
-            // The pages below the expense list, the unit list and the settings index have none.
-            _ when path.StartsWith("manager/expenses/") || path.StartsWith("manager/units/")
+            // The pages below the expense, payment and unit lists and the settings index have none.
+            _ when path.StartsWith("manager/expenses/") || path.StartsWith("manager/payments/")
+                || path.StartsWith("manager/units/")
                 || path.StartsWith("manager/settings/") => null,
             "" or "my-account" or "building" when user.IsInRole(RoleNames.Resident) => Resident,
             _ when (path == "manager" || path.StartsWith("manager/")) && user.IsInRole(RoleNames.Manager) => Manager,

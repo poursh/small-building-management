@@ -1,0 +1,7 @@
+@* The way to the newest payment that blocks a change: docs/design/issue-15/notes.md. *@
+<a class="button secondary" href="@PaymentText.Detail(Blocked.Payment)">دیدن پرداخت @HandoverDate.Show(Blocked.PaidOn)</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public PaymentBlockedException Blocked { get; set; } = null!;
+}

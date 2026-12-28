@@ -29,14 +29,24 @@ else if (unit is not null && holder is not null)
             <dd><bdi>@(Input!.NoNew ? "ندارد" : candidate!.Name)</bdi></dd>
         </dl>
         <ul>
-            <li>آنچه تا این تاریخ به نام <bdi>@holder.Name</bdi> است نزد او می‌ماند.</li>
-            <li>@(Input.NoNew ? "حساب ماهانه از این تاریخ به نام مالک است و از صفر شروع می‌شود." : $"{Role} تازه با مانده صفر شروع می‌کند.")</li>
+            @if (after.Any(account => account.GiverBalance < 0))
+            {
+                <li>بدهی <bdi>@holder.Name</bdi> نزد خودش می‌ماند.</li>
+            }
+            @if (after.Any(account => account.GiverBalance > 0))
+            {
+                <li>بستانکاری <bdi>@holder.Name</bdi> نزد خودش می‌ماند.</li>
+            }
             <li><bdi>@holder.Name</bdi> دیگر به @UnitText.Name(unit.Number) دسترسی ندارد؛ اگر واحد دیگری نداشته باشد نمی‌تواند وارد شود.</li>
             @foreach (var move in moves)
             {
                 <li><ShareMoveText Move="move" /></li>
             }
         </ul>
+        @foreach (var account in after)
+        {
+            <BalancesAfterCard After="account" />
+        }
 
         <form method="post" @formname="handover" @onsubmit="SubmitAsync">
             <AntiforgeryToken />
@@ -61,6 +71,11 @@ else if (unit is not null && holder is not null)
         <dl class="card">
             <dt>@Role فعلی</dt>
             <dd><bdi>@holder.Name</bdi></dd>
+            @foreach (var (kind, balance) in current)
+            {
+                <dt>مانده @ExpenseText.Kind(kind)</dt>
+                <BalanceCell Amount="balance" />
+            }
         </dl>
 
         <form method="post" @formname="handover" @onsubmit="SubmitAsync" novalidate>
@@ -94,6 +109,9 @@ else if (unit is not null && holder is not null)
     private bool ownerChange;
     private bool confirming;
     private IReadOnlyList<ShareMove> moves = [];
+    // What the current holder has in each account that changes hands.
+    private IReadOnlyList<(AccountKind Kind, long Balance)> current = [];
+    private IReadOnlyList<BalancesAfter> after = [];
     private bool stale;
     private Unit? unit;
     private Resident? holder;
@@ -133,8 +151,18 @@ else if (unit is not null && holder is not null)
         {
             unit = null;
             Navigation.NotFound();
+            return;
         }
+
+        var ledger = new UnitLedger(Database, Id);
+        current = [.. Accounts().Select(kind => (kind, ledger.Balance(holder.Id, kind)))];
     }
+
+    // The accounts that the change hands on: with the ownership goes the monthly one the owner holds.
+    private IEnumerable<AccountKind> Accounts() =>
+        !ownerChange ? [AccountKind.Monthly]
+        : Database.ResidentsOf(Id).Tenant is null ? [AccountKind.Project, AccountKind.Monthly]
+        : [AccountKind.Project];
 
     // Changed since the confirmation was shown; by this form itself, when it was sent twice.
     private void Leave() => Navigation.NavigateTo(
@@ -184,7 +212,18 @@ else if (unit is not null && holder is not null)
         {
             confirming = true;
             secret = Input.NoNew ? null : Confirmations.Protect(candidate!.Password);
-            moves = await Database.MovesOfAsync(Id, tenantChange: !ownerChange, ApplyAsync);
+            var residents = Database.ResidentsOf(Id);
+            var accounts = Accounts().ToList();
+            var receiver = "";
+            moves = await Database.MovesOfAsync(Id, tenantChange: !ownerChange,
+                async () => receiver = await ApplyAsync(),
+                look: () =>
+                {
+                    var ledger = new UnitLedger(Database, Id);
+                    var name = Input.NoNew ? residents.Owner!.Name : candidate!.Name;
+                    after = [.. accounts.Select(kind => new BalancesAfter(
+                        kind, holder!.Name, ledger.Balance(holder.Id, kind), name, ledger.Balance(receiver, kind)))];
+                });
             return;
         }
 
@@ -194,9 +233,11 @@ else if (unit is not null && holder is not null)
         Navigation.NavigateTo($"/manager/units/{Id}{Saved}");
     }
 
-    private async Task ApplyAsync()
+    // Answers who has the account after it.
+    private async Task<string> ApplyAsync()
     {
         var person = Input!.NoNew ? null : await Registry.SaveAsync(candidate!);
+        var receiver = person ?? Database.ResidentsOf(Id).Owner!.Id;
         if (ownerChange)
         {
             await Registry.ChangeOwnerAsync(unit!, person!, day);
@@ -205,6 +246,8 @@ else if (unit is not null && holder is not null)
         {
             await Registry.ChangeTenantAsync(unit!, person, day);
         }
+
+        return receiver;
     }
 
     private string Saved => ownerChange ? "?saved=change-owner" : "?saved=change-tenant";

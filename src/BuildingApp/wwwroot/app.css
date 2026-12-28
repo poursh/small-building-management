@@ -569,6 +569,49 @@ form:has(#split-all:checked) .one-unit {
     margin-top: 1rem;
 }
 
+/* Payments and balances, docs/design/issue-15/notes.md. The submit button that Enter presses is not
+   seen. */
+.default-submit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.button:disabled {
+    background: var(--divider);
+    border-color: var(--divider);
+    color: var(--muted);
+    cursor: default;
+}
+
+.month-total, .card.payment {
+    margin-top: 1rem;
+}
+
+.card.consequences h2 + .facts dd {
+    font-weight: 700;
+}
+
+.owes, .list-row .detail.owes {
+    color: var(--danger);
+}
+
+.credit, .list-row .detail.credit {
+    color: var(--success);
+}
+
+.settled, .list-row .detail.settled {
+    color: var(--muted);
+}
+
+.card dd.owes { color: var(--danger); }
+.card dd.credit { color: var(--success); }
+.card dd.settled { color: var(--muted); }
+
 /* Two buttons on one row; below a width of 320 px they stack. docs/design/issue-13/notes.md. */
 .button-row {
     display: flex;
