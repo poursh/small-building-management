@@ -40,6 +40,8 @@ public class AccessTests
         ["/manager/units/{Id:int}/people/{PersonId}/password"] = (Refused, Ok, Ok),
         ["/manager/units/{Id:int}/people/{PersonId}/edit"] = (Refused, Ok, Ok),
         ["/manager/settings"] = (Refused, Ok, Ok),
+        ["/manager/settings/categories"] = (Refused, Ok, Ok),
+        ["/manager/settings/categories/{Id:int}"] = (Refused, Ok, Ok),
         ["/not-found"] = (Ok, Ok, Ok),
         ["/Error"] = (Ok, Ok, Ok),
     };

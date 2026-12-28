@@ -74,6 +74,8 @@ public class ThemeTests
     [InlineData(TestApp.Both, "/manager/units/new")]
     [InlineData(TestApp.Both, "/manager/units/1")]
     [InlineData(TestApp.Both, "/manager/settings")]
+    [InlineData(TestApp.Both, "/manager/settings/categories")]
+    [InlineData(TestApp.Both, "/manager/settings/categories/1")]
     [InlineData(TestApp.Both, "/not-found")]
     [InlineData(TestApp.Both, "/Error")]
     [InlineData(TestApp.Both, "/no-such-page")]

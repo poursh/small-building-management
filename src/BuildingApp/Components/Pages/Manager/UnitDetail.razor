@@ -236,7 +236,7 @@ else if (unit is not null)
 
         var before = unit.Number;
         unit.Number = number;
-        if (await Database.TrySaveUnitAsync())
+        if (await Database.TrySaveAsync())
         {
             SavedNow("number");
             return;

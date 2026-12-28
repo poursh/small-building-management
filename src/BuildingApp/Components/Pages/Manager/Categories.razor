@@ -1,0 +1,101 @@
+@page "/manager/settings/categories"
+@using BuildingApp.Persistence
+@using System.Data.Common
+@inject AppDbContext Database
+@inject ILogger<Categories> Log
+@inject NavigationManager Navigation
+
+<PageHeader Title="دسته‌های هزینه" Back="/manager/settings" />
+
+@if (categories is null)
+{
+    <LoadFailure Message="فهرست دسته‌ها دریافت نشد. دوباره تلاش کنید." Address="/manager/settings/categories" />
+}
+else
+{
+    @if (error is not null)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>دسته اضافه نشد.</div>
+    }
+    else if (Saved == "added")
+    {
+        <div class="alert success" role="status">✓ دسته اضافه شد.</div>
+    }
+    else if (Saved == "renamed")
+    {
+        <div class="alert success" role="status">✓ نام دسته ذخیره شد.</div>
+    }
+
+    <form method="post" @formname="new-category" @onsubmit="AddAsync" novalidate>
+        <AntiforgeryToken />
+
+        <TextField Id="name" Name="Input.Name" Label="دسته تازه" Direction="auto" Value="@Input!.Name"
+                   Error="@error" />
+
+        <button type="submit" class="button primary">افزودن دسته</button>
+    </form>
+
+    <ul class="list">
+        @foreach (var category in categories)
+        {
+            <li>
+                <a class="list-row" href="/manager/settings/categories/@category.Id">
+                    <span><strong><bdi>@category.Name</bdi></strong></span>
+                    <span class="action">تغییر نام <span aria-hidden="true">‹</span></span>
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    // Null when the categories could not be read.
+    private IReadOnlyList<ExpenseCategory>? categories;
+    private string? error;
+
+    [SupplyParameterFromForm(FormName = "new-category")]
+    private Fields? Input { get; set; }
+
+    /// <summary>Set on the address a saved form sends to.</summary>
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        try
+        {
+            categories = Database.ExpenseCategories.OrderBy(category => category.Id).ToList();
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The categories could not be read.");
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        var name = CategoryName.Normalize(Input!.Name);
+        error = CategoryText.Error(CategoryName.Check(name))
+            ?? (Database.ExpenseCategories.IsTaken(name) ? CategoryText.Taken : null);
+        if (error is not null)
+        {
+            return;
+        }
+
+        Database.ExpenseCategories.Add(new ExpenseCategory { Name = name });
+        if (await Database.TrySaveAsync())
+        {
+            // A new address, so that reloading does not send the form again.
+            Navigation.NavigateTo("/manager/settings/categories?saved=added");
+            return;
+        }
+
+        error = CategoryText.Taken;
+    }
+
+    private sealed class Fields
+    {
+        public string? Name { get; set; }
+    }
+}
