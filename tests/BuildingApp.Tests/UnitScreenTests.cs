@@ -232,10 +232,13 @@ public class UnitScreenTests
 
     // Without an isolate, a right-to-left page shows the parts of such a name in another order.
     [Theory]
-    [InlineData("1-2", "\u2068۱-۲\u2069")]
-    [InlineData("1 2", "\u2068۱ ۲\u2069")]
-    [InlineData("B-1", "\u2068B-۱\u2069")]
-    [InlineData("(الف)", "\u2068(الف)\u2069")]
+    [InlineData("1-2", "\u2066۱-۲\u2069")]
+    [InlineData("1 2", "\u2066۱ ۲\u2069")]
+    [InlineData("B-1", "\u2066B-۱\u2069")]
+    [InlineData("(الف)", "\u2067(الف)\u2069")]
+    [InlineData("A-ب", "\u2067A-ب\u2069")]
+    [InlineData("ب-A", "\u2067ب-A\u2069")]
+    [InlineData("A بلوک", "\u2067A بلوک\u2069")]
     public async Task A_name_of_several_parts_is_isolated_and_read_in_its_own_direction(string number, string shown)
     {
         await using var app = new TestApp();

@@ -11,11 +11,14 @@ public static class UnitText
     public static string Name(string number) => $"واحد {Isolated(Digits.ToPersian(number), number)}";
 
     // In a right-to-left line the parts of "1-2", "B-1" or "1 2" change places. An isolate reads
-    // them in their own direction. Plain digits and a Persian word need none.
+    // them in one direction: right to left when there is a Persian letter, so that "A-ب" and "ب-A"
+    // do not look the same, and left to right otherwise. Plain digits and a Persian word need none.
     private static string Isolated(string shown, string number) =>
-        number.All(char.IsAsciiDigit) || number.All(c => c == '\u200C' || (c > 'z' && char.IsLetter(c)))
+        number.All(char.IsAsciiDigit) || number.All(c => c == '\u200C' || IsPersian(c))
             ? shown
-            : $"\u2068{shown}\u2069";
+            : $"{(number.Any(IsPersian) ? '\u2067' : '\u2066')}{shown}\u2069";
+
+    private static bool IsPersian(char c) => c > 'z' && char.IsLetter(c);
 
     /// <summary>What is wrong with a normalized number by itself, or null.</summary>
     public static string? NumberError(string number) => UnitNumber.Check(number) switch
