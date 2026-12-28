@@ -450,6 +450,46 @@ public class ResidentScreenTests
         Assert.Equal(0, await Count(app, database => database.SignInFailures));
     }
 
+    // Wrong passwords can be given for a number before anyone has it.
+    [Fact]
+    public async Task A_new_account_is_not_locked_by_guesses_made_before_it_existed()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await Lock(app, Owner);
+
+        await AddUnit(client, "1", OwnerName, Owner, First);
+
+        Assert.Equal(HttpStatusCode.Redirect, (await TestApp.SignIn(app.Client(), Owner, First)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_lock_on_an_existing_account_stays_when_it_gets_another_unit()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        await AddUnit(client, "1", OwnerName, Owner, First);
+        await Lock(app, Owner);
+
+        await AddUnit(client, "2", OwnerName, Owner, "");
+
+        Assert.Equal(HttpStatusCode.OK, (await TestApp.SignIn(app.Client(), Owner, First)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_person_moved_to_a_locked_number_can_sign_in_with_it()
+    {
+        await using var app = new TestApp();
+        var client = await app.SignedIn(TestApp.Manager);
+        var address = await PersonPage(app, client, "edit");
+        await Lock(app, "09120000019");
+
+        await Edit(client, address, OwnerName, "09120000019");
+
+        var response = await TestApp.SignIn(app.Client(), "09120000019", First);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+    }
+
     [Theory]
     [InlineData("", Owner, NameMissing)]
     [InlineData(OwnerName, "123", PhoneWrong)]
@@ -622,6 +662,15 @@ public class ResidentScreenTests
             });
 
             await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync());
+        }
+    }
+
+    private static async Task Lock(TestApp app, string phone)
+    {
+        var guesses = app.Client();
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            await TestApp.SignIn(guesses, phone, "not-the-password");
         }
     }
 

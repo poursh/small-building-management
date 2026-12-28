@@ -76,6 +76,8 @@ public class ResidentRegistry(
         {
             account = new IdentityUser { UserName = candidate.Phone, PhoneNumber = candidate.Phone };
             Succeeded(await users.CreateAsync(account, candidate.Password));
+            // Guesses made before the number had an account do not lock the new one.
+            await failures.ClearAsync(candidate.Phone);
         }
 
         if (await database.People.FindAsync(account.Id) is null)
@@ -142,6 +144,7 @@ public class ResidentRegistry(
             // Saves the account and ends its sessions.
             Succeeded(await users.UpdateSecurityStampAsync(account));
             await failures.ClearAsync(before);
+            await failures.ClearAsync(phone!);
         }
 
         await database.SaveChangesAsync();
