@@ -510,3 +510,69 @@ form + form {
         flex: 1 1 6rem;
         min-width: 0;
     }
+
+/* Expenses, docs/design/issue-12/notes.md. */
+.choice {
+    min-width: 0;
+    margin: 1rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+    .choice legend {
+        padding: 0;
+        font-size: 0.8125rem;
+        font-weight: 500;
+    }
+
+    .choice .check {
+        margin: 0;
+        font-size: 0.875rem;
+        font-weight: 400;
+    }
+
+/* The unit is only chosen for an expense of one unit; without :has it is always there. */
+form:has(#split-all:checked) .one-unit {
+    display: none;
+}
+
+.list-row .amount {
+    flex: 0 1 auto;
+    text-align: end;
+}
+
+.card.shares {
+    margin-top: 1rem;
+}
+
+    .card.shares ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .card.shares li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.5rem 0;
+    }
+
+        .card.shares li + li {
+            border-top: 1px solid var(--divider);
+        }
+
+        .card.shares li > span {
+            min-width: 0;
+        }
+
+    .card.shares .detail {
+        display: block;
+        color: var(--muted);
+        font-size: 0.75rem;
+    }
+
+        .card.shares .detail.warning {
+            color: var(--warn);
+        }

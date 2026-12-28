@@ -1,0 +1,127 @@
+@page "/manager/expenses/{Id:int}"
+@using BuildingApp.Persistence
+@using System.Data.Common
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<ExpenseDetail> Log
+@inject NavigationManager Navigation
+
+@if (loadFailed)
+{
+    <PageHeader Title="جزئیات هزینه" Back="@ExpenseText.List" />
+    <LoadFailure Message="هزینه دریافت نشد. دوباره تلاش کنید." Address="@($"{ExpenseText.List}/{Id}")" />
+}
+else if (expense is not null)
+{
+    var date = JalaliDate.FromDateOnly(expense.Date);
+    <PageHeader Title="جزئیات هزینه" Back="@ExpenseText.ListOf(date.YearMonth)" />
+
+    <section class="card" aria-labelledby="category">
+        <h2 id="category"><bdi>@category</bdi></h2>
+        <dl class="facts">
+            <div>
+                <dt>مبلغ</dt>
+                <dd>@ExpenseText.Amount(expense.Amount)</dd>
+            </div>
+            <div>
+                <dt>تاریخ</dt>
+                <dd>@date.ToString()</dd>
+            </div>
+            <div>
+                <dt>حساب</dt>
+                <dd>@ExpenseText.Kind(expense.Kind)</dd>
+            </div>
+            <div>
+                <dt>تقسیم</dt>
+                <dd>@(expense.Shares is [{ Weight: null }] ? $"فقط {shares[0].Unit}" : "همه واحدها")</dd>
+            </div>
+            <div>
+                <dt>وضعیت</dt>
+                <dd>@ExpenseText.Status(expense.Paid)</dd>
+            </div>
+            @if (expense.Description is not null)
+            {
+                <div>
+                    <dt>توضیح</dt>
+                    <dd><bdi>@expense.Description</bdi></dd>
+                </div>
+            }
+        </dl>
+    </section>
+
+    <section class="card shares" aria-labelledby="shares">
+        <h2 id="shares">سهم واحدها</h2>
+        <ul>
+            @foreach (var share in shares)
+            {
+                <li>
+                    <span>
+                        <strong>@share.Unit</strong>
+                        @if (share.Name is null)
+                        {
+                            <span class="detail warning">مالک ثبت نشده</span>
+                        }
+                        else
+                        {
+                            <span class="detail"><bdi>@share.Name</bdi> (@(share.Owner ? "مالک" : "مستأجر"))</span>
+                        }
+                    </span>
+                    <span>@ExpenseText.Amount(share.Amount)</span>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private ExpenseEntry? expense;
+    private string category = "";
+    private IReadOnlyList<Line> shares = [];
+    private bool loadFailed;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            expense = Database.Expenses.AsNoTracking().Include(e => e.Shares).SingleOrDefault(e => e.Id == Id);
+            if (expense is not null)
+            {
+                Read(expense);
+            }
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "Expense {Id} could not be read.", Id);
+            loadFailed = true;
+            return;
+        }
+
+        if (expense is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    // Each share with whoever holds the account of its unit on the date of the expense.
+    private void Read(ExpenseEntry stored)
+    {
+        category = Database.ExpenseCategories.Find(stored.CategoryId)!.Name;
+        var people = Database.People.ToDictionary(person => person.Id, person => person.Name);
+        var holdings = Database.Holdings.AsNoTracking().ToLookup(holding => holding.UnitId);
+        var charged = stored.Shares.ToDictionary(share => share.UnitId, share => share.Amount);
+        var units = Database.Units.Where(unit => charged.Keys.Contains(unit.Id)).ToList();
+
+        shares = [.. UnitNumber.InOrder(units, unit => unit.Number, unit => unit.Id).Select(unit =>
+        {
+            var history = new UnitHistory([.. holdings[unit.Id]]);
+            var holder = history.HolderOn(stored.Kind, stored.Date);
+            return new Line(UnitText.Name(unit.Number), holder is null ? null : people[holder],
+                holder is not null && history.Owned(holder, stored.Date), charged[unit.Id]);
+        })];
+    }
+
+    private sealed record Line(string Unit, string? Name, bool Owner, long Amount);
+}

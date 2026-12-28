@@ -1,7 +1,7 @@
 <label for="@Id">@Label</label>
 <input id="@Id" name="@Name" type="@Type" dir="@Direction" value="@Value" placeholder="@Placeholder" inputmode="@InputMode" autocomplete="@(Type == "password" ? "new-password" : "off")"
        aria-invalid="@(Error is null ? null : "true")"
-       aria-describedby="@DescribedBy" />
+       aria-describedby="@DescribedBy" maxlength="@MaxLength" />
 @if (Help is not null)
 {
     <p id="@(Id)-hint" class="field-help">@Help</p>
@@ -36,6 +36,9 @@
 
     [Parameter]
     public string? InputMode { get; set; }
+
+    [Parameter]
+    public int? MaxLength { get; set; }
 
     [Parameter]
     public string? Help { get; set; }

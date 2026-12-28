@@ -1,4 +1,119 @@
 @page "/manager/expenses"
+@using BuildingApp.Persistence
+@using System.Data.Common
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<Expenses> Log
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
 
 <PageHeader Title="هزینه‌ها" AccountAddress="/account" />
-<NotBuiltYet />
+
+@if (rows is null)
+{
+    <LoadFailure Message="هزینه‌ها دریافت نشد. دوباره تلاش کنید." Address="@Navigation.ToBaseRelativePath(Navigation.Uri).Insert(0, "/")" />
+}
+else
+{
+    @if (Saved == "true")
+    {
+        <div class="alert success" role="status">✓ هزینه ذخیره شد.</div>
+    }
+
+    <a class="button primary" href="@ExpenseText.New">ثبت هزینه تازه</a>
+
+    <form method="get" action="@ExpenseText.List">
+        <label for="month">ماه</label>
+        <select id="month" name="month">
+            @foreach (var month in months)
+            {
+                <option value="@ExpenseText.MonthValue(month)" selected="@(month == shown)">@month.ToString()</option>
+            }
+        </select>
+        <button type="submit" class="button secondary">نمایش این ماه</button>
+    </form>
+
+    <h2 class="section">هزینه‌های @shown!.ToString()</h2>
+
+    @if (rows.Count == 0)
+    {
+        <div class="empty-state">
+            <p>هزینه‌ای در این ماه ثبت نشده</p>
+            <p>با دکمه «ثبت هزینه تازه» اولین هزینه ماه را وارد کنید.</p>
+        </div>
+    }
+    else
+    {
+        <ul class="list">
+            @foreach (var row in rows)
+            {
+                <li>
+                    <a class="list-row" href="@ExpenseText.List/@row.Id">
+                        <span>
+                            <strong><bdi>@row.Category</bdi></strong>
+                            <span class="detail">@row.Date.ToString() · @ExpenseText.Kind(row.Kind) · @row.Scope</span>
+                            @if (row.Description is not null)
+                            {
+                                <span class="detail"><bdi>@row.Description</bdi></span>
+                            }
+                        </span>
+                        <span class="amount">
+                            <strong>@ExpenseText.Amount(row.Amount)</strong>
+                            <span class="detail">@ExpenseText.Status(row.Paid)</span>
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    // Null when the expenses could not be read.
+    private IReadOnlyList<Row>? rows;
+    private IReadOnlyList<JalaliMonth> months = [];
+    private JalaliMonth? shown;
+
+    [SupplyParameterFromQuery]
+    private string? Month { get; set; }
+
+    /// <summary>Set on the address a saved form sends to.</summary>
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            var current = JalaliDate.Today(Clock).YearMonth;
+            months = [.. Database.Expenses.Select(expense => expense.Date).Distinct().AsEnumerable()
+                .Select(date => JalaliDate.FromDateOnly(date).YearMonth)
+                .Append(current)
+                .Distinct()
+                .OrderByDescending(month => month.Year).ThenByDescending(month => month.Month)];
+            shown = months.FirstOrDefault(month => ExpenseText.MonthValue(month) == Month) ?? current;
+
+            var first = shown.FirstDay.ToDateOnly();
+            var last = shown.LastDay.ToDateOnly();
+            var expenses = Database.Expenses.AsNoTracking().Include(expense => expense.Shares)
+                .Where(expense => expense.Date >= first && expense.Date <= last)
+                .OrderByDescending(expense => expense.Date).ThenByDescending(expense => expense.Id)
+                .ToList();
+            var categories = Database.ExpenseCategories.ToDictionary(category => category.Id, category => category.Name);
+            var units = Database.Units.ToDictionary(unit => unit.Id, unit => unit.Number);
+
+            rows = [.. expenses.Select(expense => new Row(
+                expense.Id, categories[expense.CategoryId], JalaliDate.FromDateOnly(expense.Date), expense.Kind,
+                expense.Shares is [{ Weight: null } only] ? UnitText.Name(units[only.UnitId]) : "همه واحدها",
+                expense.Description, expense.Amount, expense.Paid))];
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The expenses could not be read.");
+        }
+    }
+
+    private sealed record Row(
+        int Id, string Category, JalaliDate Date, AccountKind Kind, string Scope, string? Description, long Amount,
+        bool Paid);
+}

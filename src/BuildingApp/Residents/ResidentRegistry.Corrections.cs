@@ -8,10 +8,9 @@ namespace BuildingApp.Residents;
 /// keeps its identity, so that what is attached to it stays too. Call these in a transaction.
 /// </summary>
 /// <remarks>
-/// When payments, opening balances and shares attach to holdings: a date correction moves the
-/// stored shares dated between the old and new date to the other holding, an undo moves the shares
-/// of a removed holding to the reopened one, and a holding with a payment or an opening balance
-/// is never removed.
+/// Shares of expenses are not attached to holdings, so they follow these changes by themselves;
+/// see <see cref="ExpenseShare"/>. A holding with an opening balance, and once payments attach to
+/// holdings one with a payment, is never removed.
 /// </remarks>
 public partial class ResidentRegistry
 {

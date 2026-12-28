@@ -32,6 +32,10 @@ else if (unit is not null && holder is not null)
             <li>آنچه تا این تاریخ به نام <bdi>@holder.Name</bdi> است نزد او می‌ماند.</li>
             <li>@(Input.NoNew ? "حساب ماهانه از این تاریخ به نام مالک است و از صفر شروع می‌شود." : $"{Role} تازه با مانده صفر شروع می‌کند.")</li>
             <li><bdi>@holder.Name</bdi> دیگر به @UnitText.Name(unit.Number) دسترسی ندارد؛ اگر واحد دیگری نداشته باشد نمی‌تواند وارد شود.</li>
+            @foreach (var move in moves)
+            {
+                <li><ShareMoveText Move="move" /></li>
+            }
         </ul>
 
         <form method="post" @formname="handover" @onsubmit="SubmitAsync">
@@ -89,6 +93,7 @@ else if (unit is not null && holder is not null)
 @code {
     private bool ownerChange;
     private bool confirming;
+    private IReadOnlyList<ShareMove> moves = [];
     private bool stale;
     private Unit? unit;
     private Resident? holder;
@@ -179,22 +184,27 @@ else if (unit is not null && holder is not null)
         {
             confirming = true;
             secret = Input.NoNew ? null : Confirmations.Protect(candidate!.Password);
+            moves = await Database.MovesOfAsync(Id, tenantChange: !ownerChange, ApplyAsync);
             return;
         }
 
-        var person = Input.NoNew ? null : await Registry.SaveAsync(candidate!);
-        if (ownerChange)
-        {
-            await Registry.ChangeOwnerAsync(unit, person!, day);
-        }
-        else
-        {
-            await Registry.ChangeTenantAsync(unit, person, day);
-        }
-
+        await ApplyAsync();
         Confirmations.Saved(Input.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo($"/manager/units/{Id}{Saved}");
+    }
+
+    private async Task ApplyAsync()
+    {
+        var person = Input!.NoNew ? null : await Registry.SaveAsync(candidate!);
+        if (ownerChange)
+        {
+            await Registry.ChangeOwnerAsync(unit!, person!, day);
+        }
+        else
+        {
+            await Registry.ChangeTenantAsync(unit!, person, day);
+        }
     }
 
     private string Saved => ownerChange ? "?saved=change-owner" : "?saved=change-tenant";
