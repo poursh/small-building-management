@@ -251,6 +251,11 @@ input {
             outline: 2px solid var(--danger);
         }
 
+/* With no new tenant there is nothing to type about one. */
+form:has(#no-new:checked) .new-person {
+    display: none;
+}
+
 .field-help {
     margin: 0.25rem 0 0;
     color: var(--muted);

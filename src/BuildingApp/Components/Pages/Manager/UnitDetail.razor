@@ -30,6 +30,14 @@ else if (unit is not null)
     {
         <div class="alert success" role="status">✓ مستأجر ذخیره شد.</div>
     }
+    @if (!submitted && Saved == "change-tenant")
+    {
+        <div class="alert success" role="status">✓ مستأجر @UnitText.Name(unit.Number) تغییر کرد.</div>
+    }
+    @if (!submitted && Saved == "change-owner")
+    {
+        <div class="alert success" role="status">✓ مالک @UnitText.Name(unit.Number) تغییر کرد.</div>
+    }
     @if (!submitted && Saved == "person")
     {
         <div class="alert success" role="status">✓ نام و موبایل ذخیره شد.</div>
@@ -79,6 +87,7 @@ else if (unit is not null)
             <PersonCard Person="residents.Owner" Class="facts" />
             <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/password">تعیین رمز</a>
             <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/edit">ویرایش نام و موبایل</a>
+            <a class="button secondary" href="/manager/units/@Id/change-owner">تغییر مالک</a>
         }
     </section>
 
@@ -105,6 +114,7 @@ else if (unit is not null)
                 <PersonCard Person="residents.Tenant" Class="facts" />
                 <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/password">تعیین رمز</a>
                 <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/edit">ویرایش نام و موبایل</a>
+                <a class="button secondary" href="/manager/units/@Id/change-tenant">تغییر مستأجر</a>
             }
         </section>
     }
@@ -118,7 +128,7 @@ else if (unit is not null)
                 <li class="list-row">
                     <span>
                         <strong><bdi>@former.Name</bdi></strong>
-                        <span class="detail">@(former.Owner ? "مالک" : "مستأجر") تا @JalaliDate.FromDateOnly(former.Until)</span>
+                        <span class="detail">@(former.Owner ? "مالک" : "مستأجر") تا @JalaliDate.FromDateOnly(former.Until.AddDays(-1))</span>
                     </span>
                 </li>
             }

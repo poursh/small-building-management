@@ -118,6 +118,33 @@ public class ResidentRegistry(
         await database.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Hands the monthly account to a new tenant, or with no tenant back to the owner, from the
+    /// handover date. Also records the tenant of a unit that has none. Call it in a transaction.
+    /// </summary>
+    public async Task ChangeTenantAsync(Unit unit, string? tenant, DateOnly date)
+    {
+        var person = tenant ?? Current(unit.Id, AccountKind.Project).PersonId;
+        var monthly = Current(unit.Id, AccountKind.Monthly);
+        Allow(date, database.LastTakenDay(unit.Id, AccountKind.Monthly, ownerMovesIn: tenant is null),
+            unchanged: monthly.PersonId == person);
+        unit.IsEmpty = false;
+        await HandOverAsync([monthly], person, date);
+    }
+
+    /// <summary>
+    /// Hands the project account to a new owner from the handover date, and the monthly account
+    /// too when the old owner holds it. Call it in a transaction.
+    /// </summary>
+    public async Task ChangeOwnerAsync(Unit unit, string owner, DateOnly date)
+    {
+        var project = Current(unit.Id, AccountKind.Project);
+        var monthly = Current(unit.Id, AccountKind.Monthly);
+        Allow(date, database.LastTakenDay(unit.Id, AccountKind.Project), unchanged: project.PersonId == owner);
+        await HandOverAsync(
+            monthly.PersonId == project.PersonId ? [monthly, project] : [project], owner, date);
+    }
+
     /// <summary>Changes the name and phone number of a person, unless something is wrong with them.</summary>
     public async Task<PersonErrors> EditAsync(string person, string? typedName, string? typedPhone)
     {
@@ -176,6 +203,33 @@ public class ResidentRegistry(
         {
             await signIns.RefreshSignInAsync(await AccountAsync(person));
         }
+    }
+
+    private Holding Current(int unit, AccountKind kind) => database.Holdings.Single(
+        holding => holding.UnitId == unit && holding.Kind == kind && holding.Until == null);
+
+    // The database does not stop two periods of one account from overlapping.
+    private static void Allow(DateOnly date, DateOnly lastTaken, bool unchanged)
+    {
+        if (unchanged || date < Holding.BooksStart || date <= lastTaken)
+        {
+            throw new InvalidOperationException("The account cannot be handed over on this date.");
+        }
+    }
+
+    // Ended, never removed: what is attached to a holding stays with whoever held the account.
+    private async Task HandOverAsync(Holding[] ended, string person, DateOnly date)
+    {
+        foreach (var holding in ended)
+        {
+            holding.Until = date;
+        }
+
+        // Saved first: an account has one current holder at any moment.
+        await database.SaveChangesAsync();
+        database.Holdings.AddRange(ended.Select(holding =>
+            new Holding { UnitId = holding.UnitId, Kind = holding.Kind, PersonId = person, From = date }));
+        await database.SaveChangesAsync();
     }
 
     private bool TooShort(string password) => password.Length < identity.Value.Password.RequiredLength;

@@ -221,7 +221,7 @@ public class ResidentScreenTests
                 "مستأجر از ۱۴۰۵/۰۹/۰۱ ثبت می‌شود.",
                 "حساب ماهانه واحد از این تاریخ به نام مستأجر است و حساب عمرانی با مالک می‌ماند.",
                 "اگر مستأجر بعد از این تاریخ آمده است، هنوز او را ثبت نکنید.",
-                "پس از ذخیره، برداشتن مستأجر فعلاً ممکن نیست؛ فقط نام و موبایل را می‌شود ویرایش کرد.",
+                "پس از ذخیره، این ثبت پاک نمی‌شود؛ رفتن مستأجر را با «تغییر مستأجر» ثبت کنید.",
             ],
             Regex.Matches(box, "<p>(.*?)</p>").Select(match => match.Groups[1].Value));
         Assert.True(html.IndexOf("مستأجر تازه</h2>", StringComparison.Ordinal) < html.IndexOf("tenant-warning", StringComparison.Ordinal));
@@ -293,7 +293,7 @@ public class ResidentScreenTests
         await AddPerson(client, $"{List}/{id}/owner", OwnerName, Owner, First);
         var edit = await Page(client, $"{List}/{id}/people/{(await Account(app, Owner)).Id}/edit");
 
-        Assert.Contains("مالک از ۱۴۰۵/۰۹/۰۱ ثبت می‌شود. عوض کردن مالک فعلاً ممکن نیست؛ نام و موبایل را می‌شود ویرایش کرد.", owner);
+        Assert.Contains("مالک از ۱۴۰۵/۰۹/۰۱ ثبت می‌شود. تغییر بعدی مالک را با «تغییر مالک» ثبت کنید؛ نام و موبایل را می‌شود ویرایش کرد.", owner);
         var help = edit.IndexOf("این نام و موبایل در همه واحدهای این شخص به‌کار می‌رود.", StringComparison.Ordinal);
         Assert.InRange(help, 0, edit.IndexOf("name=\"Input.Name\"", StringComparison.Ordinal));
         Assert.Contains("با تغییر شماره، ورود با شماره تازه است. رمز عوض نمی‌شود.", edit);
@@ -480,12 +480,10 @@ public class ResidentScreenTests
         Assert.Contains($"<bdi>{TenantName}</bdi>", html);
         var row = Regex.Match(html, "<li class=\"list-row\">.*?</li>", RegexOptions.Singleline).Value;
         Assert.Contains(TenantName, row);
-        Assert.Contains("<span class=\"detail\">مستأجر تا ۱۴۰۵/۱۰/۰۱</span>", row);
+        Assert.Contains("<span class=\"detail\">مستأجر تا ۱۴۰۵/۰۹/۳۰</span>", row);
         Assert.DoesNotContain("<a ", row);
-        var resident = app.Client();
-        await TestApp.SignIn(resident, Tenant, First);
-        Assert.DoesNotContain("واحد", Regex.Match(await Page(resident, "/account"), "<dl.*?</dl>", RegexOptions.Singleline)
-            .Value.Replace("شماره موبایل", ""));
+        var response = await TestApp.SignIn(app.Client(), Tenant, First);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

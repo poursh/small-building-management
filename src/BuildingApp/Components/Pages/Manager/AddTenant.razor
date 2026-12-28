@@ -17,12 +17,12 @@
         <AntiforgeryToken />
 
         <h2>مستأجر تازه</h2>
-        @* A first tenant cannot be removed yet; the two last lines change with the change of tenant. *@
+        @* A first tenant cannot be removed; a tenant who leaves is a change of tenant. *@
         <div id="tenant-warning" class="alert warning">
             <p>مستأجر از @start ثبت می‌شود.</p>
             <p>حساب ماهانه واحد از این تاریخ به نام مستأجر است و حساب عمرانی با مالک می‌ماند.</p>
             <p>اگر مستأجر بعد از این تاریخ آمده است، هنوز او را ثبت نکنید.</p>
-            <p>پس از ذخیره، برداشتن مستأجر فعلاً ممکن نیست؛ فقط نام و موبایل را می‌شود ویرایش کرد.</p>
+            <p>پس از ذخیره، این ثبت پاک نمی‌شود؛ رفتن مستأجر را با «تغییر مستأجر» ثبت کنید.</p>
         </div>
         <PersonFields Name="@Input!.Name" Phone="@Input.Phone" Errors="errors" />
 

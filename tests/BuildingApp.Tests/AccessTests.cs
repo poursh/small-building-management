@@ -31,6 +31,9 @@ public class AccessTests
         ["/manager/units/{Id:int}"] = (Refused, Ok, Ok),
         ["/manager/units/{Id:int}/owner"] = (Refused, Ok, Ok),
         ["/manager/units/{Id:int}/tenant"] = (Refused, Ok, Ok),
+        // Unit 1 has no tenant to change; ChangeOfHolderTests has the page with one.
+        ["/manager/units/{Id:int}/change-tenant"] = (Refused, HttpStatusCode.NotFound, HttpStatusCode.NotFound),
+        ["/manager/units/{Id:int}/change-owner"] = (Refused, Ok, Ok),
         ["/manager/units/{Id:int}/people/{PersonId}/password"] = (Refused, Ok, Ok),
         ["/manager/units/{Id:int}/people/{PersonId}/edit"] = (Refused, Ok, Ok),
         ["/manager/settings"] = (Refused, Ok, Ok),

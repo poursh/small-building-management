@@ -25,6 +25,7 @@ public static class SignInSetup
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddEntityFrameworkStores<AppDbContext>()
+            .AddSignInManager<HolderSignInManager>()
             .AddDefaultTokenProviders();
         services.AddScoped<IPasswordHasher<IdentityUser>, DigitPasswordHasher>();
         services.AddScoped<PhoneSignIn>();
