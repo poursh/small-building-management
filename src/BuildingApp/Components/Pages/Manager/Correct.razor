@@ -110,7 +110,15 @@ else if (unit is not null && change is not null)
     }
     else
     {
-        @if (nothingChanged)
+        @if (undoRefused)
+        {
+            <div class="alert error" role="alert" tabindex="-1" autofocus>
+                <p>برگرداندن ممکن نیست.</p>
+                <p>مانده اول دوره حساب ماهانه @UnitText.Name(unit.Number) به نام <bdi>@recorded!.Name</bdi> ثبت شده است. اول آن مانده را صفر کنید، سپس دوباره برگردانید.</p>
+            </div>
+            <a class="button secondary" href="@OpeningBalanceText.Address">@OpeningBalanceText.Title</a>
+        }
+        else if (nothingChanged)
         {
             <div class="alert error" role="alert" tabindex="-1" autofocus>چیزی تغییر نکرده است.</div>
         }
@@ -203,6 +211,7 @@ else if (unit is not null && change is not null)
     private string? staleForm;
     private bool confirmingUndo;
     private bool nothingChanged;
+    private bool undoRefused;
     private bool losesAccess;
     private string? returning;
     private string? monthlyReturnsTo;
@@ -288,7 +297,8 @@ else if (unit is not null && change is not null)
         if (Dated)
         {
             dateError = HandoverDate.Read(Input.Date, Clock, out day)
-                ?? (day < change.Earliest ? $"تاریخ باید {HandoverDate.Show(change.Earliest)} یا پس از آن باشد." : null);
+                ?? (day < change.Earliest ? $"تاریخ باید {HandoverDate.Show(change.Earliest)} یا پس از آن باشد." : null)
+                ?? BalanceError();
         }
 
         var password = saving ? Confirmations.Unprotect(Input.Secret) : Input.Password;
@@ -364,15 +374,23 @@ else if (unit is not null && change is not null)
 
         await using var transaction = await Database.Database.BeginTransactionAsync();
         stamp = Confirmations.Stamp(Id);
-        if (Undo!.Step != "save")
+        var saving = Undo!.Step == "save";
+        if (saving && Undo.Stamp != stamp)
         {
-            DescribeUndo();
+            Leave(Undo, "undo");
             return;
         }
 
-        if (Undo.Stamp != stamp)
+        // The period an undo would remove must stay when it has an opening balance.
+        undoRefused = !ownerSide && !change.Departure && Database.HasOpeningBalance(change.Holding);
+        if (undoRefused)
         {
-            Leave(Undo, "undo");
+            return;
+        }
+
+        if (!saving)
+        {
+            DescribeUndo();
             return;
         }
 
@@ -388,6 +406,28 @@ else if (unit is not null && change is not null)
         Confirmations.Saved(Undo.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo($"/manager/units/{Id}?saved=undo");
+    }
+
+    // Why an opening balance does not allow this date for a tenant. The period with the balance
+    // is never removed and keeps starting when the records begin.
+    private string? BalanceError()
+    {
+        if (ownerSide || change!.Departure)
+        {
+            return null;
+        }
+
+        // Moved back over the whole period before, which would remove it.
+        if (day < change.Date && change.Previous is { } previous && previous.From >= day
+            && Database.HasOpeningBalance(previous))
+        {
+            return $"{OpeningBalanceText.Recorded(NameOf(previous.PersonId))} "
+                + $"تاریخ باید پس از {HandoverDate.Show(Holding.BooksStart)} باشد؛ یا اول آن مانده را صفر کنید.";
+        }
+
+        return day > change.Date && Database.HasOpeningBalance(change.Holding)
+            ? $"{OpeningBalanceText.Recorded(recorded!.Name)} اول آن را صفر کنید، سپس تاریخ را عوض کنید."
+            : null;
     }
 
     private void DescribeUndo()

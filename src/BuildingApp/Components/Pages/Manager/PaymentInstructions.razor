@@ -1,0 +1,95 @@
+@page "/manager/settings/payment-instructions"
+@using BuildingApp.Persistence
+@inject AppDbContext Database
+@inject NavigationManager Navigation
+
+<PageHeader Title="روش پرداخت" Back="/manager/settings" />
+
+@if (FirstWrong is { } field)
+{
+    <div class="alert error" role="alert" tabindex="-1" autofocus><a href="@($"{Navigation.Uri.Split('#')[0]}#{field}")">@UnitText.NotSaved</a></div>
+}
+else if (Saved == "true")
+{
+    <div class="alert success" role="status">✓ روش پرداخت ذخیره شد.</div>
+}
+
+<div class="alert info">
+    <p>@(stored ? "ساکنان همین متن، شماره کارت و نام را در صفحه خانه می‌بینند." : "تا ذخیره نشود، ساکنان روش پرداخت را نمی‌بینند.")</p>
+</div>
+
+<form method="post" @formname="payment-instructions" @onsubmit="SaveAsync" novalidate>
+    <AntiforgeryToken />
+
+    <label for="text">توضیح برای ساکنان</label>
+    <textarea id="text" name="Input.Text" rows="5" maxlength="@Longest">@Input!.Text</textarea>
+
+    <TextField Id="card" Name="Input.Card" Label="شماره کارت" Direction="ltr" InputMode="numeric"
+               Value="@Input.Card" Help="۱۶ رقم" Error="@cardError" />
+
+    <TextField Id="holder" Name="Input.Name" Label="به نام" Direction="auto" Value="@Input.Name" Error="@nameError" />
+
+    <button type="submit" class="button primary">ذخیره</button>
+</form>
+
+@code {
+    private const int Longest = 1000;
+
+    private bool stored;
+    private string? cardError;
+    private string? nameError;
+
+    [SupplyParameterFromForm(FormName = "payment-instructions")]
+    private Fields? Input { get; set; }
+
+    /// <summary>Set on the address a saved form sends to.</summary>
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    private string? FirstWrong => cardError is not null ? "card" : nameError is not null ? "holder" : null;
+
+    protected override void OnInitialized()
+    {
+        var text = Database.Value(BuildingSettings.PaymentTextKey);
+        var card = Database.Value(BuildingSettings.CardNumberKey);
+        var name = Database.Value(BuildingSettings.CardHolderKey);
+        stored = text is not null || card is not null || name is not null;
+        Input ??= new() { Text = text, Card = card is null ? null : CardNumber.InGroups(card), Name = name };
+    }
+
+    private async Task SaveAsync()
+    {
+        // As the browser counts it: a line break is one character.
+        var text = (Input!.Text ?? "").ReplaceLineEndings("\n").Trim();
+        if (text.Length > Longest)
+        {
+            // The field takes no more than this, so only a made-up request gets here.
+            throw new InvalidOperationException("The payment instructions are too long.");
+        }
+
+        var card = CardNumber.Normalize(Input.Card);
+        var name = PersonName.Normalize(Input.Name);
+        cardError = card.Length == 0 || CardNumber.IsValid(card) ? null : "شماره کارت ۱۶ رقم است.";
+        nameError = card.Length > 0 && name.Length == 0 ? "نام صاحب کارت را بنویسید." : null;
+        if (FirstWrong is not null)
+        {
+            return;
+        }
+
+        Database.Set(BuildingSettings.PaymentTextKey, text);
+        Database.Set(BuildingSettings.CardNumberKey, card);
+        Database.Set(BuildingSettings.CardHolderKey, name);
+        await Database.SaveChangesAsync();
+        // A new address, so that reloading does not send the form again.
+        Navigation.NavigateTo("/manager/settings/payment-instructions?saved=true");
+    }
+
+    private sealed class Fields
+    {
+        public string? Text { get; set; }
+
+        public string? Card { get; set; }
+
+        public string? Name { get; set; }
+    }
+}

@@ -42,6 +42,8 @@ public class AccessTests
         ["/manager/settings"] = (Refused, Ok, Ok),
         ["/manager/settings/categories"] = (Refused, Ok, Ok),
         ["/manager/settings/categories/{Id:int}"] = (Refused, Ok, Ok),
+        ["/manager/settings/opening-balances"] = (Refused, Ok, Ok),
+        ["/manager/settings/payment-instructions"] = (Refused, Ok, Ok),
         ["/not-found"] = (Ok, Ok, Ok),
         ["/Error"] = (Ok, Ok, Ok),
     };

@@ -21,6 +21,13 @@ public partial class ResidentRegistry
         var history = Tracked(unit.Id);
         var change = history.LastTenantChange() ?? throw new InvalidOperationException("No tenant change to correct.");
         Allow(date, change.Earliest.AddDays(-1), unchanged: false);
+        // A period with an opening balance keeps starting when the records begin. Removing one is
+        // refused by the database.
+        if (!change.Departure && date > change.Date && database.HasOpeningBalance(change.Holding))
+        {
+            throw new InvalidOperationException("A period with an opening balance cannot start later.");
+        }
+
         if (person is not null)
         {
             if (change.Departure || person == history.Owner || person == history.PreviousHolder(change))
