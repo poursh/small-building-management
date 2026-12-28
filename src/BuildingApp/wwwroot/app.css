@@ -1,5 +1,5 @@
 /* Colours and text styles of the approved design, docs/design/issue-22/notes.md;
-   dark colours from docs/design/issue-29/notes.md. Rules use these properties, never a written colour. */
+   dark colours from docs/design/issue-29/notes.md, in dark.css. Rules use these properties, never a written colour. */
 @font-face {
     font-family: Vazirmatn;
     src: url("fonts/Vazirmatn-Variable.woff2") format("woff2");
@@ -25,30 +25,6 @@
     --warn: #7A5200;
     --warn-soft: #FFF3D6;
     --image-bg: transparent;
-}
-
-/* The only place for the dark values. "screen" keeps printing light. */
-@media screen and (prefers-color-scheme: dark) {
-    :root {
-        color-scheme: dark;
-        --bg: #111615;
-        --surface: #1A2120;
-        --text: #E6EDEB;
-        --muted: #A7B5B1;
-        --border: #71817D;
-        --divider: #2F3A38;
-        --primary: #5CC4BB;
-        --primary-soft: #173532;
-        --danger: #FF9E94;
-        --danger-soft: #3B1F1D;
-        --success: #7FD195;
-        --success-soft: #17301F;
-        --warn: #EBC15C;
-        --warn-soft: #33290F;
-        --focus: #8AB4FF;
-        --image-bg: #FFFFFF;
-        accent-color: var(--primary);
-    }
 }
 
 *, *::before, *::after {
@@ -319,4 +295,53 @@ input {
 /* A second form on a page, set apart from the first. */
 form + form {
     margin-top: 2rem;
+}
+
+/* The choice of light or dark on the account menu, docs/design/issue-33/notes.md. */
+.appearance fieldset {
+    min-width: 0;
+    margin: 1rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.appearance legend {
+    margin-bottom: 0.25rem;
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+/* Three equal parts; with large text they wrap onto their own lines. */
+.segments {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0.25rem;
+    border: 1px solid var(--primary);
+    border-radius: 0.625rem;
+    background: var(--surface);
+}
+
+    .segments button {
+        flex: 1 1 5rem;
+        min-width: 0;
+        min-height: 2.75rem;
+        padding: 0 0.25rem;
+        border: 0;
+        border-radius: 0.375rem;
+        background: transparent;
+        color: var(--primary);
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+    }
+
+        .segments button[aria-pressed="true"] {
+            background: var(--primary);
+            color: var(--surface);
+            font-weight: 700;
+        }
+
+.appearance + form {
+    margin-top: 1.5rem;
 }

@@ -3,15 +3,15 @@ using System.Text.RegularExpressions;
 
 namespace BuildingApp.Tests;
 
-// The colours of docs/design/issue-22/notes.md and docs/design/issue-29/notes.md.
+// The colours of docs/design/issue-22/notes.md and docs/design/issue-29/notes.md. The light values are
+// in app.css; the dark ones in dark.css, which the page links as docs/design/issue-33/notes.md says.
 public class ColourTests
 {
-    private const string DarkQuery = "@media screen and (prefers-color-scheme: dark)";
-
     private static readonly string Source = Path.Combine(RepositoryFolder.Root, "src", "BuildingApp");
 
-    private static readonly string Css =
-        WithoutComments(File.ReadAllText(Path.Combine(Source, "wwwroot", "app.css")));
+    private static readonly string Css = Stylesheet("app.css");
+
+    private static readonly string DarkCss = Stylesheet("dark.css");
 
     [Theory]
     [InlineData("bg", "#F4F6F5", "#111615")]
@@ -41,19 +41,22 @@ public class ColourTests
     {
         Assert.Equal(Light().Keys.Order(), Dark().Keys.Order());
 
-        var used = Regex.Matches(Css, @"var\(--([\w-]+)").Select(match => match.Groups[1].Value);
+        var used = Regex.Matches(Css + DarkCss, @"var\(--([\w-]+)").Select(match => match.Groups[1].Value);
         Assert.Empty(used.Except(Light().Keys));
     }
 
     [Fact]
-    public void The_dark_values_follow_the_device_on_screen_only()
+    public void The_dark_values_are_written_in_one_place()
     {
-        // "screen" keeps printing light; one block is the only place for the dark values.
-        Assert.Equal(DarkQuery, Assert.Single(Regex.Matches(Css, @"@media[^{]*")).Value.Trim());
+        // dark.css is one block and nothing else; app.css has nothing of the dark mode. Whether the
+        // block applies is the page's choice of link, always for "screen", so that printing stays light.
+        Assert.Equal(DarkBlock(), DarkCss.Trim());
+        Assert.DoesNotContain("@media", Css);
+        Assert.DoesNotContain("color-scheme: dark", Css);
         Assert.Contains("color-scheme: light;", LightBlock());
         Assert.Contains("color-scheme: dark;", DarkBlock());
         Assert.Contains("accent-color: var(--primary);", DarkBlock());
-        Assert.DoesNotContain("accent-color", Css.Replace(DarkBlock(), ""));
+        Assert.DoesNotContain("accent-color", Css);
     }
 
     [Fact]
@@ -115,6 +118,7 @@ public class ColourTests
             .Where(file => Scanned.Contains(Path.GetExtension(file)))
             .ToList();
         Assert.Contains("wwwroot/app.css", files);
+        Assert.Contains("wwwroot/dark.css", files);
         Assert.Contains("Components/App.razor", files);
         Assert.Contains("Program.cs", files);
 
@@ -143,6 +147,11 @@ public class ColourTests
     [InlineData("a.razor", "@code { string Style = \"color: red\"; }")]
     [InlineData("wwwroot/app.css", ":root { --text: #000; }\n:root { color: red; }")]
     [InlineData("wwwroot/app.css", ":root { --text: #000; }\n:root { --late: #111; }")]
+    [InlineData("wwwroot/app.css",
+        ":root { --text: #000; }\n@media screen and (prefers-color-scheme: dark) { :root { --text: #fff; } }")]
+    [InlineData("wwwroot/dark.css", ":root { --text: #fff; }\np { color: red }")]
+    [InlineData("wwwroot/dark.css", ":root { --text: #fff; }\n:root { --late: #111; }")]
+    [InlineData("a/dark.css", ":root { --text: #fff; }")]
     [InlineData("a.css", "p { background: Canvas; }")]
     [InlineData("a.css", "p { color: CanvasText }")]
     [InlineData("a.css", "p { border-color: ButtonBorder; }")]
@@ -227,10 +236,9 @@ public class ColourTests
             text = Regex.Replace(text, @"^[ \t]*//.*$", "", RegexOptions.Multiline);
         }
 
-        if (file == "wwwroot/app.css")
+        if (file is "wwwroot/app.css" or "wwwroot/dark.css")
         {
-            // Only the one dark block and the first light block may write colours.
-            text = new Regex(DarkPattern).Replace(text, "", 1);
+            // Only the first property block of each of the two files may write colours.
             text = new Regex(RootPattern).Replace(text, "", 1);
         }
 
@@ -294,12 +302,12 @@ public class ColourTests
 
     private const string RootPattern = @":root\s*\{[^}]*\}";
 
-    private static readonly string DarkPattern =
-        Regex.Escape(DarkQuery) + @"\s*\{\s*" + RootPattern + @"\s*\}";
-
     private static string LightBlock() => Regex.Match(Css, RootPattern).Value;
 
-    private static string DarkBlock() => Regex.Match(Css, DarkPattern).Value;
+    private static string DarkBlock() => Regex.Match(DarkCss, RootPattern).Value;
+
+    private static string Stylesheet(string name) =>
+        WithoutComments(File.ReadAllText(Path.Combine(Source, "wwwroot", name)));
 
     private static Dictionary<string, string> Light() => Properties(LightBlock());
 

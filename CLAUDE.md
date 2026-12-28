@@ -18,7 +18,7 @@ docker run -d --name building-app -p 8080:8080 -v building-app-data:/data buildi
 
 The database and bill images are under one data folder (setting `DataFolder`; `/data` in the container). Database migrations: see `README.md`.
 
-Colours are the custom properties at the top of `wwwroot/app.css`, each with a light and a dark value (`docs/design/issue-29/notes.md`). Pages and styles use `var(--...)`, never a written colour; a test checks this.
+Colours are the custom properties at the top of `wwwroot/app.css` (light) and in `wwwroot/dark.css` (dark, `docs/design/issue-29/notes.md`), each with a value in both. Pages and styles use `var(--...)`, never a written colour; a test checks this.
 
 Check the squad setup after changing role files or this file:
 

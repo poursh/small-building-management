@@ -1,0 +1,22 @@
+/* The only place for the dark values, docs/design/issue-29/notes.md. App.razor links this file
+   after app.css, for "screen" only, so that printing stays light. */
+:root {
+    color-scheme: dark;
+    --bg: #111615;
+    --surface: #1A2120;
+    --text: #E6EDEB;
+    --muted: #A7B5B1;
+    --border: #71817D;
+    --divider: #2F3A38;
+    --primary: #5CC4BB;
+    --primary-soft: #173532;
+    --danger: #FF9E94;
+    --danger-soft: #3B1F1D;
+    --success: #7FD195;
+    --success-soft: #17301F;
+    --warn: #EBC15C;
+    --warn-soft: #33290F;
+    --focus: #8AB4FF;
+    --image-bg: #FFFFFF;
+    accent-color: var(--primary);
+}

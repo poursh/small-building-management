@@ -26,13 +26,41 @@
 
 <a class="button secondary" href="@View.Address("/account/password", residentView)">تغییر رمز عبور</a>
 
+<form method="post" class="appearance" @formname="appearance" @onsubmit="ChooseTheme">
+    <AntiforgeryToken />
+    <fieldset aria-describedby="theme-help">
+        <legend>ظاهر برنامه</legend>
+        <div class="segments">
+            @foreach (var (value, word) in Themes)
+            {
+                var active = value == theme;
+                <button type="submit" name="theme" value="@value" aria-pressed="@(active ? "true" : "false")"
+                        autofocus="@(active && Changed == AppearanceChanged)">
+                    @if (active)
+                    {
+                        <span aria-hidden="true">✓ </span>
+                    }@word</button>
+            }
+        </div>
+    </fieldset>
+    <p id="theme-help" class="field-help">این انتخاب فقط روی همین دستگاه ذخیره می‌شود.</p>
+</form>
+
 <form method="post" @formname="sign-out" @onsubmit="SignOutAsync">
     <AntiforgeryToken />
     <button type="submit" class="button danger">خروج از حساب</button>
 </form>
 
 @code {
+    // In the address of the page a choice leads back to, so that it keeps the focus on the choice.
+    private const string AppearanceChanged = "appearance";
+    private const string FollowDevice = "system";
+
+    private static readonly (string Value, string Word)[] Themes =
+        [(FollowDevice, "مثل گوشی"), (Theme.Light, "روشن"), (Theme.Dark, "تیره")];
+
     private bool residentView;
+    private string theme = FollowDevice;
     private string roles = "";
 
     [CascadingParameter]
@@ -41,13 +69,28 @@
     [SupplyParameterFromQuery(Name = "view")]
     private string? AskedView { get; set; }
 
+    [SupplyParameterFromQuery(Name = "changed")]
+    private string? Changed { get; set; }
+
+    [SupplyParameterFromForm(FormName = "appearance", Name = "theme")]
+    private string? AskedTheme { get; set; }
+
     protected override void OnParametersSet()
     {
         var user = HttpContext.User;
         residentView = View.IsResident(user, AskedView);
+        theme = Theme.Chosen(HttpContext.Request) ?? FollowDevice;
         roles = string.Join(" و ", new[] { (RoleNames.Manager, "مدیر"), (RoleNames.Resident, "ساکن") }
             .Where(role => user.IsInRole(role.Item1))
             .Select(role => role.Item2));
+    }
+
+    private void ChooseTheme()
+    {
+        Theme.Choose(HttpContext, AskedTheme);
+        // The address is made here, from nothing that was sent but the side of the application.
+        var menu = View.Address("/account", AskedView == View.ResidentQuery);
+        Navigation.NavigateTo($"{menu}{(menu.Contains('?') ? '&' : '?')}changed={AppearanceChanged}");
     }
 
     private async Task SignOutAsync()
