@@ -1,3 +1,4 @@
+using System.Globalization;
 using BuildingApp.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -13,6 +14,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<Unit> Units => Set<Unit>();
 
+    public DbSet<Person> People => Set<Person>();
+
+    public DbSet<Holding> Holdings => Set<Holding>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -24,6 +29,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             // Whole hundredths: SQLite has no exact decimal type.
             unit.Property(u => u.Weight).HasConversion(
                 weight => (long)(weight * 100), hundredths => hundredths / 100m);
+        });
+        modelBuilder.Entity<Person>()
+            .HasOne<IdentityUser>().WithOne().HasForeignKey<Person>(person => person.Id)
+            .OnDelete(DeleteBehavior.Restrict);
+        // A table that refers to a holding (shares, payments, opening balances) must do so with
+        // DeleteBehavior.Restrict, set explicitly: a first tenant replaces the owner's monthly
+        // holding, and that must fail rather than take entries with it.
+        modelBuilder.Entity<Holding>(holding =>
+        {
+            // SQL must not follow the server's culture, which may use the Persian calendar.
+            var booksStart = Holding.BooksStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            holding.HasOne<Unit>().WithMany().HasForeignKey(h => h.UnitId).OnDelete(DeleteBehavior.Restrict);
+            holding.HasOne<Person>().WithMany().HasForeignKey(h => h.PersonId).OnDelete(DeleteBehavior.Restrict);
+            // One current holder for each account of a unit.
+            holding.HasIndex(h => new { h.UnitId, h.Kind }).IsUnique().HasFilter("\"Until\" IS NULL");
+            holding.ToTable(table => table.HasCheckConstraint("CK_Holdings_Period",
+                $"\"From\" >= '{booksStart}' AND (\"Until\" IS NULL OR \"Until\" > \"From\")"));
         });
         modelBuilder.Entity<IdentityRole>().HasData(Role(RoleNames.Manager), Role(RoleNames.Resident));
     }

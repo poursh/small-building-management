@@ -19,4 +19,10 @@ public class Unit
     }
 
     public decimal Weight { get; set; } = 1m;
+
+    /// <summary>
+    /// Nobody lives in the unit. Only meaningful without a tenant: the owner holds both accounts
+    /// whether living there or not.
+    /// </summary>
+    public bool IsEmpty { get; set; }
 }

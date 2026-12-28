@@ -37,6 +37,23 @@ else if (units.Count == 0)
                 <a class="list-row" href="/manager/units/@unit.Id">
                     <span>
                         <strong>@UnitText.Name(unit.Number)</strong>
+                        @{ var people = residents.GetValueOrDefault(unit.Id) ?? UnitResidents.None; }
+                        @if (people.Owner is null)
+                        {
+                            <span class="detail warning">مالک ثبت نشده</span>
+                        }
+                        else if (people.Tenant is not null)
+                        {
+                            <span class="detail">مالک: <bdi>@people.Owner.Name</bdi> · مستأجر: <bdi>@people.Tenant.Name</bdi></span>
+                        }
+                        else if (unit.IsEmpty)
+                        {
+                            <span class="detail">مالک: <bdi>@people.Owner.Name</bdi> · خالی</span>
+                        }
+                        else
+                        {
+                            <span class="detail">مالک و ساکن: <bdi>@people.Owner.Name</bdi></span>
+                        }
                         <span class="detail">وزن @UnitWeight.Format(unit.Weight)</span>
                     </span>
                     <span class="action">ویرایش ‹</span>
@@ -49,6 +66,7 @@ else if (units.Count == 0)
 @code {
     // Null when the units could not be read.
     private IReadOnlyList<Unit>? units;
+    private Dictionary<int, UnitResidents> residents = [];
 
     /// <summary>Set on the address the new unit form sends to.</summary>
     [SupplyParameterFromQuery]
@@ -58,6 +76,7 @@ else if (units.Count == 0)
     {
         try
         {
+            residents = Database.CurrentResidents();
             units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
         }
         catch (DbException exception)

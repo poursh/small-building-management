@@ -1,0 +1,105 @@
+using BuildingApp.Domain;
+using BuildingApp.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace BuildingApp.Residents;
+
+/// <summary>A person as the manager's screens show one.</summary>
+public sealed record Resident(string Id, string Name, string Phone);
+
+/// <summary>Who holds the accounts of a unit now.</summary>
+/// <param name="Owner">The holder of the project account; null before an owner is set.</param>
+/// <param name="Tenant">The holder of the monthly account, when that is not the owner.</param>
+public sealed record UnitResidents(Resident? Owner, Resident? Tenant)
+{
+    public static readonly UnitResidents None = new(null, null);
+
+    /// <summary>The owner or tenant with this id.</summary>
+    public Resident? Find(string id) => Owner?.Id == id ? Owner : Tenant?.Id == id ? Tenant : null;
+}
+
+/// <summary>Someone who held an account of a unit and holds none of it now.</summary>
+public sealed record FormerHolder(string Name, bool Owner, DateOnly Until);
+
+/// <summary>A unit a person holds an account of, and as what.</summary>
+public sealed record HeldUnit(int Id, string Number, bool Owner);
+
+public static class ResidentQueries
+{
+    /// <summary>The current owner and tenant of every unit that has one, or of one unit.</summary>
+    public static Dictionary<int, UnitResidents> CurrentResidents(this AppDbContext database, int? unit = null)
+    {
+        var holdings = (
+            from holding in database.Holdings
+            where holding.Until == null && (unit == null || holding.UnitId == unit)
+            join person in database.People on holding.PersonId equals person.Id
+            join account in database.Users on person.Id equals account.Id
+            select new { holding.UnitId, holding.Kind, person.Id, person.Name, Phone = account.UserName! })
+            .ToList();
+
+        return holdings.GroupBy(holding => holding.UnitId).ToDictionary(group => group.Key, group =>
+        {
+            Resident? Holder(AccountKind kind) => group.Where(holding => holding.Kind == kind)
+                .Select(holding => new Resident(holding.Id, holding.Name, holding.Phone))
+                .SingleOrDefault();
+
+            var owner = Holder(AccountKind.Project);
+            var monthly = Holder(AccountKind.Monthly);
+            return new UnitResidents(owner, monthly?.Id == owner?.Id ? null : monthly);
+        });
+    }
+
+    public static UnitResidents ResidentsOf(this AppDbContext database, int unit) =>
+        database.CurrentResidents(unit).GetValueOrDefault(unit) ?? UnitResidents.None;
+
+    public static IReadOnlyList<FormerHolder> FormerHolders(this AppDbContext database, int unit)
+    {
+        var holdings = (
+            from holding in database.Holdings
+            where holding.UnitId == unit
+            join person in database.People on holding.PersonId equals person.Id
+            select new { holding.Kind, holding.From, holding.Until, person.Id, person.Name })
+            .ToList();
+        var current = holdings.Where(holding => holding.Until == null).Select(holding => holding.Id).ToHashSet();
+
+        return
+        [
+            .. holdings.Where(holding => holding.Until != null && !current.Contains(holding.Id))
+                // The two accounts an owner held over one period are one line.
+                .GroupBy(holding => new { holding.Id, holding.Name, holding.From, holding.Until })
+                .Select(group => new FormerHolder(
+                    group.Key.Name, group.Any(holding => holding.Kind == AccountKind.Project),
+                    group.Key.Until!.Value))
+                .OrderByDescending(former => former.Until)
+        ];
+    }
+
+    /// <summary>The units a person holds an account of now, in unit order.</summary>
+    public static IReadOnlyList<HeldUnit> HeldUnits(this AppDbContext database, string person)
+    {
+        var holdings = (
+            from holding in database.Holdings
+            where holding.PersonId == person && holding.Until == null
+            join unit in database.Units on holding.UnitId equals unit.Id
+            select new { unit.Id, unit.Number, holding.Kind })
+            .ToList();
+        var units = holdings.GroupBy(holding => new { holding.Id, holding.Number })
+            .Select(group => new HeldUnit(
+                group.Key.Id, group.Key.Number, group.Any(holding => holding.Kind == AccountKind.Project)));
+
+        return UnitNumber.InOrder(units, unit => unit.Number, unit => unit.Id);
+    }
+
+    /// <summary>
+    /// Whether a first tenant can be recorded from the start of the records: there is an owner,
+    /// who has held the monthly account all along. Later changes are a change of tenant.
+    /// </summary>
+    public static bool CanAddFirstTenant(this AppDbContext database, int unit)
+    {
+        var monthly = database.Holdings.AsNoTracking()
+            .Where(holding => holding.UnitId == unit && holding.Kind == AccountKind.Monthly).ToList();
+        return monthly is [{ Until: null } only]
+            && only.From == Holding.BooksStart
+            && database.ResidentsOf(unit) is { Owner: not null, Tenant: null };
+    }
+}

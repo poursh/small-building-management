@@ -1,11 +1,18 @@
 @page "/account"
 @inject SignInManager<Microsoft.AspNetCore.Identity.IdentityUser> SignIns
 @inject NavigationManager Navigation
+@inject Persistence.AppDbContext Database
 @using Microsoft.AspNetCore.Identity
+@using System.Security.Claims
 
 <PageHeader Title="حساب کاربری" Back="@(residentView ? "/" : "/manager")" />
 
 <dl class="card">
+    @if (name is not null)
+    {
+        <dt>نام</dt>
+        <dd><bdi>@name</bdi></dd>
+    }
     <dt>شماره موبایل</dt>
     <dd><bdi dir="ltr">@Digits.ToPersian(HttpContext.User.Identity!.Name!)</bdi></dd>
     <dt>نقش</dt>
@@ -62,6 +69,7 @@
     private bool residentView;
     private string theme = FollowDevice;
     private string roles = "";
+    private string? name;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = null!;
@@ -80,9 +88,23 @@
         var user = HttpContext.User;
         residentView = View.IsResident(user, AskedView);
         theme = Theme.Chosen(HttpContext.Request) ?? FollowDevice;
-        roles = string.Join(" و ", new[] { (RoleNames.Manager, "مدیر"), (RoleNames.Resident, "ساکن") }
-            .Where(role => user.IsInRole(role.Item1))
-            .Select(role => role.Item2));
+        var id = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        name = Database.People.Find(id)?.Name;
+        roles = Roles(user, id);
+    }
+
+    // Such as "مدیر و مالک واحد ۱". A resident who holds no unit is only that.
+    private string Roles(ClaimsPrincipal user, string id)
+    {
+        var held = Database.HeldUnits(id)
+            .Select(unit => $"{(unit.Owner ? "مالک" : "مستأجر")} {UnitText.Name(unit.Number)}")
+            .ToList();
+        if (held.Count == 0 && user.IsInRole(RoleNames.Resident))
+        {
+            held.Add("ساکن");
+        }
+
+        return string.Join(" و ", user.IsInRole(RoleNames.Manager) ? held.Prepend("مدیر") : held);
     }
 
     private void ChooseTheme()

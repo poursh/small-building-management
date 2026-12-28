@@ -1,0 +1,79 @@
+@page "/manager/units/{Id:int}/people/{PersonId}/edit"
+@using BuildingApp.Persistence
+@inject AppDbContext Database
+@inject ResidentRegistry Registry
+@inject NavigationManager Navigation
+
+@if (person is not null)
+{
+    <PageHeader Title="ویرایش نام و موبایل" Back="@($"/manager/units/{Id}")" />
+
+    @if (errors.Any)
+    {
+        <div class="alert error" role="alert" tabindex="-1" autofocus>@UnitText.NotSaved</div>
+    }
+
+    <form method="post" @formname="edit-person" @onsubmit="SubmitAsync" novalidate>
+        <AntiforgeryToken />
+
+        <p class="field-help">این نام و موبایل در همه واحدهای این شخص به‌کار می‌رود.</p>
+        <TextField Id="name" Name="Input.Name" Label="نام" Direction="auto"
+                   Value="@(submitted ? Input!.Name : person.Name)" Error="@errors.Name" />
+        <TextField Id="phone" Name="Input.Phone" Label="شماره موبایل" Type="tel" Direction="ltr"
+                   Value="@(submitted ? Input!.Phone : Digits.ToPersian(person.Phone))"
+                   Help="با تغییر شماره، ورود با شماره تازه است. رمز عوض نمی‌شود." Error="@errors.Phone" />
+
+        <button type="submit" class="button primary">ذخیره</button>
+    </form>
+}
+
+@code {
+    private Resident? person;
+    private bool submitted;
+    private PersonErrors errors = new();
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [Parameter]
+    public string PersonId { get; set; } = "";
+
+    [SupplyParameterFromForm(FormName = "edit-person")]
+    private PersonInput? Input { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        person = Database.ResidentsOf(Id).Find(PersonId);
+        if (person is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (person is null)
+        {
+            return;
+        }
+
+        submitted = true;
+        await using (var transaction = await Database.Database.BeginTransactionAsync())
+        {
+            errors = await Registry.EditAsync(person.Id, Input!.Name, Input.Phone);
+            if (errors.Any)
+            {
+                return;
+            }
+
+            await transaction.CommitAsync();
+        }
+
+        await Registry.KeepSignedInAsync(HttpContext.User, person.Id);
+        Navigation.NavigateTo($"/manager/units/{Id}?saved=person");
+    }
+}

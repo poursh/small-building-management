@@ -15,12 +15,62 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228065259_AddUnits";
+    public override string LastMigrationId => "20261228080240_AddResidents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+
+        modelBuilder.Entity("BuildingApp.Persistence.Holding", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly>("From")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("PersonId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("UnitId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly?>("Until")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PersonId");
+
+                b.HasIndex("UnitId", "Kind")
+                    .IsUnique()
+                    .HasFilter("\"Until\" IS NULL");
+
+                b.ToTable("Holdings", t =>
+                    {
+                        t.HasCheckConstraint("CK_Holdings_Period", "\"From\" >= '2026-11-22' AND (\"Until\" IS NULL OR \"Until\" > \"From\")");
+                    });
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.Person", b =>
+            {
+                b.Property<string>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("People");
+            });
 
         modelBuilder.Entity("BuildingApp.Persistence.Setting", b =>
             {
@@ -59,6 +109,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsEmpty")
                     .HasColumnType("INTEGER");
 
                 b.Property<string>("Key")
@@ -286,6 +339,30 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.Holding", b =>
+            {
+                b.HasOne("BuildingApp.Persistence.Person", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("BuildingApp.Persistence.Unit", null)
+                    .WithMany()
+                    .HasForeignKey("UnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.Person", b =>
+            {
+                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    .WithOne()
+                    .HasForeignKey("BuildingApp.Persistence.Person", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

@@ -60,7 +60,7 @@ docker exec building-app dotnet BuildingApp.dll set-manager <phone> '<password>'
 
 After 5 wrong passwords an account is locked for 15 minutes.
 
-A signed-in user changes their own password from the account menu. A wrong current password there counts toward the same lock. Other devices signed in to the account are signed out within 30 minutes.
+A signed-in user changes their own password from the account menu. A wrong current password there counts toward the same lock. Other devices signed in to the account are signed out at their next request.
 
 ## Data
 

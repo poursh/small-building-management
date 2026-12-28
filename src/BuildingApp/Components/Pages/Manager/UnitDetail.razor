@@ -22,6 +22,22 @@ else if (unit is not null)
     {
         <div class="alert success" role="status">✓ شماره ذخیره شد.</div>
     }
+    @if (!submitted && Saved == "owner")
+    {
+        <div class="alert success" role="status">✓ مالک ذخیره شد.</div>
+    }
+    @if (!submitted && Saved == "tenant")
+    {
+        <div class="alert success" role="status">✓ مستأجر ذخیره شد.</div>
+    }
+    @if (!submitted && Saved == "person")
+    {
+        <div class="alert success" role="status">✓ نام و موبایل ذخیره شد.</div>
+    }
+    @if (!submitted && Saved == "occupancy")
+    {
+        <div class="alert success" role="status">✓ وضعیت واحد ذخیره شد.</div>
+    }
     @if (weightError is not null)
     {
         <div class="alert error" role="alert" tabindex="-1" autofocus>وزن ذخیره نشد.</div>
@@ -38,7 +54,7 @@ else if (unit is not null)
                    Value="@(weightSubmitted ? Input!.Weight : UnitWeight.Format(unit.Weight))"
                    Help="تغییر وزن، ماه‌های گذشته را عوض نمی‌کند." Error="@weightError" />
 
-        <button type="submit" class="button primary">ذخیره وزن</button>
+        <button type="submit" class="button secondary">ذخیره وزن</button>
     </form>
 
     <form method="post" @formname="unit-number" @onsubmit="SaveNumberAsync" novalidate>
@@ -50,10 +66,71 @@ else if (unit is not null)
 
         <button type="submit" class="button secondary">ذخیره شماره</button>
     </form>
+
+    <section class="card party">
+        <h2>مالک</h2>
+        @if (residents.Owner is null)
+        {
+            <p>مالک ثبت نشده است.</p>
+            <a class="button primary" href="/manager/units/@Id/owner">ثبت مالک</a>
+        }
+        else
+        {
+            <PersonCard Person="residents.Owner" Class="facts" />
+            <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/password">تعیین رمز</a>
+            <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/edit">ویرایش نام و موبایل</a>
+        }
+    </section>
+
+    @if (residents.Owner is not null)
+    {
+        <section class="card party">
+            <h2>مستأجر</h2>
+            @if (residents.Tenant is null)
+            {
+                <p>@(unit.IsEmpty ? "مستأجر ندارد. واحد خالی است." : "مستأجر ندارد. مالک ساکن است.")</p>
+                @if (canAddTenant)
+                {
+                    <a class="button secondary" href="/manager/units/@Id/tenant">افزودن مستأجر</a>
+                }
+
+                <form method="post" @formname="unit-occupancy" @onsubmit="SaveOccupancyAsync">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="Occupancy.Empty" value="@(unit.IsEmpty ? "false" : "true")" />
+                    <button type="submit" class="button secondary">@(unit.IsEmpty ? "ثبت سکونت مالک" : "ثبت خالی بودن واحد")</button>
+                </form>
+            }
+            else
+            {
+                <PersonCard Person="residents.Tenant" Class="facts" />
+                <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/password">تعیین رمز</a>
+                <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/edit">ویرایش نام و موبایل</a>
+            }
+        </section>
+    }
+
+    @if (formerHolders.Count > 0)
+    {
+        <h2 class="section">پیشین‌ها</h2>
+        <ul class="list">
+            @foreach (var former in formerHolders)
+            {
+                <li class="list-row">
+                    <span>
+                        <strong><bdi>@former.Name</bdi></strong>
+                        <span class="detail">@(former.Owner ? "مالک" : "مستأجر") تا @JalaliDate.FromDateOnly(former.Until)</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
 }
 
 @code {
     private Unit? unit;
+    private UnitResidents residents = UnitResidents.None;
+    private IReadOnlyList<FormerHolder> formerHolders = [];
+    private bool canAddTenant;
     private bool loadFailed;
     private bool weightSubmitted;
     private bool numberSubmitted;
@@ -71,6 +148,9 @@ else if (unit is not null)
     [SupplyParameterFromForm(FormName = "unit-number")]
     private NumberFields? Rename { get; set; }
 
+    [SupplyParameterFromForm(FormName = "unit-occupancy")]
+    private OccupancyFields? Occupancy { get; set; }
+
     /// <summary>Set on the address the page sends to after a change.</summary>
     [SupplyParameterFromQuery]
     private string? Saved { get; set; }
@@ -79,9 +159,13 @@ else if (unit is not null)
     {
         Input ??= new();
         Rename ??= new();
+        Occupancy ??= new();
         try
         {
             unit = Database.Units.Find(Id);
+            residents = Database.ResidentsOf(Id);
+            formerHolders = Database.FormerHolders(Id);
+            canAddTenant = Database.CanAddFirstTenant(Id);
         }
         catch (DbException exception)
         {
@@ -141,12 +225,30 @@ else if (unit is not null)
         numberError = UnitText.Taken(number);
     }
 
+    private async Task SaveOccupancyAsync()
+    {
+        // With a tenant the unit is not empty; a tenant who leaves is a change of tenant.
+        if (unit is null || residents.Owner is null || residents.Tenant is not null)
+        {
+            return;
+        }
+
+        unit.IsEmpty = Occupancy!.Empty;
+        await Database.SaveChangesAsync();
+        SavedNow("occupancy");
+    }
+
     // A new address, so that reloading does not send the form again.
     private void SavedNow(string what) => Navigation.NavigateTo($"/manager/units/{Id}?saved={what}");
 
     private sealed class WeightFields
     {
         public string? Weight { get; set; }
+    }
+
+    private sealed class OccupancyFields
+    {
+        public bool Empty { get; set; }
     }
 
     private sealed class NumberFields

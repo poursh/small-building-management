@@ -438,8 +438,18 @@ public class UnitScreenTests
         Assert.Equal(("3", 1m), (unit.Number, unit.Weight));
     }
 
+    private static int owners;
+
+    // A new invented owner each time, so that no number is used twice.
     private static Task<HttpResponseMessage> Add(HttpClient client, string number, string weight) =>
-        TestApp.Submit(client, New, new() { ["Input.Number"] = number, ["Input.Weight"] = weight });
+        TestApp.Submit(client, New, new()
+        {
+            ["Input.Number"] = number,
+            ["Input.Weight"] = weight,
+            ["Input.Name"] = "مالک نمونه",
+            ["Input.Phone"] = $"0913{Interlocked.Increment(ref owners):0000000}",
+            ["Input.Password"] = TestApp.Password,
+        });
 
     private static Task<HttpResponseMessage> ChangeWeight(HttpClient client, int id, string weight) =>
         SubmitForm(client, $"{List}/{id}", "unit-weight", "Input.Weight", weight);

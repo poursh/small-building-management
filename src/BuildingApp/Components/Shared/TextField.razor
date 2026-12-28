@@ -1,5 +1,5 @@
 <label for="@Id">@Label</label>
-<input id="@Id" name="@Name" type="text" dir="@Direction" value="@Value" inputmode="@InputMode" autocomplete="off"
+<input id="@Id" name="@Name" type="@Type" dir="@Direction" value="@Value" placeholder="@Placeholder" inputmode="@InputMode" autocomplete="@(Type == "password" ? "new-password" : "off")"
        aria-invalid="@(Error is null ? null : "true")"
        aria-describedby="@DescribedBy" />
 @if (Help is not null)
@@ -23,6 +23,12 @@
 
     [Parameter]
     public string? Value { get; set; }
+
+    [Parameter]
+    public string Type { get; set; } = "text";
+
+    [Parameter]
+    public string? Placeholder { get; set; }
 
     /// <summary>"auto" for text that may be read in either direction.</summary>
     [Parameter]

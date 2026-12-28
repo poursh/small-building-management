@@ -209,6 +209,48 @@ input {
         color: var(--success);
     }
 
+    .alert.warning {
+        border: 1px solid var(--warn);
+        background: var(--warn-soft);
+        color: var(--warn);
+    }
+
+        .alert.warning p {
+            margin: 0;
+        }
+
+            .alert.warning p + p {
+                margin-top: 0.5rem;
+            }
+
+/* A heading under the error summary does not touch it. */
+.alert + form h2 {
+    margin-top: 1rem;
+}
+
+/* A box to tick, with its words; the whole row ticks it. */
+.check {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+}
+
+    .check input {
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        accent-color: var(--primary);
+    }
+
+        .check input[aria-invalid="true"]:not(:focus-visible) {
+            outline: 2px solid var(--danger);
+        }
+
 .field-help {
     margin: 0.25rem 0 0;
     color: var(--muted);
@@ -242,6 +284,28 @@ input {
     .card dd {
         margin: 0 0 0.5rem;
         font-weight: 700;
+    }
+
+/* The owner or tenant of a unit, with the buttons that concern them. */
+.card.party {
+    margin-top: 1rem;
+}
+
+.card .facts {
+    margin: 0;
+}
+
+    .card .facts div {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .card .facts dd {
+        margin: 0;
+        min-width: 0;
+        text-align: end;
     }
 
 .sign-in, .message-page {
@@ -287,10 +351,19 @@ input {
         font-size: 0.75rem;
     }
 
+    .list-row .detail.warning {
+        color: var(--warn);
+    }
+
     .list-row .action {
         flex: none;
         color: var(--primary);
     }
+
+/* The heading of a further part of a page, such as the owner of a unit. */
+h2.section {
+    margin-top: 2rem;
+}
 
 /* A second form on a page, set apart from the first. */
 form + form {
