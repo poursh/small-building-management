@@ -163,6 +163,44 @@ public class PaymentHolderTests
         Assert.Contains($"واحد ۳ · <bdi>{NextName}</bdi>", await world.Page(List));
     }
 
+    [Theory]
+    [InlineData("1405/10/06", "مالک")]
+    [InlineData("1405/10/04", "مالک")]
+    [InlineData("1405/10/03", "مستأجر")]
+    public async Task A_tenant_who_bought_the_unit_is_named_by_the_role_on_the_payment_date(string date, string role)
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await Rented(world);
+        await SellToTenant(world, unit, "1405/10/04");
+
+        var form = WebUtility.HtmlDecode(await Show(world, Fields(unit, date: date)));
+        var id = await Pay(world, unit, date: date);
+        var detail = await world.Page($"{List}/{id}");
+        var cancel = await world.Page($"{List}/{id}/cancel");
+        var correct = await world.Page($"{List}/{id}/correct");
+
+        Assert.Contains($">{TenantName} ({role})</option>", form);
+        Assert.Contains($"<bdi>{TenantName}</bdi> ({role})", detail);
+        Assert.Contains($"<bdi>{TenantName}</bdi> ({role})", cancel);
+        Assert.Contains($">{TenantName} ({role})</option>", correct);
+    }
+
+    // The period began as a tenancy and ended as the owner's own; after the sale it is named as that.
+    [Fact]
+    public async Task A_tenant_who_bought_and_sold_again_is_a_former_owner()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await Rented(world);
+        await SellToTenant(world, unit, "1405/10/03");
+        await world.Change($"{Units(unit)}/change-owner", "1405/10/05", NextName, Next);
+
+        var form = WebUtility.HtmlDecode(await Show(world, Fields(unit)));
+        var id = await Pay(world, unit, phone: Tenant);
+
+        Assert.Contains($">{TenantName} (مالک پیشین)</option>", form);
+        Assert.Contains($"<bdi>{TenantName}</bdi> (مالک)", await world.Page($"{List}/{id}"));
+    }
+
     [Fact]
     public async Task The_unit_page_shows_the_balances_of_a_rented_unit()
     {
@@ -294,6 +332,19 @@ public class PaymentHolderTests
         Assert.Matches($"<bdi>{TenantName}</bdi></dt>\\s*<dd[^>]*>۰ تسویه</dd>", card);
         Assert.Contains($"بدهی قبلی نزد <bdi>{OwnerName}</bdi> می‌ماند.", confirm);
         Assert.DoesNotContain("با مانده صفر", confirm);
+    }
+
+    // The tenant has an account, so the form takes no first password for them.
+    private static async Task SellToTenant(SettingsWorld world, int unit, string date)
+    {
+        var address = $"{Units(unit)}/change-owner";
+        var review = await TestApp.Submit(world.Manager, address, new()
+        {
+            ["Input.Date"] = date, ["Input.Name"] = TenantName, ["Input.Phone"] = Tenant, ["Input.Password"] = "",
+        });
+        var confirm = await review.Content.ReadAsStringAsync();
+        Assert.Contains(">ثبت تغییر</button>", WebUtility.HtmlDecode(confirm));
+        Assert.Equal(HttpStatusCode.Redirect, (await world.Save(address, confirm)).StatusCode);
     }
 
     private static string Card(string html, string name) => Regex.Match(

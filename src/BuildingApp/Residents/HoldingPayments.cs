@@ -39,12 +39,11 @@ public partial class ResidentRegistry
             throw new PaymentBlockedException(holding.Id, holding.Kind, holding.From, newest.Id, newest.Date);
         }
 
-        var asOwner = database.Holdings.Any(owned => owned.UnitId == holding.UnitId
-            && owned.Kind == AccountKind.Project && owned.PersonId == holding.PersonId
-            && owned.From <= holding.From && (owned.Until == null || holding.From < owned.Until));
+        var history = database.HistoryOf(holding.UnitId);
         foreach (var payment in payments)
         {
-            (payment.HoldingId, payment.PersonId, payment.AsOwner) = (null, holding.PersonId, asOwner);
+            (payment.HoldingId, payment.PersonId, payment.AsOwner) =
+                (null, holding.PersonId, history.HeldAsOwner(holding, payment.Date));
         }
 
         database.Holdings.Remove(holding);

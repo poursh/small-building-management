@@ -71,12 +71,7 @@ public sealed class UnitLedger
                 .Select(group => group.MaxBy(holding => holding.From)!)
                 .OrderByDescending(holding => holding.PersonId == holder)
                 .ThenByDescending(holding => holding.From)
-                .Select(holding =>
-                {
-                    var owner = history.Owned(holding.PersonId, holding.From);
-                    var former = owner ? !history.Owned(holding.PersonId, day) : holding.PersonId != holder;
-                    return new Payer(holding.PersonId, holding.Id, owner, former);
-                }),
+                .Select(holding => As(holding, day)),
         ];
     }
 
@@ -84,10 +79,12 @@ public sealed class UnitLedger
     public string? HolderOn(AccountKind kind, DateOnly day) => history.HolderOn(kind, day);
 
     /// <summary>One person as the payer a stored period names.</summary>
-    public Payer Recorded(int holdingId, DateOnly day)
+    public Payer Recorded(int holdingId, DateOnly day) =>
+        As(holdings.Single(holding => holding.Id == holdingId), day);
+
+    private Payer As(Holding holding, DateOnly day)
     {
-        var holding = holdings.Single(holding => holding.Id == holdingId);
-        var owner = history.Owned(holding.PersonId, holding.From);
+        var owner = history.HeldAsOwner(holding, day);
         var former = owner
             ? !history.Owned(holding.PersonId, day)
             : history.HolderOn(holding.Kind, day) != holding.PersonId;

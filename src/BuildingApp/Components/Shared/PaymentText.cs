@@ -44,7 +44,7 @@ public static class PaymentText
                     var holding = holdings.Single(holding => holding.Id == id);
                     person = holding.PersonId;
                     owner = new UnitHistory([.. holdings.Where(h => h.UnitId == holding.UnitId)])
-                        .Owned(person, holding.From);
+                        .HeldAsOwner(holding, payment.Date);
                 }
 
                 return new PaymentLine(payment, UnitText.Name(units[payment.UnitId]), people[person!], owner);
