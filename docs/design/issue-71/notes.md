@@ -1,6 +1,6 @@
 # Issue #71: large amounts at large text
 
-Status: **not yet approved.**
+Status: **approved 2026-12-30, the recommended option (A). The alternative (B) is not built.**
 
 Penpot: file `version-1`, page `issue-71`. All names and amounts are invented. The text sketches below are enough to review without Penpot.
 
