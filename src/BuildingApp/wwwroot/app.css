@@ -244,6 +244,14 @@ textarea {
     color: inherit;
 }
 
+/* The link of a form sent again (docs/design/issue-49), on a line of its own. */
+.alert.resent a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    text-decoration: underline;
+}
+
 /* A heading under the error summary does not touch it. */
 .alert + form h2 {
     margin-top: 1rem;
