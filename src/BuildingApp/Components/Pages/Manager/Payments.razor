@@ -1,4 +1,125 @@
 @page "/manager/payments"
+@using BuildingApp.Persistence
+@using System.Data.Common
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<Payments> Log
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
 
 <PageHeader Title="پرداخت‌ها" AccountAddress="/account" />
-<NotBuiltYet />
+
+@if (rows is null)
+{
+    <LoadFailure Message="پرداخت‌ها دریافت نشد. دوباره تلاش کنید." Address="@Navigation.ToBaseRelativePath(Navigation.Uri).Insert(0, "/")" />
+}
+else
+{
+    @if (saved is not null)
+    {
+        <PaymentSaved Line="saved" />
+    }
+
+    <a class="button primary" href="@PaymentText.New">ثبت پرداخت تازه</a>
+
+    <form method="get" action="@PaymentText.List">
+        <label for="month">ماه</label>
+        <select id="month" name="month">
+            @foreach (var month in months)
+            {
+                <option value="@ExpenseText.MonthValue(month)" selected="@(month == shown)">@month.ToString()</option>
+            }
+        </select>
+        <button type="submit" class="button secondary">نمایش این ماه</button>
+    </form>
+
+    @if (rows.Count == 0)
+    {
+        <div class="empty-state">
+            <p>پرداختی در این ماه ثبت نشده</p>
+            <p>با دکمه «ثبت پرداخت تازه» وارد کنید.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card month-total">
+            <dl class="facts">
+                <div>
+                    <dt>جمع پرداخت‌های @shown!.Name</dt>
+                    <dd>@ExpenseText.Amount(rows.Where(row => row.Payment.CancelledOn is null).Sum(row => row.Payment.Amount))</dd>
+                </div>
+            </dl>
+        </div>
+
+        <ul class="list">
+            @foreach (var row in rows)
+            {
+                <li>
+                    <a class="list-row" href="@PaymentText.Detail(row.Payment.Id)">
+                        <span>
+                            <strong>@row.Unit · <bdi>@row.Name</bdi></strong>
+                            <span class="detail">@HandoverDate.Show(row.Payment.Date) · @ExpenseText.Kind(row.Payment.Kind)</span>
+                        </span>
+                        <span class="amount">
+                            <strong>@ExpenseText.Amount(row.Payment.Amount)</strong>
+                            <span class="detail">
+                                @if (row.Payment.CancelledOn is not null)
+                                {
+                                    <text><span aria-hidden="true">✕</span> @ExpenseText.Cancelled</text>
+                                }
+                                else
+                                {
+                                    @($"{PaymentText.Recorded} ‹")
+                                }
+                            </span>
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    // Null when the payments could not be read.
+    private IReadOnlyList<PaymentLine>? rows;
+    private PaymentLine? saved;
+    private IReadOnlyList<JalaliMonth> months = [];
+    private JalaliMonth? shown;
+
+    [SupplyParameterFromQuery]
+    private string? Month { get; set; }
+
+    /// <summary>The payment a saved form sends here with.</summary>
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            var current = JalaliDate.Today(Clock).YearMonth;
+            months = [.. Database.Payments.Select(payment => payment.Date).Distinct().AsEnumerable()
+                .Select(date => JalaliDate.FromDateOnly(date).YearMonth)
+                .Append(current)
+                .Distinct()
+                .OrderByDescending(month => month.Year).ThenByDescending(month => month.Month)];
+            shown = months.FirstOrDefault(month => ExpenseText.MonthValue(month) == Month) ?? current;
+
+            var first = shown.FirstDay.ToDateOnly();
+            var last = shown.LastDay.ToDateOnly();
+            rows = Database.Named(Database.Payments.AsNoTracking()
+                .Where(payment => payment.Date >= first && payment.Date <= last)
+                .OrderByDescending(payment => payment.Date).ThenByDescending(payment => payment.Id)
+                .ToList());
+            if (int.TryParse(Saved, out var id))
+            {
+                saved = rows.SingleOrDefault(row => row.Payment.Id == id && row.Payment.CancelledOn is null);
+            }
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The payments could not be read.");
+        }
+    }
+}

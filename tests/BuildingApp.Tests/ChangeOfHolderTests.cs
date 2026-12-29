@@ -70,7 +70,7 @@ public class ChangeOfHolderTests
         foreach (var part in new[]
         {
             "پیش از ثبت، بررسی کنید.", "تاریخ تحویل", Handover, "مستأجر پیشین", TenantName, "مستأجر تازه", NextName,
-            $"آنچه تا این تاریخ به نام <bdi>{TenantName}</bdi> است نزد او می‌ماند.", "مستأجر تازه با مانده صفر شروع می‌کند.",
+            "مانده ماهانه پس از ثبت",
             $"<bdi>{TenantName}</bdi> دیگر به واحد ۳ دسترسی ندارد؛ اگر واحد دیگری نداشته باشد نمی‌تواند وارد شود.",
             ">ثبت تغییر</button>", ">برگشت و اصلاح</button>",
         })
@@ -214,8 +214,8 @@ public class ChangeOfHolderTests
         var confirm = WebUtility.HtmlDecode(await world.Review("change-tenant", Handover, "", "", "", noNew: true));
         var response = await world.Change("change-tenant", Handover, "", "", "", noNew: true);
 
-        Assert.Contains("حساب ماهانه از این تاریخ به نام مالک است و از صفر شروع می‌شود.", confirm);
-        Assert.DoesNotContain("مستأجر تازه با مانده صفر شروع می‌کند.", confirm);
+        Assert.Contains("مانده ماهانه پس از ثبت", confirm);
+        Assert.DoesNotContain("با مانده صفر", confirm);
         Assert.Equal($"{world.Unit}?saved=change-tenant", TestApp.PathOf(response.Headers.Location));
         Assert.Equal(
             [
@@ -309,8 +309,7 @@ public class ChangeOfHolderTests
 
         foreach (var part in new[]
         {
-            "تاریخ انتقال", "مالک پیشین", "مالک تازه با مانده صفر شروع می‌کند.",
-            $"آنچه تا این تاریخ به نام <bdi>{OwnerName}</bdi> است نزد او می‌ماند.",
+            "تاریخ انتقال", "مالک پیشین", "مانده عمرانی پس از ثبت",
         })
         {
             Assert.Contains(part, confirm);
@@ -337,9 +336,11 @@ public class ChangeOfHolderTests
         Assert.Contains(WrongSignIn, await TestApp.Read(await world.SignIn(Owner, First)));
         var html = await world.Page($"{world.Unit}?saved=change-owner");
         Assert.Contains("✓ مالک واحد ۳ تغییر کرد.", html);
-        // Both accounts of the old owner are one line.
-        var former = Assert.Single(Regex.Matches(html, "<li class=\"list-row\">.*?</li>", RegexOptions.Singleline));
-        Assert.Contains("مالک تا ۱۴۰۵/۱۰/۰۵", former.Value);
+        // A row for each account the old owner held.
+        var former = Regex.Matches(html, "<li class=\"list-row\">.*?</li>", RegexOptions.Singleline)
+            .Select(row => row.Value).ToList();
+        Assert.Equal(tenant ? 1 : 2, former.Count);
+        Assert.All(former, row => Assert.Contains("مالک تا ۱۴۰۵/۱۰/۰۵", row));
     }
 
     [Fact]

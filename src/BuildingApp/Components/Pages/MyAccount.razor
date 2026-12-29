@@ -1,5 +1,193 @@
 @page "/my-account"
 @attribute [Authorize(Roles = RoleNames.Resident)]
+@using System.Data.Common
+@using System.Security.Claims
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<MyAccount> Log
+@inject NavigationManager Navigation
 
-<PageHeader Title="حساب من" AccountAddress="/account?view=resident" />
-<NotBuiltYet />
+<PageHeader Title="حساب من" AccountAddress="@View.Address("/account", true, Asked)">
+    @if (!failed && shown is not null)
+    {
+        <UnitChip Unit="shown.Unit" Several="several" />
+    }
+</PageHeader>
+
+@if (failed)
+{
+    <LoadFailure Message="حساب شما دریافت نشد. دوباره تلاش کنید."
+                 Address="@Navigation.ToBaseRelativePath(Navigation.Uri).Insert(0, "/")" />
+}
+else if (shown is null && Asked is null && AskedAccount is null)
+{
+    <NoUnit />
+}
+else if (account is not null)
+{
+    @if (accounts.Count > 1)
+    {
+        <form method="get" action="/my-account" class="account-choice">
+            @if (Asked is not null)
+            {
+                <input type="hidden" name="unit" value="@shown!.Unit.Id" />
+            }
+            <fieldset>
+                <legend class="visually-hidden">حساب</legend>
+                <div class="segments">
+                    @foreach (var choice in accounts)
+                    {
+                        var active = choice == account;
+                        <button type="submit" name="account" value="@Value(choice)" aria-pressed="@(active ? "true" : "false")"
+                                tabindex="0" autofocus="@(active && AskedAccount is not null)">@Word(choice)</button>
+                    }
+                </div>
+            </fieldset>
+        </form>
+    }
+
+    var balance = Rials.Balance(account.Balance);
+    <div class="card balance" role="group" aria-labelledby="balance-heading">
+        <h2 id="balance-heading">مانده @ResidentText.Account(account)</h2>
+        <p class="amount"><span class="whole">@balance.Amount ریال</span></p>
+        <p class="status @balance.Status.ToString().ToLowerInvariant()">@balance.Word</p>
+    </div>
+
+    @if (rows.Count == 0)
+    {
+        <div class="empty-state">
+            <p>هنوز ردیفی نیست</p>
+            <p>سهم‌ها و پرداخت‌های شما اینجا فهرست می‌شود.</p>
+        </div>
+    }
+    else
+    {
+        <p class="order-note">تازه‌ترین در بالا. «مانده» وضعیت حساب پس از همان ردیف است.</p>
+        <ul class="list">
+            @foreach (var row in rows)
+            {
+                var after = Rials.Balance(row.After);
+                <li class="list-row entry">
+                    <span class="pair">
+                        <strong>
+                            @if (row.Category is not null)
+                            {
+                                <text>سهم <bdi>@row.Category</bdi></text>
+                            }
+                            else
+                            {
+                                @row.Title
+                            }
+                            @if (row.Description is not null)
+                            {
+                                <text> · <bdi>@row.Description</bdi></text>
+                            }
+                            @if (row.OwnUnitOnly)
+                            {
+                                <text> · فقط واحد شما</text>
+                            }
+                        </strong>
+                        <strong class="whole @(row.IsPayment ? "credit" : null)">@ExpenseText.Amount(row.Amount)</strong>
+                    </span>
+                    <span class="pair detail">
+                        <span class="whole">@row.When</span>
+                        @if (row.Total is { } total)
+                        {
+                            <span class="whole">از @Rials.Format(total)<span class="visually-hidden"> ریال کل هزینه</span></span>
+                        }
+                    </span>
+                    <span class="pair after">
+                        <span>مانده</span>
+                        <span class="whole @after.Status.ToString().ToLowerInvariant()">@after.ToString()</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private ResidentUnit? shown;
+    private bool several;
+    private bool failed;
+    private IReadOnlyList<SeenAccount> accounts = [];
+    private SeenAccount? account;
+    private IReadOnlyList<Row> rows = [];
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "unit")]
+    private string? Asked { get; set; }
+
+    [SupplyParameterFromQuery(Name = "account")]
+    private string? AskedAccount { get; set; }
+
+    protected override void OnInitialized()
+    {
+        var person = HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        try
+        {
+            var units = Database.ResidentUnits(person);
+            shown = ResidentText.Chosen(units, Asked);
+            several = units.Count > 1;
+            if (shown is not null)
+            {
+                accounts = Database.ListedAccounts(person, shown);
+                // Without a choice, the first that is not the old one: the project account for the
+                // owner of a rented unit.
+                account = AskedAccount is null
+                    ? accounts.First(listed => !listed.Old)
+                    : accounts.FirstOrDefault(listed => Value(listed) == AskedAccount);
+                if (account is not null)
+                {
+                    rows = Rows(person, shown.Unit.Id, account.Kind);
+                }
+            }
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The account of a resident could not be read.");
+            failed = true;
+            return;
+        }
+
+        // A unit or an account that is not theirs: one answer, which shows nothing.
+        if ((Asked is not null && shown is null) || (AskedAccount is not null && account is null))
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    private static string Value(SeenAccount of) => of.Kind.ToString().ToLowerInvariant();
+
+    private static string Word(SeenAccount of) => of.Old ? "ماهانه قبلی" : ExpenseText.Kind(of.Kind);
+
+    // Newest first, so the opening balance is the last.
+    private IReadOnlyList<Row> Rows(string person, int unit, AccountKind kind)
+    {
+        var statement = new UnitLedger(Database, unit).StatementOf(person, kind);
+        var categories = Database.ExpenseCategories.ToDictionary(category => category.Id, category => category.Name);
+        var listed = statement.Entries.Reverse().Select(entry => entry.Expense is { } expense
+            ? new Row(null, categories[expense.CategoryId], expense.Description,
+                expense.Shares is [{ Weight: null }], false, entry.Amount,
+                JalaliDate.FromDateOnly(expense.Date).ToString(), expense.Amount, entry.After)
+            : new Row("پرداخت شما", null, entry.Payment!.Description, false, true, entry.Amount,
+                JalaliDate.FromDateOnly(entry.Payment.Date).ToString(), null, entry.After)).ToList();
+
+        if (statement.Opening is { } opening)
+        {
+            var before = JalaliDate.FromDateOnly(Holding.BooksStart.AddDays(-1)).YearMonth;
+            listed.Add(new("مانده اول دوره", null, null, false, false, Math.Abs(opening),
+                $"تا پایان {before}", null, opening));
+        }
+
+        return listed;
+    }
+
+    // A share has a category, the others a title.
+    private sealed record Row(
+        string? Title, string? Category, string? Description, bool OwnUnitOnly, bool IsPayment, long Amount,
+        string When, long? Total, long After);
+}

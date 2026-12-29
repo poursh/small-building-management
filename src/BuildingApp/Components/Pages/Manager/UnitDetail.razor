@@ -92,7 +92,27 @@ else if (unit is not null)
         }
         else
         {
-            <PersonCard Person="residents.Owner" Class="facts" />
+            <PersonCard Person="residents.Owner" Class="facts">
+                @* With a tenant, the monthly account is the owner's only for what is left from before. *@
+                @if (residents.Tenant is null)
+                {
+                    <div>
+                        <dt>مانده ماهانه</dt>
+                        <BalanceCell Amount="Balance(residents.Owner.Id, AccountKind.Monthly)" />
+                    </div>
+                }
+                <div>
+                    <dt>مانده عمرانی</dt>
+                    <BalanceCell Amount="Balance(residents.Owner.Id, AccountKind.Project)" />
+                </div>
+                @if (residents.Tenant is not null && Balance(residents.Owner.Id, AccountKind.Monthly) != 0)
+                {
+                    <div>
+                        <dt>مانده ماهانه قبلی</dt>
+                        <BalanceCell Amount="Balance(residents.Owner.Id, AccountKind.Monthly)" />
+                    </div>
+                }
+            </PersonCard>
             <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/password">تعیین رمز</a>
             <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/edit">ویرایش نام و موبایل</a>
             <a class="button secondary" href="/manager/units/@Id/correct-owner">اصلاح ثبت اشتباه</a>
@@ -121,7 +141,12 @@ else if (unit is not null)
             }
             else
             {
-                <PersonCard Person="residents.Tenant" Class="facts" Since="lastTenantChange?.Date" />
+                <PersonCard Person="residents.Tenant" Class="facts" Since="lastTenantChange?.Date">
+                    <div>
+                        <dt>مانده ماهانه</dt>
+                        <BalanceCell Amount="Balance(residents.Tenant.Id, AccountKind.Monthly)" />
+                    </div>
+                </PersonCard>
                 <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/password">تعیین رمز</a>
                 <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/edit">ویرایش نام و موبایل</a>
                 <a class="button secondary" href="/manager/units/@Id/correct-tenant">اصلاح ثبت اشتباه</a>
@@ -130,17 +155,25 @@ else if (unit is not null)
         </section>
     }
 
-    @if (formerHolders.Count > 0)
+    @if (formerRows.Count > 0)
     {
         <h2 class="section">پیشین‌ها</h2>
         <ul class="list">
-            @foreach (var former in formerHolders)
+            @foreach (var row in formerRows)
             {
                 <li class="list-row">
                     <span>
-                        <strong><bdi>@former.Name</bdi></strong>
-                        <span class="detail">@(former.Owner ? "مالک" : "مستأجر") تا @JalaliDate.FromDateOnly(former.Until.AddDays(-1))</span>
+                        <strong><bdi>@row.Former.Name</bdi></strong>
+                        <span class="detail">@PaymentText.Role(row.Former.Owner) تا @JalaliDate.FromDateOnly(row.Former.Until.AddDays(-1))@(row.Former.Owner && row.Account is { } account ? $" · {ExpenseText.Kind(account)}" : "")</span>
                     </span>
+                    @if (row.Balance is long amount)
+                    {
+                        var balance = Rials.Balance(amount);
+                        <span class="amount">
+                            <strong>@balance.Amount</strong>
+                            <span class="detail @balance.Status.ToString().ToLowerInvariant()">@balance.Word</span>
+                        </span>
+                    }
                 </li>
             }
         </ul>
@@ -150,7 +183,8 @@ else if (unit is not null)
 @code {
     private Unit? unit;
     private UnitResidents residents = UnitResidents.None;
-    private IReadOnlyList<FormerHolder> formerHolders = [];
+    private IReadOnlyList<FormerRow> formerRows = [];
+    private UnitLedger? ledger;
     private LastChange? lastTenantChange;
     private bool loadFailed;
     private bool weightSubmitted;
@@ -185,8 +219,9 @@ else if (unit is not null)
         {
             unit = Database.Units.Find(Id);
             residents = Database.ResidentsOf(Id);
-            formerHolders = Database.FormerHolders(Id);
             lastTenantChange = residents.Owner is null ? null : Database.HistoryOf(Id).LastTenantChange();
+            ledger = new UnitLedger(Database, Id);
+            formerRows = ledger.FormerRows(residents, Database.FormerHolders(Id));
         }
         catch (DbException exception)
         {
@@ -200,6 +235,8 @@ else if (unit is not null)
             Navigation.NotFound();
         }
     }
+
+    private long Balance(string person, AccountKind kind) => ledger!.Balance(person, kind);
 
     private async Task SaveWeightAsync()
     {
