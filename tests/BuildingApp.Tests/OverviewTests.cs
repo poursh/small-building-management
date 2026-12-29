@@ -150,6 +150,7 @@ public class OverviewTests
                 (older, "آب ۱۴۰۵/۰۹/۲۰ · ماهانه ۴٬۸۰۰ ریال پرداخت‌نشده ‹"),
             ],
             Rows(html, "/manager/expenses"));
+        Assert.Contains($"پرداخت‌نشده {ForwardArrowTests.Arrow}", html);
     }
 
     [Fact]
