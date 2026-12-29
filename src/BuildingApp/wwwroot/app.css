@@ -105,6 +105,17 @@ a {
         min-width: 2.75rem;
     }
 
+/* A page with a back link, docs/design/issue-64/notes.md: the title is at the far end, apart from the
+   link, and the link stays beside its first line. */
+.page-header.has-back {
+    align-items: baseline;
+    gap: 24px;
+}
+
+    .page-header.has-back h1 {
+        text-align: end;
+    }
+
 .bottom-nav {
     position: fixed;
     inset: auto 0 0 0;
