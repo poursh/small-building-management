@@ -1,6 +1,6 @@
 # Issue 67: the building page title breaks into single letters at large text
 
-**Status: not yet approved.**
+**Status: approved 2026-12-29: option A, including the back-link header fix. Option B is not built.**
 
 - Penpot file: `version-1`
 - Penpot page: `issue-67`
