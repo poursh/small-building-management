@@ -36,6 +36,7 @@ These are the only four forms with a token in the code read (the main branch and
 - **Fields compared, payment:** unit, account, date, payer, amount, description.
 - **Invalid values are different values.** A second send with, say, an empty amount gets this warning, not field errors.
 - **Bill file.** Compared by content, not by name. Another file is a change. A file where there was none, or none where there was one, is a change. A file that would be refused (too large, wrong type, empty, or a request too large for the server) is a change, and only this warning is shown. The refused or unused file is not kept.
+- **Exception, over 100 MB** (approved 2026-12-29). A request over the server's 100 MB limit (issue 14) is cut off before the form is read. The manager sees the browser's own error page or a blank page, not this warning. Nothing is saved or changed.
 - **No second entry** in any case, and no second cancellation by a correction.
 - **Scripts on and off** behave the same. The check is on the server, and the result is a new address, so a reload does not send the form again.
 - What was typed in the second send is not kept.
