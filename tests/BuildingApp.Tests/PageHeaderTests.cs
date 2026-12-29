@@ -10,16 +10,16 @@ public class PageHeaderTests
         Path.Combine(RepositoryFolder.Root, "src", "BuildingApp", "wwwroot", "app.css"));
 
     [Theory]
-    [InlineData("/account")]
-    [InlineData("/manager/settings/payment")]
-    [InlineData("/manager/units/new")]
-    public async Task A_header_with_a_back_link_says_so(string address)
+    [InlineData("/account", "حساب کاربری")]
+    [InlineData("/manager/settings/payment-instructions", "روش پرداخت")]
+    [InlineData("/manager/units/new", "واحد تازه")]
+    public async Task A_header_with_a_back_link_says_so(string address, string title)
     {
         await using var app = new TestApp();
 
         var html = await TestApp.Read(await (await app.SignedIn(TestApp.Manager)).GetAsync(address));
 
-        Assert.Matches("<header class=\"page-header has-back\">\\s*<a href=\"[^\"]*\">→ بازگشت</a>\\s*<h1>", html);
+        Assert.Matches("<header class=\"page-header has-back\">\\s*<a href=\"[^\"]*\">→ بازگشت</a>\\s*<h1>" + title + "</h1>", html);
     }
 
     [Theory]
@@ -40,7 +40,8 @@ public class PageHeaderTests
         var header = Rule(".page-header.has-back");
         // The link stays beside the first line of a title that wraps.
         Assert.Contains("align-items: baseline;", header);
-        Assert.Contains("gap: 1.5rem;", header);
+        // 24px also at a larger text size, where a gap in rem would narrow the title.
+        Assert.Contains("gap: 24px;", header);
         Assert.Contains("text-align: end;", Rule(".page-header.has-back h1"));
     }
 
