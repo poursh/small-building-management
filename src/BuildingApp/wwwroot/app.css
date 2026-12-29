@@ -975,3 +975,35 @@ form:has(#split-all:checked) .one-unit {
 .card.fund .facts {
     margin-top: 0.5rem;
 }
+
+/* Large amounts at large text (docs/design/issue-71/notes.md): the side padding does not double on a
+   narrow screen, the large amount has a size tied to the screen width, and its word may move to the
+   next line. Last, so that it wins over the rules above. Dates, roles and unit names stay whole. */
+main, .card, .list-row {
+    padding-inline: min(1rem, 5vw);
+}
+
+.balance .amount, .card.fund .total {
+    font-size: min(1.375rem, 9.5vw);
+}
+
+.card.balance .whole, .card.fund .total .whole, .card.fund .facts dd .whole,
+.month-total .facts .whole, .entry .pair strong.whole, .entry .after .whole,
+.overview .pair .whole, .overview .list-row .amount .whole, .overview h2.section .whole {
+    white-space: normal;
+}
+
+/* A sum moves to the next line whole, as before, and only there parts from its word. */
+.month-total .facts dd:has(> .whole), .card.fund .facts dd:has(> .whole) {
+    flex-basis: auto;
+}
+
+.overview h2.section .whole {
+    display: inline-block;
+}
+
+/* A wrapped amount stays at the far end, under itself. */
+.entry .pair > :last-child, .unit-card .pair > :last-child {
+    max-width: 100%;
+    text-align: end;
+}
