@@ -845,3 +845,50 @@ form:has(#split-all:checked) .one-unit {
         .unit-card .pair > :last-child {
             margin-inline-start: auto;
         }
+
+/* My account, docs/design/issue-17/notes.md. Amounts, dates and a number with its word stay whole,
+   and a value that does not fit beside its label moves to its own line. */
+.account-choice fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.order-note {
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.list-row.entry {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    overflow-wrap: break-word;
+}
+
+    .entry .pair {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        column-gap: 1rem;
+    }
+
+        .entry .pair > :last-child {
+            margin-inline-start: auto;
+        }
+
+        /* The title holds typed text: a word wider than the row, such as an address, is broken. */
+        .entry .pair > :first-child {
+            min-width: 0;
+        }
+
+    .entry .after {
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--divider);
+    }
+
+.entry .whole, .card.balance .whole {
+    white-space: nowrap;
+}

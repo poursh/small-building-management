@@ -44,6 +44,25 @@ public static class ResidentAccess
     ];
 
     /// <summary>
+    /// The accounts of one of their units that have a list of entries: those they see, and for the
+    /// owner of a rented unit also an old monthly account that is settled but has entries. In the
+    /// order monthly, project.
+    /// </summary>
+    public static IReadOnlyList<SeenAccount> ListedAccounts(
+        this AppDbContext database, string person, ResidentUnit unit)
+    {
+        var accounts = unit.Accounts.ToList();
+        if (unit.Unit.Owner && unit.Rented && !accounts.Any(account => account.Old)
+            && new UnitLedger(database, unit.Unit.Id).StatementOf(person, AccountKind.Monthly)
+                is { Opening: not null } or { Entries.Count: > 0 })
+        {
+            accounts.Add(new(AccountKind.Monthly, 0, Old: true));
+        }
+
+        return [.. accounts.OrderBy(account => account.Kind != AccountKind.Monthly)];
+    }
+
+    /// <summary>
     /// Whether a person is a resident of a unit now, and was one on this day: they see what concerns
     /// that unit alone from the time they held one of its accounts.
     /// </summary>
