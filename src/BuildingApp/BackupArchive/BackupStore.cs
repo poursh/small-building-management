@@ -26,6 +26,9 @@ public sealed class BackupStore(DataFolder folder, TimeProvider clock, ILogger<B
     private PreparedBackup? current;
     private ITimer? expiry;
 
+    /// <summary>Run before the database is copied; for the tests.</summary>
+    public Action? Copying { get; set; }
+
     /// <summary>Run between the copy of the database and that of the bill files; for the tests.</summary>
     public Action? DatabaseCopied { get; set; }
 
@@ -115,6 +118,7 @@ public sealed class BackupStore(DataFolder folder, TimeProvider clock, ILogger<B
             {
                 DeleteDatabase(database);
                 Delete(zip);
+                Copying?.Invoke();
                 CopyDatabase(database);
                 DatabaseCopied?.Invoke();
                 var bills = WriteZip(zip, database);
@@ -161,15 +165,11 @@ public sealed class BackupStore(DataFolder folder, TimeProvider clock, ILogger<B
         using var copy = new SqliteConnection(Connection(to, SqliteOpenMode.ReadWriteCreate));
         source.Open();
         copy.Open();
-        using var backup = raw.sqlite3_backup_init(copy.Handle, "main", source.Handle, "main");
-        if (backup.IsInvalid)
-        {
-            SqliteException.ThrowExceptionForRC(raw.sqlite3_errcode(copy.Handle), copy.Handle);
-        }
-
         var waited = Stopwatch.StartNew();
         int result;
-        while ((result = raw.sqlite3_backup_step(backup, -1)) is raw.SQLITE_BUSY or raw.SQLITE_LOCKED
+        // A new backup for each try. A step can answer an extended form of busy, such as
+        // SQLITE_BUSY_RECOVERY, after which SQLite answers the same to every further step of that backup.
+        while (((result = CopyOnce(source, copy)) & 0xFF) is raw.SQLITE_BUSY or raw.SQLITE_LOCKED
             && waited.Elapsed < TimeSpan.FromSeconds(30))
         {
             Thread.Sleep(50);
@@ -179,6 +179,18 @@ public sealed class BackupStore(DataFolder folder, TimeProvider clock, ILogger<B
         {
             throw new SqliteException($"The database could not be copied (SQLite error {result}).", result);
         }
+    }
+
+    // Answers what SQLite says of the copy: done, or why not.
+    private static int CopyOnce(SqliteConnection source, SqliteConnection copy)
+    {
+        using var backup = raw.sqlite3_backup_init(copy.Handle, "main", source.Handle, "main");
+        if (backup.IsInvalid)
+        {
+            SqliteException.ThrowExceptionForRC(raw.sqlite3_errcode(copy.Handle), copy.Handle);
+        }
+
+        return raw.sqlite3_backup_step(backup, -1);
     }
 
     // The database and the bill files; answers the names of the bill files it took.

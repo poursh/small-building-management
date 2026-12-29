@@ -251,6 +251,52 @@ public class BackupTests
         Assert.Empty(Directory.GetFiles(Kept(app.DataFolder)));
     }
 
+    // SQLite reports this as an extended form of busy, which lasts while another connection rebuilds the
+    // index of the write-ahead log. It is forced here by the locks of SQLite's own, on Windows: elsewhere a
+    // process is not held back by its own locks, and the backup rebuilds the index itself.
+    [Fact]
+    public async Task A_backup_waits_while_the_database_is_being_recovered()
+    {
+        await using var app = new TestApp();
+        var manager = await app.SignedIn(TestApp.Manager);
+        var path = Path.Combine(app.DataFolder, "building.db");
+        // An open connection keeps the index file.
+        using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        connection.Open();
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT COUNT(*) FROM Settings";
+            command.ExecuteScalar();
+        }
+
+        var page = await manager.GetStringAsync(Page);
+        Task? release = null;
+        FileStream? index = null;
+        Store(app).Copying = () =>
+        {
+            if (!OperatingSystem.IsWindows() || index is not null)
+            {
+                return;
+            }
+
+            index = new FileStream($"{path}-shm", FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            // The header, spoilt; and the write and recovery locks, which follow byte 120.
+            index.Write(new byte[96]);
+            index.Flush();
+            index.Lock(120, 1);
+            index.Lock(122, 1);
+            release = Task.Delay(500).ContinueWith(_ => index.Dispose());
+        };
+
+        var response = await TestApp.Post(manager, Page, page, []);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        if (release is not null)
+        {
+            await release;
+        }
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(TestApp.Resident)]
