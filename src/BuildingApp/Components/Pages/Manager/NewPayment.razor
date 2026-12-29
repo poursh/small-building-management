@@ -89,7 +89,15 @@ else
         var stored = await Database.Payments.AsNoTracking().SingleOrDefaultAsync(payment => payment.Token == key);
         if (stored is not null)
         {
-            Leave(stored);
+            if (Resent.Done(stored, Input, Clock) is { } done)
+            {
+                Navigation.NavigateTo($"{PaymentText.Detail(stored.Id)}?done={done}");
+            }
+            else
+            {
+                Leave(stored);
+            }
+
             return;
         }
 
@@ -111,6 +119,7 @@ else
             Amount = values.Amount,
             Description = values.Description,
             Token = key,
+            Sent = values.Sent(Input),
         };
         Database.Payments.Add(payment);
         await Database.SaveChangesAsync();

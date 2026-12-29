@@ -27,6 +27,11 @@ else if (expense is not null)
     {
         <div class="alert success" role="status">✓ @success</div>
     }
+    @if (Resent.Is(Done))
+    {
+        <ResentWarning Lines="@ResentLines(expense)" Focus="@(billError is null)"
+                       Link="@(expense.ReplacesId is null ? ExpenseText.New : null)" LinkText="ثبت هزینه تازه" />
+    }
     @if (Done == "already" && cancelled)
     {
         <div class="alert warning" role="status">این هزینه پیش‌تر لغو شده است.</div>
@@ -244,6 +249,37 @@ else if (expense is not null)
             "bill" when expense.Bill is not null && expense.CancelledOn is null => "قبض بارگذاری شد.",
             _ => null,
         };
+    }
+
+    // What the warning says of a form that was sent again: docs/design/issue-49/notes.md.
+    private IReadOnlyList<string> ResentLines(ExpenseEntry stored)
+    {
+        List<string> lines =
+        [
+            stored.ReplacesId is null
+                ? "این هزینه پیش‌تر ذخیره شده است. تغییرات تازه اعمال نشد."
+                : "این اصلاح پیش‌تر ثبت شده است. تغییرات تازه اعمال نشد.",
+        ];
+        if (stored.CancelledOn is null)
+        {
+            if (Done == Resent.WithFile)
+            {
+                lines.Add("فایل قبضی که این بار انتخاب کردید ذخیره نشد. برای گذاشتن آن، از بخش «قبض» در پایین استفاده کنید.");
+            }
+
+            lines.Add("مشخصات زیر همان است که ذخیره شده. برای تغییر آن «اصلاح» و برای لغو آن «لغو هزینه» را بزنید.");
+        }
+        else if (replacement is not null)
+        {
+            lines.Add("این هزینه بعداً اصلاح شده است. برای تغییر، «دیدن هزینه جایگزین» را بزنید و همان را اصلاح کنید.");
+        }
+
+        if (stored.ReplacesId is null)
+        {
+            lines.Add("اگر هزینه دیگری را وارد می‌کردید، آن ثبت نشده است.");
+        }
+
+        return lines;
     }
 
     private async Task UploadAsync()

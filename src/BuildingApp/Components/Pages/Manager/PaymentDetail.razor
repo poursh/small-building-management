@@ -22,6 +22,11 @@ else if (line is not null)
     {
         <div class="alert success" role="status">✓ @success</div>
     }
+    @if (Resent.Is(Done))
+    {
+        <ResentWarning Lines="@ResentLines(payment)"
+                       Link="@(payment.ReplacesId is null ? PaymentText.New : null)" LinkText="ثبت پرداخت تازه" />
+    }
     @if (cancelled)
     {
         <div class="alert warning">@(replacement is null
@@ -142,5 +147,31 @@ else if (line is not null)
             "cancelled" when cancelled && replacement is null => "پرداخت لغو شد.",
             _ => null,
         };
+    }
+
+    // What the warning says of a form that was sent again: docs/design/issue-49/notes.md.
+    private IReadOnlyList<string> ResentLines(PaymentEntry stored)
+    {
+        List<string> lines =
+        [
+            stored.ReplacesId is null
+                ? "این پرداخت پیش‌تر ثبت شده است. تغییرات تازه اعمال نشد."
+                : "این اصلاح پیش‌تر ثبت شده است. تغییرات تازه اعمال نشد.",
+        ];
+        if (stored.CancelledOn is null)
+        {
+            lines.Add("مشخصات زیر همان است که ثبت شده. برای تغییر آن «اصلاح» و برای لغو آن «لغو پرداخت» را بزنید.");
+        }
+        else if (replacement is not null)
+        {
+            lines.Add("این پرداخت بعداً اصلاح شده است. برای تغییر، «دیدن پرداخت جایگزین» را بزنید و همان را اصلاح کنید.");
+        }
+
+        if (stored.ReplacesId is null)
+        {
+            lines.Add("اگر پرداخت دیگری را وارد می‌کردید، آن ثبت نشده است.");
+        }
+
+        return lines;
     }
 }

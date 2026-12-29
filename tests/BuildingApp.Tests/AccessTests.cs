@@ -23,6 +23,8 @@ public class AccessTests
         ["/units"] = (HttpStatusCode.Redirect, Refused, HttpStatusCode.Redirect),
         ["/my-account"] = (Ok, Refused, Ok),
         ["/building"] = (Ok, Refused, Ok),
+        // The seeded expense has no bill; BuildingScreenTests has the page with one.
+        ["/building/bill/{Id:int}"] = (HttpStatusCode.NotFound, Refused, HttpStatusCode.NotFound),
         ["/account"] = (Ok, Ok, Ok),
         ["/account/password"] = (Ok, Ok, Ok),
         ["/manager"] = (Refused, Ok, Ok),

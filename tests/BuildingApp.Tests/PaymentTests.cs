@@ -474,6 +474,21 @@ public class PaymentTests
         Assert.Equal((stored[0].HoldingId, 900L), (stored[1].HoldingId, stored[1].Amount));
     }
 
+    // The refresh replaces the payer part, and a focused control in it would leave the focus on the page
+    // (#51). Only a browser shows that; this holds the script to the parts that give the focus back: the
+    // control is noted before the replacing and, if it is gone, its successor is focused.
+    [Fact]
+    public async Task The_payer_refresh_gives_the_focus_back()
+    {
+        await using var app = new TestApp();
+
+        var script = await TestApp.Read(await app.Client().GetAsync("/app.js"));
+
+        Assert.Matches(
+            @"const held = document\.activeElement;[\s\S]*?\[data-payer\]'\)\.innerHTML =[\s\S]*?" +
+            @"\[data-payer-warnings\]'\)\.innerHTML =[\s\S]*?if \(!held\.isConnected\)[\s\S]*?\.focus\(\)", script);
+    }
+
     [Fact]
     public async Task A_resident_can_send_none_of_the_forms()
     {

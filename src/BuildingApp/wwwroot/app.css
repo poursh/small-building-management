@@ -244,6 +244,14 @@ textarea {
     color: inherit;
 }
 
+/* The link of a form sent again (docs/design/issue-49), on a line of its own. */
+.alert.resent a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    text-decoration: underline;
+}
+
 /* A heading under the error summary does not touch it. */
 .alert + form h2 {
     margin-top: 1rem;
@@ -854,3 +862,59 @@ form:has(#split-all:checked) .one-unit {
     .card.backup p {
         margin: 0;
     }
+
+/* My account, docs/design/issue-17/notes.md. Amounts, dates and a number with its word stay whole,
+   and a value that does not fit beside its label moves to its own line. */
+.account-choice fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.order-note {
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.list-row.entry {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    overflow-wrap: break-word;
+}
+
+    .entry .pair {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        column-gap: 1rem;
+    }
+
+        .entry .pair > :last-child {
+            margin-inline-start: auto;
+        }
+
+        /* The title holds typed text: a word wider than the row, such as an address, is broken. */
+        .entry .pair > :first-child {
+            min-width: 0;
+        }
+
+    .entry .after {
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--divider);
+    }
+
+.entry .whole, .card.balance .whole {
+    white-space: nowrap;
+}
+
+/* The building screen, docs/design/issue-18/notes.md. The fund card and rows are those above. */
+.card.fund .whole, .month-total .whole {
+    white-space: nowrap;
+}
+
+.card.fund .facts {
+    margin-top: 0.5rem;
+}

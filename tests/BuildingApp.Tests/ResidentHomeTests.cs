@@ -491,7 +491,7 @@ public class ResidentHomeTests
         await NotFound(client, $"/?unit={other}");
     }
 
-    private static async Task NotFound(HttpClient client, string address)
+    internal static async Task NotFound(HttpClient client, string address)
     {
         var response = await client.GetAsync(address);
         Assert.Equal((address, HttpStatusCode.NotFound), (address, response.StatusCode));
@@ -500,7 +500,7 @@ public class ResidentHomeTests
         Assert.DoesNotContain("ریال", html);
     }
 
-    private static async Task<HttpClient> Resident(SettingsWorld world, string phone)
+    internal static async Task<HttpClient> Resident(SettingsWorld world, string phone)
     {
         var client = world.App.Client();
         var response = await TestApp.SignIn(client, phone, "first-pass-1");
@@ -537,11 +537,11 @@ public class ResidentHomeTests
         TestApp.Submit(world.Manager, SettingsWorld.Instructions,
             new() { ["Input.Text"] = text, ["Input.Card"] = card, ["Input.Name"] = name });
 
-    private static Task<int> Category(SettingsWorld world, string name) => world.InDatabase(database =>
+    internal static Task<int> Category(SettingsWorld world, string name) => world.InDatabase(database =>
         database.ExpenseCategories.Where(category => category.Name == name).Select(category => category.Id)
             .SingleAsync());
 
-    private static async Task Expense(
+    internal static async Task Expense(
         SettingsWorld world, int category, string amount, string date, string kind = "monthly",
         bool paid = false, string description = "", int unit = 0)
     {
@@ -556,7 +556,7 @@ public class ResidentHomeTests
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
     }
 
-    private static async Task CancelExpense(SettingsWorld world, int expense)
+    internal static async Task CancelExpense(SettingsWorld world, int expense)
     {
         var response = await TestApp.Submit(world.Manager, $"/manager/expenses/{expense}/cancel", []);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);

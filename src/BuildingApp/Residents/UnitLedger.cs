@@ -12,6 +12,15 @@ public sealed record Payer(string Person, int Holding, bool Owner, bool Former);
 /// <summary>A former holder with one of their accounts and its balance, or with neither.</summary>
 public sealed record FormerRow(FormerHolder Former, AccountKind? Account, long? Balance);
 
+/// <summary>
+/// One line of an account as its holder reads it: an expense that charged them or a payment of theirs,
+/// with the amount of the unit and the balance after it.
+/// </summary>
+public sealed record LedgerEntry(ExpenseEntry? Expense, PaymentEntry? Payment, long Amount, long After);
+
+/// <summary>A holder's account: the opening balance, null without one, and what came after it.</summary>
+public sealed record Statement(long? Opening, IReadOnlyList<LedgerEntry> Entries);
+
 /// <summary>Who held the accounts of one unit, and what each of them owes or has in credit.</summary>
 public sealed class UnitLedger
 {
@@ -19,7 +28,7 @@ public sealed class UnitLedger
     private readonly IReadOnlyList<Holding> holdings;
     private readonly UnitHistory history;
     private readonly Dictionary<int, long> opening;
-    private readonly IReadOnlyList<Expense> expenses;
+    private readonly IReadOnlyList<(ExpenseEntry Stored, Expense Counted)> expenses;
     private readonly IReadOnlyList<PaymentEntry> payments;
 
     public UnitLedger(AppDbContext database, int unit)
@@ -35,7 +44,7 @@ public sealed class UnitLedger
         expenses = database.Expenses.AsNoTracking().Include(expense => expense.Shares)
             .Where(expense => expense.CancelledOn == null && expense.Shares.Any(share => share.UnitId == unit))
             .AsEnumerable()
-            .Select(expense => expense.ToExpense())
+            .Select(expense => (expense, expense.ToExpense()))
             .ToList();
         payments = database.Payments.AsNoTracking()
             .Where(payment => payment.UnitId == unit && payment.CancelledOn == null)
@@ -49,16 +58,61 @@ public sealed class UnitLedger
     /// </summary>
     public long Balance(string? person, AccountKind kind)
     {
-        var own = holdings.Where(holding => holding.Kind == kind && holding.PersonId == person)
-            .Select(holding => holding.Id).ToHashSet();
+        var own = Own(person, kind);
 
         return Money.Balance(
             new Account(unit, kind),
             own.Sum(id => opening.GetValueOrDefault(id)),
-            expenses.Where(expense => history.HolderOn(kind, expense.Date.ToDateOnly()) == person),
-            payments.Where(payment => payment.HoldingId is { } id && own.Contains(id))
-                .Select(payment => payment.ToPayment()));
+            Charged(person, kind).Select(expense => expense.Counted),
+            Paid(own, kind).Select(payment => payment.ToPayment()));
     }
+
+    /// <summary>
+    /// What <see cref="Balance"/> counts, oldest first. On one date the expenses come before the
+    /// payments, each in the order they were saved.
+    /// </summary>
+    public Statement StatementOf(string person, AccountKind kind)
+    {
+        var account = new Account(unit, kind);
+        var own = Own(person, kind);
+        var openings = own.Where(opening.ContainsKey).Select(id => opening[id]).ToList();
+        var balance = openings.Sum();
+        var entries = new List<LedgerEntry>();
+
+        var dated = Charged(person, kind)
+            .Select(expense => (expense.Stored.Date, Order: 0, expense.Stored.Id,
+                Expense: ((ExpenseEntry, Expense)?)expense, Payment: (PaymentEntry?)null))
+            .Concat(Paid(own, kind).Select(payment => (payment.Date, Order: 1, payment.Id,
+                Expense: ((ExpenseEntry, Expense)?)null, Payment: (PaymentEntry?)payment)))
+            .OrderBy(entry => entry.Date).ThenBy(entry => entry.Order).ThenBy(entry => entry.Id);
+        foreach (var entry in dated)
+        {
+            if (entry.Expense is var (stored, counted))
+            {
+                balance = Money.Balance(account, balance, [counted], []);
+                entries.Add(new(stored, null, stored.Shares.Single(share => share.UnitId == unit).Amount, balance));
+            }
+            else
+            {
+                var payment = entry.Payment!;
+                balance = Money.Balance(account, balance, [], [payment.ToPayment()]);
+                entries.Add(new(null, payment, payment.Amount, balance));
+            }
+        }
+
+        return new(openings.Count == 0 ? null : openings.Sum(), entries);
+    }
+
+    private HashSet<int> Own(string? person, AccountKind kind) =>
+        holdings.Where(holding => holding.Kind == kind && holding.PersonId == person)
+            .Select(holding => holding.Id).ToHashSet();
+
+    private IEnumerable<(ExpenseEntry Stored, Expense Counted)> Charged(string? person, AccountKind kind) =>
+        expenses.Where(expense => expense.Stored.Kind == kind
+            && history.HolderOn(kind, expense.Stored.Date) == person);
+
+    private IEnumerable<PaymentEntry> Paid(HashSet<int> own, AccountKind kind) =>
+        payments.Where(payment => payment.Kind == kind && payment.HoldingId is { } id && own.Contains(id));
 
     /// <summary>
     /// A row for each account of a former holder, with what that person has in it. A balance that

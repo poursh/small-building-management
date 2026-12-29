@@ -1,0 +1,28 @@
+@* A saved form was sent again with other values: docs/design/issue-49/notes.md. *@
+<div class="alert warning resent" role="alert" tabindex="-1" autofocus="@Focus">
+    <p><strong>@Lines[0]</strong></p>
+    @foreach (var line in Lines.Skip(1))
+    {
+        <p>@line</p>
+    }
+    @if (Link is not null)
+    {
+        <a href="@Link">@LinkText</a>
+    }
+</div>
+
+@code {
+    /// <summary>The paragraphs; the first is bold.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Lines { get; set; } = [];
+
+    /// <summary>Where another entry is added; null when the warning has no link.</summary>
+    [Parameter]
+    public string? Link { get; set; }
+
+    [Parameter]
+    public string? LinkText { get; set; }
+
+    [Parameter]
+    public bool Focus { get; set; } = true;
+}

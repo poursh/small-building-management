@@ -1,0 +1,95 @@
+@page "/building/bill/{Id:int}"
+@attribute [Authorize(Roles = RoleNames.Resident)]
+@using System.Security.Claims
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject BillFiles Bills
+@inject NavigationManager Navigation
+
+@* docs/design/issue-18/notes.md, "bill page". The file is checked again at its own address. *@
+@if (expense is not null)
+{
+    var date = JalaliDate.FromDateOnly(expense.Date).ToString();
+    <PageHeader Title="@($"قبض {category}")" Back="@List" />
+
+    @if (!Bills.Exists(expense.Bill!))
+    {
+        <div class="alert error" role="alert">فایل قبض باز نشد.</div>
+        <div class="empty-state">
+            <h2>قبض در دسترس نیست</h2>
+            <p>بعداً دوباره تلاش کنید یا به مدیر ساختمان خبر دهید.</p>
+        </div>
+        <a class="button primary" href="@List">بازگشت به ساختمان</a>
+    }
+    else
+    {
+        <section class="card">
+            <dl class="facts">
+                <div>
+                    <dt>مبلغ</dt>
+                    <dd>@ExpenseText.Amount(expense.Amount)</dd>
+                </div>
+                <div>
+                    <dt>تاریخ</dt>
+                    <dd>@date</dd>
+                </div>
+                @if (share is { } own)
+                {
+                    <div>
+                        <dt>سهم واحد شما</dt>
+                        <dd>@ExpenseText.Amount(own)</dd>
+                    </div>
+                }
+            </dl>
+        </section>
+
+        @if (BillFiles.ContentTypeOf(expense.Bill!) != "application/pdf")
+        {
+            <img class="bill-image" src="@BillDownload.Address(Id)" alt="تصویر قبض @category، @date" />
+        }
+        <a class="button primary" href="@BillDownload.Address(Id)" download>دانلود فایل</a>
+    }
+}
+
+@code {
+    // Null when there is no bill here for this person.
+    private ExpenseEntry? expense;
+    private string category = "";
+    private long? share;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "unit")]
+    private string? Asked { get; set; }
+
+    // The month of the expense on the building screen, which is where its row is.
+    private string List =>
+        $"/building?month={ExpenseText.MonthValue(JalaliDate.FromDateOnly(expense!.Date).YearMonth)}"
+        + (View.Unit(Asked) is { } unit ? $"&unit={unit}" : "");
+
+    protected override void OnInitialized()
+    {
+        var person = HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var stored = Database.Expenses.AsNoTracking().Include(e => e.Shares).SingleOrDefault(e => e.Id == Id);
+        var shown = ResidentText.Chosen(Database.ResidentUnits(person), Asked);
+        // One answer for all of it, which does not say whether there is a bill.
+        if (stored?.Bill is null || !Database.ExpensesSeenBy(person)(stored) || (Asked is not null && shown is null))
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        expense = stored;
+        category = Database.ExpenseCategories.Find(stored.CategoryId)!.Name;
+        // The share of the chosen unit, if this person held the account it is charged to.
+        if (shown is not null && Database.HistoryOf(shown.Unit.Id).HolderOn(stored.Kind, stored.Date) == person)
+        {
+            share = stored.Shares.SingleOrDefault(of => of.UnitId == shown.Unit.Id)?.Amount;
+        }
+    }
+}
