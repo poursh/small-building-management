@@ -155,26 +155,33 @@ public class BackupTests
             }
         });
 
-        while (saved < 100 && !writer.IsCompleted)
+        // The writer is stopped also when the test fails: a save still running at the end would keep the
+        // database open, and the failure to delete it would be reported in place of what went wrong.
+        try
         {
-            await Task.Delay(10);
-        }
+            while (saved < 100 && !writer.IsCompleted)
+            {
+                await Task.Delay(10);
+            }
 
-        for (var round = 0; round < 5; round++)
+            for (var round = 0; round < 5; round++)
+            {
+                var at = saved;
+                var bytes = await Download(manager);
+
+                using var restored = new TempFolder();
+                ZipFile.ExtractToDirectory(new MemoryStream(bytes), restored.Path);
+                var path = Path.Combine(restored.Path, "building.db");
+                Assert.Equal("ok", Scalar(path, "PRAGMA integrity_check"));
+                var rows = (long)Scalar(path, "SELECT COUNT(*) FROM Settings WHERE Key LIKE 'pair.%'")!;
+                Assert.True(rows % 2 == 0 && rows >= at * 2, $"{rows} rows, {at} pairs saved before");
+            }
+        }
+        finally
         {
-            var at = saved;
-            var bytes = await Download(manager);
-
-            using var restored = new TempFolder();
-            ZipFile.ExtractToDirectory(new MemoryStream(bytes), restored.Path);
-            var path = Path.Combine(restored.Path, "building.db");
-            Assert.Equal("ok", Scalar(path, "PRAGMA integrity_check"));
-            var rows = (long)Scalar(path, "SELECT COUNT(*) FROM Settings WHERE Key LIKE 'pair.%'")!;
-            Assert.True(rows % 2 == 0 && rows >= at * 2, $"{rows} rows, {at} pairs saved before");
+            stop.Cancel();
+            await writer;
         }
-
-        stop.Cancel();
-        await writer;
     }
 
     [Fact]
