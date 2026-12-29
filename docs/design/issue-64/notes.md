@@ -1,6 +1,6 @@
 # Issue 64: the page title is too close to the back link
 
-**Status: not yet approved. The user has to choose A, B or C.**
+**Status: approved 2026-12-29: option A. B and C are not built.**
 
 - Penpot file: `version-1`
 - Penpot page: `issue-64`
