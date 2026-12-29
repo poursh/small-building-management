@@ -679,8 +679,8 @@ form:has(#split-all:checked) .one-unit {
         font-weight: 700;
     }
 
-/* The second label stands for the field, which stays in the Tab order. BillField.razor shows the field
-   itself again when scripts are off. */
+/* The second label stands for the field, which stays in the Tab order. Without scripts the field itself
+   shows, by the rule below. */
 .file-field input {
     position: absolute;
     width: 1px;
@@ -713,6 +713,23 @@ form:has(#split-all:checked) .one-unit {
 
 .file-field input[aria-invalid="true"] + .file-choose {
     border: 2px solid var(--danger);
+}
+
+/* Not a <noscript><style> in the page: enhanced navigation makes that apply with scripts on (#61). */
+@media (scripting: none) {
+    .file-field input {
+        position: static;
+        width: 100%;
+        height: auto;
+        min-height: 3rem;
+        padding: 0.5rem 0.75rem;
+        opacity: 1;
+        text-align: start;
+    }
+
+    .file-field .file-choose {
+        display: none;
+    }
 }
 
 .card.uploading {
