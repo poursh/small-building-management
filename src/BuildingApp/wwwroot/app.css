@@ -900,3 +900,12 @@ form:has(#split-all:checked) .one-unit {
 .entry .whole, .card.balance .whole {
     white-space: nowrap;
 }
+
+/* The building screen, docs/design/issue-18/notes.md. The fund card and rows are those above. */
+.card.fund .whole, .month-total .whole {
+    white-space: nowrap;
+}
+
+.card.fund .facts {
+    margin-top: 0.5rem;
+}

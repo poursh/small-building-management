@@ -63,14 +63,30 @@ public static class ResidentAccess
     }
 
     /// <summary>
-    /// Whether a person is a resident of a unit now, and was one on this day: they see what concerns
-    /// that unit alone from the time they held one of its accounts.
+    /// Which expenses a person sees as a resident, on the list and as a bill: every one that is not
+    /// cancelled, but one of a single unit only when they are a resident of that unit now and were one
+    /// on its date, holding either account. The expenses asked about need their shares.
     /// </summary>
-    public static async Task<bool> IsResidentAsync(this AppDbContext database, string person, int unit, DateOnly day)
+    public static Func<ExpenseEntry, bool> ExpensesSeenBy(this AppDbContext database, string person)
     {
-        var held = await database.Holdings.AsNoTracking()
-            .Where(holding => holding.UnitId == unit && holding.PersonId == person).ToListAsync();
-        return held.Any(holding => holding.Until == null)
-            && held.Any(holding => holding.From <= day && (holding.Until == null || day < holding.Until));
+        var held = database.Holdings.AsNoTracking().Where(holding => holding.PersonId == person).ToList();
+
+        return expense =>
+        {
+            if (expense.CancelledOn is not null)
+            {
+                return false;
+            }
+
+            if (expense.Shares is not [{ Weight: null } only])
+            {
+                return true;
+            }
+
+            var of = held.Where(holding => holding.UnitId == only.UnitId).ToList();
+            return of.Any(holding => holding.Until == null)
+                && of.Any(holding => holding.From <= expense.Date
+                    && (holding.Until == null || expense.Date < holding.Until));
+        };
     }
 }

@@ -1,10 +1,203 @@
 @page "/building"
 @attribute [Authorize(Roles = RoleNames.Resident)]
+@using System.Data.Common
+@using System.Security.Claims
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<Building> Log
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
 
-<PageHeader Title="ساختمان" AccountAddress="@View.Address("/account", true, Asked)" />
-<NotBuiltYet />
+@* docs/design/issue-18/notes.md *@
+<PageHeader Title="ساختمان" AccountAddress="@View.Address("/account", true, Asked)">
+    @if (shown is not null)
+    {
+        <UnitChip Unit="shown.Unit" Several="several" />
+    }
+</PageHeader>
+
+@if (failed)
+{
+    <LoadFailure Message="اطلاعات ساختمان دریافت نشد. دوباره تلاش کنید."
+                 Address="@Navigation.ToBaseRelativePath(Navigation.Uri).Insert(0, "/")" />
+}
+else if (shown is null && Asked is null)
+{
+    <NoUnit />
+}
+else if (shown is not null)
+{
+    var balance = Rials.Balance(fund!.Balance);
+    <section class="card fund" aria-labelledby="fund-heading">
+        <p id="fund-heading" class="label">موجودی صندوق ساختمان</p>
+        <p class="total"><span class="whole">@balance.Amount ریال</span></p>
+        @if (balance.Status == BalanceStatus.Owes)
+        {
+            <p class="deficit">کسری</p>
+        }
+        <dl class="facts">
+            <div>
+                <dt>مانده اول دوره</dt>
+                <dd><span class="whole">@Rials.Format(fund.Opening)</span></dd>
+            </div>
+            <div>
+                <dt>همه پرداخت‌ها</dt>
+                <dd><span class="whole">@Rials.Format(fund.Payments)</span></dd>
+            </div>
+            <div>
+                <dt>همه هزینه‌های پرداخت‌شده</dt>
+                <dd><span class="whole">@Rials.Format(fund.PaidExpenses)</span></dd>
+            </div>
+        </dl>
+    </section>
+
+    <form method="get" action="/building">
+        @if (Asked is not null)
+        {
+            <input type="hidden" name="unit" value="@shown.Unit.Id" />
+        }
+        <label for="month">ماه</label>
+        <select id="month" name="month">
+            @foreach (var choice in months)
+            {
+                <option value="@ExpenseText.MonthValue(choice)" selected="@(choice == month)">@choice.ToString()</option>
+            }
+        </select>
+        <button type="submit" class="button secondary">نمایش این ماه</button>
+    </form>
+
+    @if (rows.Count == 0)
+    {
+        <div class="empty-state">
+            <p>هزینه‌ای در این ماه نیست</p>
+            <p>ماه دیگری را انتخاب کنید یا بعداً سر بزنید.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card month-total">
+            <dl class="facts">
+                <div>
+                    <dt>جمع هزینه‌های @month!.ToString()</dt>
+                    <dd><span class="whole">@ExpenseText.Amount(rows.Sum(row => row.Expense.Amount))</span></dd>
+                </div>
+            </dl>
+        </div>
+
+        <ul class="list">
+            @foreach (var row in rows)
+            {
+                <li>
+                    @if (row.Expense.Bill is null)
+                    {
+                        <div class="list-row entry">@Content(row)</div>
+                    }
+                    else
+                    {
+                        <a class="list-row entry" href="@BillText.ResidentPage(row.Expense.Id, Asked)">@Content(row)</a>
+                    }
+                </li>
+            }
+        </ul>
+    }
+}
 
 @code {
+    private ResidentUnit? shown;
+    private bool several;
+    private bool failed;
+    private FundTotals? fund;
+    private IReadOnlyList<JalaliMonth> months = [];
+    private JalaliMonth? month;
+    private IReadOnlyList<Row> rows = [];
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
     [SupplyParameterFromQuery(Name = "unit")]
     private string? Asked { get; set; }
+
+    [SupplyParameterFromQuery(Name = "month")]
+    private string? AskedMonth { get; set; }
+
+    protected override void OnInitialized()
+    {
+        var person = HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        try
+        {
+            var units = Database.ResidentUnits(person);
+            shown = ResidentText.Chosen(units, Asked);
+            several = units.Count > 1;
+            if (shown is not null)
+            {
+                fund = Database.FundTotals();
+                Read(person, shown.Unit.Id);
+            }
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The building could not be read for a resident.");
+            failed = true;
+            return;
+        }
+
+        // Not theirs, unknown or no longer theirs: one answer, which shows nothing.
+        if (Asked is not null && shown is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    // What this person sees, with the expenses of one unit only for the chosen one.
+    private void Read(string person, int unit)
+    {
+        var seen = Database.ExpensesSeenBy(person);
+        var listed = Database.Expenses.AsNoTracking().Include(expense => expense.Shares)
+            .OrderByDescending(expense => expense.Date).ThenByDescending(expense => expense.Id)
+            .AsEnumerable()
+            .Where(expense => seen(expense)
+                && (expense.Shares is not [{ Weight: null } only] || only.UnitId == unit))
+            .Select(expense => (Expense: expense, Date: JalaliDate.FromDateOnly(expense.Date)))
+            .ToList();
+        var categories = Database.ExpenseCategories.ToDictionary(category => category.Id, category => category.Name);
+
+        var current = JalaliDate.Today(Clock).YearMonth;
+        months = [.. listed.Select(entry => entry.Date.YearMonth)
+            .Append(current)
+            .Distinct()
+            .OrderByDescending(of => of.Year).ThenByDescending(of => of.Month)];
+        month = months.FirstOrDefault(of => ExpenseText.MonthValue(of) == AskedMonth) ?? current;
+        rows = [.. listed.Where(entry => entry.Date.YearMonth == month)
+            .Select(entry => new Row(entry.Expense, categories[entry.Expense.CategoryId], entry.Date.ToString()))];
+    }
+
+    private static RenderFragment Content(Row row) =>
+        @<text>
+            <span class="pair">
+                <strong>
+                    <bdi>@row.Category</bdi>
+                    @if (row.Expense.Description is not null)
+                    {
+                        <text> · <bdi>@row.Expense.Description</bdi></text>
+                    }
+                    @if (row.Expense.Shares is [{ Weight: null }])
+                    {
+                        <text> · فقط واحد شما</text>
+                    }
+                </strong>
+                <strong class="whole">@ExpenseText.Amount(row.Expense.Amount)</strong>
+            </span>
+            <span class="detail"><span class="whole">@row.Date</span> · @ExpenseText.Kind(row.Expense.Kind) · <span class="whole">@ExpenseText.Status(row.Expense.Paid)</span></span>
+            @if (row.Expense.Bill is null)
+            {
+                <span class="detail">بدون قبض</span>
+            }
+            else
+            {
+                <span class="action">دیدن قبض <span aria-hidden="true">‹</span></span>
+            }
+        </text>;
+
+    private sealed record Row(ExpenseEntry Expense, string Category, string Date);
 }
