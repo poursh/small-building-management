@@ -33,6 +33,12 @@ public class PaymentEntry
     /// <summary>The token of the form it was entered in, so that the form saves once.</summary>
     public Guid Token { get; set; }
 
+    /// <summary>
+    /// The values of the form as it saved this payment, to tell whether it is sent again with others.
+    /// Null for one saved before they were kept.
+    /// </summary>
+    public string? Sent { get; set; }
+
     public DateOnly? CancelledOn { get; set; }
 
     /// <summary>The cancelled payment that this one corrects.</summary>

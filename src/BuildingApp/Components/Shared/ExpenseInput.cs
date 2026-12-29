@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BuildingApp.Domain;
 using BuildingApp.Persistence;
 
@@ -86,6 +87,10 @@ public sealed record ExpenseValues(
     int Category, AccountKind Kind, int? Unit, long Amount, DateOnly Date, string? Description, bool Paid,
     ExpenseErrors Errors)
 {
+    /// <summary>The values as one text, the same however they were typed.</summary>
+    public string Sent => JsonSerializer.Serialize(
+        new object?[] { Category, Kind, Unit, Amount, Date, Description, Paid });
+
     /// <summary>The expense of these values with the given split.</summary>
     public ExpenseEntry Entry(ExpenseSplit split, Guid token) => new()
     {
@@ -95,6 +100,7 @@ public sealed record ExpenseValues(
         Paid = Paid,
         Description = Description,
         Token = token,
+        Sent = Sent,
         Shares = [.. split.Shares.Select(share =>
             new ExpenseShare { UnitId = share.Unit, Weight = share.Weight, Amount = share.Amount })],
     };

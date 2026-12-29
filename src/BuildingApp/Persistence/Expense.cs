@@ -23,6 +23,15 @@ public class ExpenseEntry
     /// <summary>The token of the form it was entered in, so that the form saves once.</summary>
     public Guid Token { get; set; }
 
+    /// <summary>
+    /// The values of the form as it saved this expense, to tell whether it is sent again with others.
+    /// They stay when the expense changes. Null for one saved before they were kept.
+    /// </summary>
+    public string? Sent { get; set; }
+
+    /// <summary>The fingerprint of the bill file of that form; null when it had none.</summary>
+    public string? SentFile { get; set; }
+
     /// <summary>The day it was cancelled. A cancelled expense counts nowhere and is never removed.</summary>
     public DateOnly? CancelledOn { get; set; }
 

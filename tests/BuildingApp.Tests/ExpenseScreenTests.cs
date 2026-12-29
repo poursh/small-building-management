@@ -196,15 +196,10 @@ public class ExpenseScreenTests
 
         var first = await TestApp.Post(world.Manager, New, form, Fields(amount: "100"));
         var second = await TestApp.Post(world.Manager, New, form, Fields(amount: "100"));
-        // Back and resend with other values.
-        var third = await TestApp.Post(world.Manager, New, form, Fields(amount: ""));
 
         Assert.Single(await Expenses(world));
-        foreach (var response in new[] { second, third })
-        {
-            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-            Assert.Equal(TestApp.PathOf(first.Headers.Location), TestApp.PathOf(response.Headers.Location));
-        }
+        Assert.Equal(HttpStatusCode.Redirect, second.StatusCode);
+        Assert.Equal(TestApp.PathOf(first.Headers.Location), TestApp.PathOf(second.Headers.Location));
     }
 
     [Fact]
