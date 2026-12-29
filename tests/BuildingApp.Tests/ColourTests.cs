@@ -51,7 +51,7 @@ public class ColourTests
         // dark.css is one block and nothing else; app.css has nothing of the dark mode. Whether the
         // block applies is the page's choice of link, always for "screen", so that printing stays light.
         Assert.Equal(DarkBlock(), DarkCss.Trim());
-        Assert.DoesNotContain("@media", Css);
+        Assert.DoesNotContain("prefers-color-scheme", Css);
         Assert.DoesNotContain("color-scheme: dark", Css);
         Assert.Contains("color-scheme: light;", LightBlock());
         Assert.Contains("color-scheme: dark;", DarkBlock());

@@ -1,10 +1,4 @@
-@* The file field of a bill, hidden behind its second label; without scripts the field itself shows. *@
-<noscript>
-    <style>
-        .file-field input { position: static; width: 100%; height: auto; min-height: 3rem; padding: 0.5rem 0.75rem; opacity: 1; text-align: start; }
-        .file-field .file-choose { display: none; }
-    </style>
-</noscript>
+@* The file field of a bill, hidden behind its second label; without scripts the field itself shows (app.css). *@
 <div class="file-field">
     <label id="bill-label" for="bill">@Label</label>
     <input id="bill" type="file" name="Input.File" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
