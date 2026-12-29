@@ -45,6 +45,21 @@ public class PageHeaderTests
         Assert.Contains("text-align: end;", Rule(".page-header.has-back h1"));
     }
 
+    [Fact]
+    public void The_links_of_a_header_keep_a_touch_area_of_44px()
+    {
+        var link = Rule(".page-header a");
+        Assert.Contains("min-height: 2.75rem;", link);
+        Assert.Contains("min-width: 2.75rem;", link);
+    }
+
+    // A long title, also a name without spaces, breaks and so fits at 320 and 360px.
+    [Fact]
+    public void A_long_title_can_break_anywhere()
+    {
+        Assert.Contains("overflow-wrap: anywhere;", Rule("body"));
+    }
+
     private static string Rule(string selector)
     {
         var rule = Regex.Match(Css, $@"(?m)^[ \t]*{Regex.Escape(selector)} \{{([^}}]*)\}}");
