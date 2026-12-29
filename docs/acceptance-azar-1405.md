@@ -39,6 +39,7 @@ Skip what is already entered, but check it.
 2. Check every وزن سهم against your spreadsheet **before** you enter any expense. A later change of weight does not change expenses already saved. To change one, open the unit, write the weight and press ذخیره وزن.
 3. For a rented unit, open the unit and press افزودن مستأجر. In تاریخ تحویل write the day the tenant got the unit; if the tenant was there before Azar, write ۱۴۰۵/۰۹/۰۱. Press ادامه و بررسی, read the page, then press ثبت مستأجر.
 4. If a tenant changed during Azar, open the unit and press تغییر مستأجر, then ادامه و بررسی, then ثبت تغییر.
+5. If a unit got a new owner during Azar, open the unit and press تغییر مالک. Write تاریخ انتقال and, under مالک تازه, نام, شماره موبایل and رمز اولیه. Press ادامه و بررسی, read the page, then press ثبت تغییر.
 
 ## 3. Balances at the end of Aban
 

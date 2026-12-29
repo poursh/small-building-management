@@ -13,15 +13,18 @@ public class AccessSweepTests
 {
     private const string Password = "first-pass-1";
 
-    // What only unit 1 and its people have. None of it may reach anyone swept here.
+    // What only unit 1 and its people have. None of it may reach anyone swept here. Numbers are written
+    // here with Latin digits and no separators, and each page is read the same way (see Plain).
     private const string SecretNote = "یادداشت-محرمانه-واحد-یک";
-    private const string SecretExpense = "۷۷۷٬۰۰۱";
-    private const string SecretPayment = "۶۶۶٬۰۰۲";
-    private const string SecretOpening = "۵۵۵٬۰۰۳";
+    private const string SecretExpense = "777001";
+    private const string SecretPayment = "666002";
+    private const string SecretOpening = "555003";
+    private const string UnitOwnerName = "هوشنگ خیالی";
+    private const string UnitOwner = "09120000021";
     private static readonly string[] Secrets =
     [
-        SecretNote, SecretExpense, SecretPayment, SecretOpening, SettingsWorld.TenantName,
-        SettingsWorld.NextName, SettingsWorld.Tenant, SettingsWorld.Next,
+        SecretNote, SecretExpense, SecretPayment, SecretOpening, UnitOwnerName, UnitOwner,
+        SettingsWorld.TenantName, SettingsWorld.Tenant, SettingsWorld.NextName, SettingsWorld.Next,
     ];
 
     // Open to anyone, and with nothing of any unit on them.
@@ -113,6 +116,35 @@ public class AccessSweepTests
         }
     }
 
+    // Each secret is on some page of the manager, so that its absence from another's page means something.
+    [Fact]
+    public async Task Every_secret_is_shown_to_the_manager()
+    {
+        await using var world = await SettingsWorld.Create();
+        var target = await Target.Create(world, leave: false);
+        var shown = new List<string>();
+
+        async Task ReadAll()
+        {
+            foreach (var (_, address) in target.Addresses())
+            {
+                var response = await world.Manager.GetAsync(address);
+                if (response.StatusCode == HttpStatusCode.OK)
+                {
+                    shown.Add(Plain(await TestApp.Read(response)));
+                }
+            }
+        }
+
+        // Before the tenant leaves and after, which between them have both tenants.
+        await ReadAll();
+        await target.TenantLeaves(world);
+        await ReadAll();
+
+        Assert.All(Secrets, secret =>
+            Assert.True(shown.Any(page => page.Contains(secret)), $"No page shows {secret}"));
+    }
+
     private static async Task RefusedAsNeighbour(HttpClient client, Target target, params string[] theirOwn)
     {
         var secrets = Secrets.Except(theirOwn).ToArray();
@@ -155,9 +187,15 @@ public class AccessSweepTests
 
     private static async Task Clean(HttpResponseMessage response, string address, string[] secrets)
     {
-        var shown = await TestApp.Read(response);
+        var shown = Plain(await TestApp.Read(response));
         Assert.All(secrets, secret => Assert.False(shown.Contains(secret), $"{address} shows {secret}"));
     }
+
+    // A page with its Persian digits as Latin ones and without thousands separators, so that a number is
+    // found however it is written. Not done by the application's code.
+    private static string Plain(string page) => string.Concat(page
+        .Where(c => c != '\u066C')
+        .Select(c => c is >= '\u06F0' and <= '\u06F9' ? (char)('0' + (c - '\u06F0')) : c));
 
     /// <summary>A client that sends the cookie of one sign-in and keeps no change to it.</summary>
     private static async Task<HttpClient> Session(SettingsWorld world, string phone)
@@ -200,7 +238,7 @@ public class AccessSweepTests
         {
             var target = new Target();
             var other = await world.Unit("2");
-            target.Unit = await world.Unit("1", SettingsWorld.NextName + " مالک", "09120000021");
+            target.Unit = await world.Unit("1", UnitOwnerName, UnitOwner);
             await world.Change($"/manager/units/{target.Unit}/tenant", "1405/09/01",
                 SettingsWorld.TenantName, SettingsWorld.Tenant);
             var opening = await world.Holding(target.Unit, AccountKind.Monthly);
