@@ -854,6 +854,15 @@ form:has(#split-all:checked) .one-unit {
             margin-inline-start: auto;
         }
 
+/* The backup page: docs/design/issue-20/notes.md. */
+.card.backup {
+    margin-top: 1rem;
+}
+
+    .card.backup p {
+        margin: 0;
+    }
+
 /* My account, docs/design/issue-17/notes.md. Amounts, dates and a number with its word stay whole,
    and a value that does not fit beside its label moves to its own line. */
 .account-choice fieldset {

@@ -1,5 +1,6 @@
 using BuildingApp;
 using BuildingApp.Attachments;
+using BuildingApp.BackupArchive;
 using BuildingApp.Components;
 using BuildingApp.Persistence;
 using BuildingApp.Security;
@@ -17,6 +18,7 @@ if (isCommand)
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton<DataFolder>();
 builder.Services.AddSingleton<BillFiles>();
+builder.Services.AddSingleton<BackupStore>();
 builder.Services.AddDbContext<AppDbContext>((services, options) =>
     options.UseSqlite($"Data Source={services.GetRequiredService<DataFolder>().Database}"));
 builder.Services.AddSignIn();
@@ -38,6 +40,9 @@ if (isCommand)
     return await ManagerCommand.RunAsync(app.Services, args[1..], Console.Out);
 }
 
+// A backup is not kept over a restart. Not before the command above, which may run beside the server.
+app.Services.GetRequiredService<BackupStore>().RemoveAll();
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -54,6 +59,7 @@ app.UsePersianAntiforgeryRefusal();
 app.MapStaticAssets().AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapBillDownload();
+app.MapBackupDownload();
 app.MapRazorComponents<App>();
 
 app.Run();

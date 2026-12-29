@@ -34,6 +34,7 @@ src/BuildingApp/bills
 
 # Backup files
 backups
+src/BuildingApp/backups
 **/*.bak
 **/*.backup
 **/*backup*.zip
