@@ -87,15 +87,21 @@ a {
         top: 0.5rem;
     }
 
+/* With large text the header wraps, so that a title is not broken inside a word to make room for its
+   neighbours (docs/design/issue-67/notes.md, option A). Only a word wider than the whole row is broken. */
 .page-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
+    row-gap: 0.25rem;
     margin-bottom: 1rem;
 }
 
     .page-header h1 {
         flex: 1;
+        max-width: 100%;
+        overflow-wrap: break-word;
     }
 
     .page-header a {
@@ -105,11 +111,22 @@ a {
         min-width: 2.75rem;
     }
 
+/* Beside the account link the title takes the width of its text, at most the row, and its neighbours
+   move down. The account link stays at the far end, also on a row of its own. */
+.page-header:not(.has-back) h1 {
+    flex: 1 0 auto;
+}
+
+.page-header:not(.has-back) > a:last-child {
+    margin-inline-start: auto;
+}
+
 /* A page with a back link, docs/design/issue-64/notes.md: the title is at the far end, apart from the
    link, and the link stays beside its first line. */
 .page-header.has-back {
     align-items: baseline;
     gap: 24px;
+    row-gap: 0.25rem;
 }
 
     .page-header.has-back h1 {

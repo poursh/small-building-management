@@ -60,6 +60,30 @@ public class PageHeaderTests
         Assert.Contains("overflow-wrap: anywhere;", Rule("body"));
     }
 
+    // Large text (docs/design/issue-67/notes.md, option A): the header wraps, and a title is not broken
+    // inside a word to make room for its neighbours.
+    [Fact]
+    public void A_header_wraps_instead_of_breaking_a_word_of_its_title()
+    {
+        var header = Rule(".page-header");
+        Assert.Contains("flex-wrap: wrap;", header);
+        // After the gap, which would otherwise set the space between the rows too.
+        Assert.Matches(@"gap: 0\.75rem;\s*row-gap: 0\.25rem;", header);
+        Assert.Matches(@"gap: 24px;\s*row-gap: 0\.25rem;", Rule(".page-header.has-back"));
+
+        var title = Rule(".page-header h1");
+        Assert.Contains("max-width: 100%;", title);
+        // Unlike "anywhere" of the body, this keeps the longest word as the narrowest width.
+        Assert.Contains("overflow-wrap: break-word;", title);
+    }
+
+    [Fact]
+    public void Beside_the_account_link_the_title_stays_whole_and_the_link_goes_to_the_far_end()
+    {
+        Assert.Contains("flex: 1 0 auto;", Rule(".page-header:not(.has-back) h1"));
+        Assert.Contains("margin-inline-start: auto;", Rule(".page-header:not(.has-back) > a:last-child"));
+    }
+
     private static string Rule(string selector)
     {
         var rule = Regex.Match(Css, $@"(?m)^[ \t]*{Regex.Escape(selector)} \{{([^}}]*)\}}");
