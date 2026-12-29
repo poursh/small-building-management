@@ -53,7 +53,7 @@ public class BuildingScreenTests
         Assert.Equal("جمع هزینه‌های دی ۱۴۰۵ ۳۴٬۹۵۰٬۰۰۰ ریال", Total(html));
         // Only a row with a bill is a link.
         Assert.Equal("/building/bill/5", Assert.Single(Links(html)));
-        Assert.Contains("<span aria-hidden=\"true\">‹</span>", html);
+        Assert.Contains(ForwardArrowTests.Arrow, html);
         // The months with an expense, the newest first, the current one chosen.
         Assert.Equal([("1405-10", true, "دی ۱۴۰۵"), ("1405-09", false, "آذر ۱۴۰۵")], Months(html));
         Assert.Contains("<label for=\"month\">ماه</label>", html);

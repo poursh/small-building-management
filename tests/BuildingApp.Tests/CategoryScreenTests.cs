@@ -43,7 +43,7 @@ public class CategoryScreenTests
         Assert.Contains(">دسته تازه</label>", html);
         Assert.Equal("", ValueOf(html, "Input.Name"));
         Assert.Contains(">افزودن دسته</button>", html);
-        Assert.Equal(12, Regex.Matches(html, "تغییر نام <span aria-hidden=\"true\">‹</span>").Count);
+        Assert.Equal(12, Regex.Matches(html, $"تغییر نام {ForwardArrowTests.Arrow}").Count);
         Assert.Contains($"href=\"{List}/1\"", html);
         Assert.DoesNotContain("<nav", html);
         Assert.DoesNotContain("aria-invalid", html);
@@ -63,7 +63,7 @@ public class CategoryScreenTests
         Assert.Contains($"href=\"{List}\"", html);
         Assert.Contains("دسته‌های هزینه", html);
         Assert.Contains("۱۲ دسته", html);
-        Assert.Contains("باز کردن <span aria-hidden=\"true\">‹</span>", html);
+        Assert.Contains($"باز کردن {ForwardArrowTests.Arrow}", html);
         Assert.Matches("href=\"/manager/settings\" aria-current=\"page\"", html);
         Assert.DoesNotContain("این بخش هنوز آماده نیست.", html);
 

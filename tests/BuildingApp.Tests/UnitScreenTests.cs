@@ -66,7 +66,7 @@ public class UnitScreenTests
         Assert.Contains("✓ واحد ذخیره شد.", html);
         Assert.Contains("واحد ۳", html);
         Assert.Contains("وزن ۱", html);
-        Assert.Contains("ویرایش ‹", html);
+        Assert.Contains($"ویرایش {ForwardArrowTests.Arrow}", html);
         Assert.Contains($"href=\"/manager/units/{unit.Id}\"", html);
         Assert.Contains(">افزودن واحد</a>", html);
         Assert.DoesNotContain("هنوز واحدی تعریف نشده", html);
