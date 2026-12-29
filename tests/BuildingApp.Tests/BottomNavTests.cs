@@ -34,6 +34,14 @@ public class BottomNavTests
         Assert.Contains("min-height: 56px;", Rule(".bottom-nav a"));
     }
 
+    // The browser then keeps a control that gets the focus above the bar: its two rows (113px) and the focus
+    // ring. Only where there is a bar, and in px like the bar, so it does not grow with the text.
+    [Fact]
+    public void Focus_scrolling_keeps_clear_of_the_bar_on_pages_that_have_it()
+    {
+        Assert.Contains("scroll-padding-bottom: 120px;", Rule("html:has(.bottom-nav)"));
+    }
+
     private static string Rule(string selector)
     {
         var rule = Regex.Match(Css, $@"(?m)^[ \t]*{Regex.Escape(selector)} \{{([^}}]*)\}}");

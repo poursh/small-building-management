@@ -133,6 +133,12 @@ a {
         text-align: end;
     }
 
+/* A control that gets the focus is scrolled clear of the fixed bar: two rows (113px) and the focus ring
+   (docs/design/issue-69/notes.md). */
+html:has(.bottom-nav) {
+    scroll-padding-bottom: 120px;
+}
+
 .bottom-nav {
     position: fixed;
     inset: auto 0 0 0;

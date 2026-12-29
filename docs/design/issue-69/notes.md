@@ -44,7 +44,7 @@ The label grows with the text size only up to 4.5% of the screen width: 14.4 px 
 
 ## CSS sketch (no markup or JavaScript)
 
-Both options change only the `.bottom-nav` rules in `app.css`. Colours do not change.
+Both options change only the `.bottom-nav` rules in `app.css` (the keyboard focus rule below was added later). Colours do not change.
 
 Option A:
 
@@ -78,6 +78,20 @@ Option B:
 ### Page content behind the bar
 
 `main` reserves `padding-bottom: 6rem`. This stays. It is 96 px at 100% text (bar 57 px) and 192 px at 200% (bar 113 px). The second row only appears from about 129% text at 320 px, where 6rem is already more than 113 px.
+
+### Keyboard focus clear of the bar
+
+**Added and approved 2026-12-29.**
+
+```css
+html:has(.bottom-nav) {
+    scroll-padding-bottom: 120px;
+}
+```
+
+A control that gets the focus is scrolled clear of the bar. 120px is the two rows of the bar (113px) and the focus ring. It is in px like the bar, so it does not grow with the text. Pages without a bar are not changed. The skip link lands as before.
+
+Firefox does not scroll to a control that is already partly in view, so a control can still be partly under the bar there. No padding value changes this.
 
 ## Why not icons
 
@@ -115,7 +129,7 @@ The boards are drawn by hand from widths measured in Penpot with Vazirmatn, not 
 3. Every tab is at least 44 by 44 px.
 4. Scrolled to the end of a long page, the last content is fully above the bar, at 100%, 130%, 150% and 200% text.
 5. At 100% text, 320, 360 and 390 px: one row, five (or three) equal tabs, 57 px high, compared with today.
-6. Tab order with the keyboard, and the focus ring on a tab in each row.
+6. Tab order with the keyboard, and the focus ring on a tab in each row. With Tab and Shift+Tab through a long page, no focused control is under the bar (Firefox: none wholly).
 7. Light and dark, in Chrome, Firefox and WebKit.
 
 ## Limits
@@ -124,4 +138,4 @@ The boards are drawn by hand from widths measured in Penpot with Vazirmatn, not 
 - At 200% text the manager bar takes 20% of a 568 px high screen, as today. It is higher still relative to a short landscape screen, also as today.
 - The resident row has about 10 px to spare at 320 px and 200% text. With a wider fallback font (Tahoma, if Vazirmatn does not load) it may wrap to two rows, without breaking a word.
 - Above 200% text, or below 320 px, not designed for. More rows could then be higher than the space `main` reserves.
-- A focused element can be scrolled under a fixed bar (as today). This issue does not change that.
+- In Firefox a focused control that was already partly in view can stay partly under the bar (see "Keyboard focus clear of the bar").
