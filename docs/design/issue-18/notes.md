@@ -2,7 +2,7 @@
 
 Penpot file: the connected file (the one that holds `issue-22`). Page: `issue-18`. Boards are named `resident / building / <state>`, Persian, right to left; one 360 px wide, one 320 px. All names and amounts are invented. No dark boards; colours follow issues 22 and 29.
 
-The approved boards on `issue-22` still apply; they cover the criteria except the negative fund. **This page is not yet approved.**
+The approved boards on `issue-22` still apply; they cover the criteria except the negative fund. Approved by the user (2026-12-29).
 
 ## Changes to the approved design
 

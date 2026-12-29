@@ -19,7 +19,7 @@ public static class BillDownload
             var expense = await database.Expenses.AsNoTracking().Include(e => e.Shares)
                 .SingleOrDefaultAsync(e => e.Id == id);
             // Every refusal is the same not found, which does not say whether there is a file.
-            if (expense?.Bill is null || !await MaySeeAsync(database, user, expense) || !bills.Exists(expense.Bill))
+            if (expense?.Bill is null || !MaySee(database, user, expense) || !bills.Exists(expense.Bill))
             {
                 return Results.NotFound();
             }
@@ -34,20 +34,8 @@ public static class BillDownload
                 $"bill-{id}{Path.GetExtension(expense.Bill)}");
         });
 
-    private static async Task<bool> MaySeeAsync(AppDbContext database, ClaimsPrincipal user, ExpenseEntry expense)
-    {
-        if (user.IsInRole(RoleNames.Manager))
-        {
-            return true;
-        }
-
-        if (!user.IsInRole(RoleNames.Resident) || expense.CancelledOn is not null)
-        {
-            return false;
-        }
-
-        return expense.Shares is not [{ Weight: null } only]
-            || await database.IsResidentAsync(
-                user.FindFirstValue(ClaimTypes.NameIdentifier)!, only.UnitId, expense.Date);
-    }
+    private static bool MaySee(AppDbContext database, ClaimsPrincipal user, ExpenseEntry expense) =>
+        user.IsInRole(RoleNames.Manager)
+        || (user.IsInRole(RoleNames.Resident)
+            && database.ExpensesSeenBy(user.FindFirstValue(ClaimTypes.NameIdentifier)!)(expense));
 }
