@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Endpoints;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.AspNetCore.StaticAssets;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BuildingApp.Tests;
@@ -180,6 +182,71 @@ public class AccessTests
         // directly by a visitor who is not signed in, they send them to sign in (above).
         Assert.Equal(["/Error", "/not-found", "/sign-in"], openPages.Order(StringComparer.Ordinal));
     }
+
+    // The addresses that are not pages: files, downloads and the health check. A new one needs a line here.
+    private static readonly string[] OtherAddresses =
+        ["/expenses/{id:int}/bill", "/health", "/manager/settings/backup/{id}"];
+
+    [Fact]
+    public async Task Every_address_is_listed_here_the_files_and_downloads_too()
+    {
+        await using var app = new TestApp();
+
+        var others = Routes(app)
+            .Where(endpoint => endpoint.Metadata.GetMetadata<ComponentTypeMetadata>() is null)
+            .Select(Address);
+
+        Assert.Equal(OtherAddresses, others.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task No_address_is_without_an_access_rule_of_its_own()
+    {
+        await using var app = new TestApp();
+
+        // For every signed-in user, which is what an address without a rule gets: the two account pages,
+        // and the bill file, which decides for itself who may see it.
+        Assert.Equal(
+            ["/account", "/account/password", "/expenses/{id:int}/bill"],
+            WithoutRule(Routes(app)).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void An_address_added_without_a_rule_is_found()
+    {
+        static RouteEndpoint Added(string pattern, params object[] metadata) => new(
+            _ => Task.CompletedTask, RoutePatternFactory.Parse(pattern), 0, new(metadata), pattern);
+
+        Assert.Equal(
+            ["/new-page"],
+            WithoutRule(
+            [
+                Added("/new-page"),
+                Added("/ruled", new AuthorizeAttribute { Roles = "Manager" }),
+                Added("/open", new AllowAnonymousAttribute()),
+            ]));
+    }
+
+    private static IEnumerable<string> WithoutRule(IEnumerable<RouteEndpoint> endpoints) => endpoints
+        .Where(endpoint => endpoint.Metadata.GetMetadata<IAuthorizeData>() is null
+            && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null)
+        .Select(Address);
+
+    // The framework's own, which have no page or file of the building. The last two are there only while
+    // developing, as the tests run: the second of them serves files added to wwwroot since the build.
+    private static readonly string[] FrameworkAddresses =
+        ["/_framework/opaque-redirect", "/_framework/dotnet-browser-tools/hot-reload-settings.json", "/{**path:file}"];
+
+    /// <summary>Every address the application answers, without the files of wwwroot and of the framework.</summary>
+    internal static List<RouteEndpoint> Routes(TestApp app) =>
+    [
+        .. app.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<StaticAssetDescriptor>() is null
+                && !FrameworkAddresses.Contains(Address(endpoint))),
+    ];
+
+    internal static string Address(RouteEndpoint endpoint) => "/" + endpoint.RoutePattern.RawText!.TrimStart('/');
 
     // Unit 1 has an owner, unit 2 has none, and there is one expense and one payment, so that every page has
     // something to show.
