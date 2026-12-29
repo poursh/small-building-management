@@ -194,7 +194,7 @@ public class PaymentTests
             html);
         Assert.Contains("واحد ۱۰ · <bdi>امید آزمایشی</bdi>", html);
         Assert.Contains("۱۴۰۵/۰۹/۱۲ · ماهانه", html);
-        Assert.Contains("ثبت‌شده ‹", html);
+        Assert.Contains($"ثبت‌شده {ForwardArrowTests.Arrow}", html);
         Assert.Contains("جمع پرداخت‌های آذر", html);
         var stored = Assert.Single(await Stored(world));
         Assert.Equal((1500000L, Day(9, 12), "نمونه"), (stored.Amount, stored.Date, stored.Description));
