@@ -23,7 +23,11 @@ The application counts in **rials**. If your spreadsheet is in tomans, write eve
 
 Write every date as year/month/day, for example ۱۴۰۵/۰۹/۱۵. Where a form already shows a date, it is today's or the last one used: **replace it with the day in Azar**. You can type numbers with Persian or Latin digits.
 
-Open the application in your browser. Write شماره موبایل and رمز عبور of the manager account and press ورود. You arrive at نمای کلی. The tabs at the bottom are نمای کلی, هزینه‌ها, پرداخت‌ها, واحدها and تنظیمات. A page without tabs has → بازگشت at the top: when a step says to open one of the tabs and there are none, press → بازگشت until they appear.
+Open the application in your browser. Write شماره موبایل and رمز عبور of the manager account and press ورود. You arrive at نمای کلی.
+
+**If you are also an owner or tenant of a unit,** you may arrive at خانه instead, after this or any later sign-in, or when you open the application again. Press حساب at the top, then رفتن به نمای مدیر. Do this whenever you see خانه.
+
+The manager's tabs, at the bottom, are نمای کلی, هزینه‌ها, پرداخت‌ها, واحدها and تنظیمات. A page without tabs has → بازگشت at the top: when a step says to open one of the tabs and there are none, press → بازگشت until they appear.
 
 ## 1. Back up first
 
@@ -124,12 +128,12 @@ If an expense needs a category that is not in the list, first open تنظیما�
 6. تاریخ shows today: replace it with the day in Azar.
 7. توضیح (اختیاری) may stay empty.
 8. Tick پرداخت شده است if the building has paid it. This matters for the fund.
-9. If you want to attach the bill, under فایل قبض (اختیاری) press انتخاب فایل and choose the file: JPG, PNG or PDF, at most 5 MB.
+9. If you want to attach the bill, choose the file under فایل قبض (اختیاری): JPG, PNG or PDF, at most 5 MB. The button there is انتخاب فایل, or your browser's own file button; either one is right.
 10. Press ذخیره, or ذخیره و ثبت بعدی to go on to the next one.
 
 After ذخیره و ثبت بعدی, تاریخ keeps the date of the expense just saved: change it if the next one has another day. Everything else is empty or back to its first choice.
 
-To attach a bill later, open the expense, press انتخاب فایل under فایل قبض, then press بارگذاری قبض.
+To attach a bill later, open the expense, choose the file under فایل قبض (with whichever file button shows there), then press بارگذاری قبض.
 
 ### For each payment
 
