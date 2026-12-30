@@ -1,6 +1,6 @@
 # The Astryx look (issue #73)
 
-**Status: waiting for approval.**
+**Status: approved by the user on 2026-12-30.**
 
 - Penpot file: `version-1`
 - Penpot page: `issue-73`. New library colours are under `astryx / light` and `astryx / dark`. The older colours, components and pages are unchanged.
