@@ -1,5 +1,6 @@
-/* Colours and text styles of the approved design, docs/design/issue-22/notes.md;
-   dark colours from docs/design/issue-29/notes.md, in dark.css. Rules use these properties, never a written colour. */
+/* The Astryx look, docs/superpowers/specs/2026-12-30-astryx-look-design.md and docs/design/issue-73/notes.md.
+   The light colours are in the first block, the dark ones in dark.css. Rules use these properties, never a
+   written colour. */
 @font-face {
     font-family: Vazirmatn;
     src: url("fonts/Vazirmatn-Variable.woff2") format("woff2");
@@ -9,21 +10,30 @@
 
 :root {
     color-scheme: light;
-    --primary: #0F6B66;
-    --primary-soft: #E3F2F0;
-    --text: #17211F;
-    --muted: #55615E;
-    --surface: #FFFFFF;
-    --bg: #F4F6F5;
-    --border: #7F8C89;
-    --divider: #DDE3E1;
-    --danger: #B3261E;
-    --danger-soft: #FCEBEA;
-    --success: #1B6B37;
-    --success-soft: #E7F4EA;
-    --focus: #1F5FD0;
-    --warn: #7A5200;
-    --warn-soft: #FFF3D6;
+    --color-background-body: #F1F4F7;
+    --color-background-card: #FFFFFF;
+    --color-text-primary: #0A1317;
+    --color-text-secondary: #445564;
+    --color-border: #DAE1E8;
+    --color-border-control: #878D95;
+    --color-neutral: #D9E1E7;
+    --color-accent: #0064E0;
+    --color-accent-hover: #0057C4;
+    --color-on-accent: #FFFFFF;
+    --color-text-accent: #0064E0;
+    --color-accent-muted: #E0F0FF;
+    --color-on-accent-muted: #0064E0;
+    --color-text-error: #C40F2C;
+    --color-error-muted: #F9D1D8;
+    --color-on-error-muted: #7B0210;
+    --color-text-success: #0B7421;
+    --color-success-muted: #CEEBD2;
+    --color-on-success-muted: #09441F;
+    --color-text-warning: #753F07;
+    --color-warning-muted: #F9EDCC;
+    --color-on-warning-muted: #753F07;
+    --focus-outline-color: #0064E0;
+    --shadow-low: 0 1px 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%);
     --image-bg: transparent;
 }
 
@@ -33,8 +43,8 @@
 
 body {
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
+    background: var(--color-background-body);
+    color: var(--color-text-primary);
     font: 400 0.875rem/1.8 Vazirmatn, Tahoma, sans-serif;
     overflow-wrap: anywhere;
 }
@@ -67,11 +77,11 @@ h2 {
 }
 
 a {
-    color: var(--primary);
+    color: var(--color-text-accent);
 }
 
 :focus-visible {
-    outline: 2px solid var(--focus);
+    outline: 2px solid var(--focus-outline-color);
     outline-offset: 2px;
 }
 
@@ -80,7 +90,7 @@ a {
     inset-inline-start: 0.5rem;
     top: -10rem;
     padding: 0.5rem 1rem;
-    background: var(--surface);
+    background: var(--color-background-card);
 }
 
     .skip-link:focus {
@@ -144,8 +154,8 @@ html:has(.bottom-nav) {
     inset: auto 0 0 0;
     display: flex;
     flex-wrap: wrap;
-    background: var(--surface);
-    border-top: 1px solid var(--divider);
+    background: var(--color-background-card);
+    border-top: 1px solid var(--color-border);
 }
 
     /* At large text the tabs that do not fit go to a second row, so no label breaks inside a word
@@ -162,13 +172,13 @@ html:has(.bottom-nav) {
         justify-content: center;
         text-align: center;
         font-size: 0.75rem;
-        color: var(--muted);
+        color: var(--color-text-secondary);
         text-decoration: none;
     }
 
         .bottom-nav a[aria-current="page"] {
-            background: var(--primary-soft);
-            color: var(--primary);
+            background: var(--color-accent-muted);
+            color: var(--color-on-accent-muted);
             font-weight: 700;
         }
 
@@ -183,10 +193,10 @@ input, select, textarea {
     width: 100%;
     min-height: 3rem;
     padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--color-border-control);
     border-radius: 0.5rem;
-    background: var(--surface);
-    color: var(--text);
+    background: var(--color-background-card);
+    color: var(--color-text-primary);
     font: inherit;
     font-size: 1rem;
     text-align: right;
@@ -195,11 +205,11 @@ input, select, textarea {
     /* The phone field is typed left to right; its Persian example is not. */
     input::placeholder {
         direction: rtl;
-        color: var(--muted);
+        color: var(--color-text-secondary);
     }
 
     input[aria-invalid="true"], select[aria-invalid="true"] {
-        border: 2px solid var(--danger);
+        border: 2px solid var(--color-text-error);
     }
 
 textarea {
@@ -213,7 +223,7 @@ textarea {
     width: 100%;
     min-height: 3rem;
     margin-top: 1rem;
-    border: 1px solid var(--primary);
+    border: 1px solid var(--color-accent);
     border-radius: 0.5rem;
     font: inherit;
     font-weight: 700;
@@ -222,19 +232,19 @@ textarea {
 }
 
     .button.primary {
-        background: var(--primary);
-        color: var(--surface);
+        background: var(--color-accent);
+        color: var(--color-on-accent);
     }
 
     .button.secondary {
-        background: var(--surface);
-        color: var(--primary);
+        background: var(--color-background-card);
+        color: var(--color-text-accent);
     }
 
     .button.danger {
-        background: var(--surface);
-        border-color: var(--danger);
-        color: var(--danger);
+        background: var(--color-background-card);
+        border-color: var(--color-text-error);
+        color: var(--color-text-error);
     }
 
 .alert {
@@ -244,19 +254,19 @@ textarea {
 }
 
     .alert.error {
-        background: var(--danger-soft);
-        color: var(--danger);
+        background: var(--color-error-muted);
+        color: var(--color-on-error-muted);
     }
 
     .alert.success {
-        background: var(--success-soft);
-        color: var(--success);
+        background: var(--color-success-muted);
+        color: var(--color-on-success-muted);
     }
 
     .alert.warning {
-        border: 1px solid var(--warn);
-        background: var(--warn-soft);
-        color: var(--warn);
+        border: 1px solid var(--color-text-warning);
+        background: var(--color-warning-muted);
+        color: var(--color-on-warning-muted);
     }
 
         .alert.warning p {
@@ -268,8 +278,8 @@ textarea {
             }
 
     .alert.info {
-        background: var(--primary-soft);
-        color: var(--text);
+        background: var(--color-accent-muted);
+        color: var(--color-text-primary);
     }
 
 .alert p {
@@ -313,11 +323,11 @@ textarea {
         min-height: 0;
         margin: 0;
         padding: 0;
-        accent-color: var(--primary);
+        accent-color: var(--color-text-accent);
     }
 
         .check input[aria-invalid="true"]:not(:focus-visible) {
-            outline: 2px solid var(--danger);
+            outline: 2px solid var(--color-text-error);
         }
 
 /* With no new tenant there is nothing to type about one. */
@@ -354,31 +364,31 @@ form:has(#no-new:checked) .new-person {
 
 .field-help {
     margin: 0.25rem 0 0;
-    color: var(--muted);
+    color: var(--color-text-secondary);
     font-size: 0.75rem;
 }
 
 .field-error {
     margin: 0.25rem 0 0;
-    color: var(--danger);
+    color: var(--color-text-error);
     font-size: 0.75rem;
 }
 
 .help, .empty-state {
-    color: var(--muted);
+    color: var(--color-text-secondary);
     text-align: center;
 }
 
 .card {
     margin: 0;
     padding: 1rem;
-    border: 1px solid var(--divider);
+    border: 1px solid var(--color-border);
     border-radius: 0.75rem;
-    background: var(--surface);
+    background: var(--color-background-card);
 }
 
     .card dt {
-        color: var(--muted);
+        color: var(--color-text-secondary);
         font-size: 0.75rem;
     }
 
@@ -438,10 +448,10 @@ form:has(#no-new:checked) .new-person {
     gap: 0.75rem;
     min-height: 3.5rem;
     padding: 0.75rem 1rem;
-    border: 1px solid var(--divider);
+    border: 1px solid var(--color-border);
     border-radius: 0.75rem;
-    background: var(--surface);
-    color: var(--text);
+    background: var(--color-background-card);
+    color: var(--color-text-primary);
     text-decoration: none;
 }
 
@@ -451,17 +461,17 @@ form:has(#no-new:checked) .new-person {
 
     .list-row .detail {
         display: block;
-        color: var(--muted);
+        color: var(--color-text-secondary);
         font-size: 0.75rem;
     }
 
     .list-row .detail.warning {
-        color: var(--warn);
+        color: var(--color-text-warning);
     }
 
     .list-row .action {
         flex: none;
-        color: var(--primary);
+        color: var(--color-text-accent);
     }
 
 /* The heading of a further part of a page, such as the owner of a unit. */
@@ -494,9 +504,9 @@ form + form {
     display: flex;
     flex-wrap: wrap;
     padding: 0.25rem;
-    border: 1px solid var(--primary);
+    border: 1px solid var(--color-accent);
     border-radius: 0.625rem;
-    background: var(--surface);
+    background: var(--color-background-card);
 }
 
     .segments button {
@@ -507,15 +517,15 @@ form + form {
         border: 0;
         border-radius: 0.375rem;
         background: transparent;
-        color: var(--primary);
+        color: var(--color-text-accent);
         font: inherit;
         font-weight: 500;
         cursor: pointer;
     }
 
         .segments button[aria-pressed="true"] {
-            background: var(--primary);
-            color: var(--surface);
+            background: var(--color-accent);
+            color: var(--color-on-accent);
             font-weight: 700;
         }
 
@@ -630,9 +640,9 @@ form:has(#split-all:checked) .one-unit {
 }
 
 .button:disabled {
-    background: var(--divider);
-    border-color: var(--divider);
-    color: var(--muted);
+    background: var(--color-neutral);
+    border-color: var(--color-neutral);
+    color: var(--color-text-secondary);
     cursor: default;
 }
 
@@ -645,20 +655,20 @@ form:has(#split-all:checked) .one-unit {
 }
 
 .owes, .list-row .detail.owes {
-    color: var(--danger);
+    color: var(--color-text-error);
 }
 
 .credit, .list-row .detail.credit {
-    color: var(--success);
+    color: var(--color-text-success);
 }
 
 .settled, .list-row .detail.settled {
-    color: var(--muted);
+    color: var(--color-text-secondary);
 }
 
-.card dd.owes { color: var(--danger); }
-.card dd.credit { color: var(--success); }
-.card dd.settled { color: var(--muted); }
+.card dd.owes { color: var(--color-text-error); }
+.card dd.credit { color: var(--color-text-success); }
+.card dd.settled { color: var(--color-text-secondary); }
 
 /* Two buttons on one row; below a width of 320 px they stack. docs/design/issue-13/notes.md. */
 .button-row {
@@ -691,17 +701,17 @@ form:has(#split-all:checked) .one-unit {
     }
 
         .card.shares li + li {
-            border-top: 1px solid var(--divider);
+            border-top: 1px solid var(--color-border);
         }
 
     .card.shares .detail {
         display: block;
-        color: var(--muted);
+        color: var(--color-text-secondary);
         font-size: 0.75rem;
     }
 
         .card.shares .detail.warning {
-            color: var(--warn);
+            color: var(--color-text-warning);
         }
 
 /* Bill files, docs/design/issue-14/notes.md. */
@@ -739,20 +749,20 @@ form:has(#split-all:checked) .one-unit {
     min-height: 3rem;
     margin: 0;
     padding: 0.5rem 0.75rem;
-    border: 1px dashed var(--border);
+    border: 1px dashed var(--color-border-control);
     border-radius: 0.5rem;
-    background: var(--surface);
-    color: var(--primary);
+    background: var(--color-background-card);
+    color: var(--color-text-accent);
     cursor: pointer;
 }
 
 .file-field input:focus-visible + .file-choose {
-    outline: 2px solid var(--focus);
+    outline: 2px solid var(--focus-outline-color);
     outline-offset: 2px;
 }
 
 .file-field input[aria-invalid="true"] + .file-choose {
-    border: 2px solid var(--danger);
+    border: 2px solid var(--color-text-error);
 }
 
 /* Not a <noscript><style> in the page: enhanced navigation makes that apply with scripts on (#61). */
@@ -778,7 +788,7 @@ form:has(#split-all:checked) .one-unit {
 
     .card.uploading progress {
         width: 100%;
-        accent-color: var(--primary);
+        accent-color: var(--color-text-accent);
     }
 
 .bill-image {
@@ -805,7 +815,7 @@ form:has(#split-all:checked) .one-unit {
 
     .balance h2 {
         margin: 0;
-        color: var(--muted);
+        color: var(--color-text-secondary);
         font-size: 0.8125rem;
         font-weight: 500;
     }
@@ -825,12 +835,12 @@ form:has(#split-all:checked) .one-unit {
         font-weight: 700;
     }
 
-        .balance .status.owes { background: var(--danger-soft); }
-        .balance .status.credit { background: var(--success-soft); }
-        .balance .status.settled { background: var(--divider); }
+        .balance .status.owes { background: var(--color-error-muted); color: var(--color-on-error-muted); }
+        .balance .status.credit { background: var(--color-success-muted); color: var(--color-on-success-muted); }
+        .balance .status.settled { background: var(--color-neutral); }
 
     .balance .note {
-        color: var(--muted);
+        color: var(--color-text-secondary);
         font-size: 0.75rem;
     }
 
@@ -859,7 +869,7 @@ form:has(#split-all:checked) .one-unit {
     }
 
     .card.fund .label {
-        color: var(--muted);
+        color: var(--color-text-secondary);
         font-size: 0.75rem;
     }
 
@@ -872,8 +882,8 @@ form:has(#split-all:checked) .one-unit {
         margin-top: 0.5rem;
         padding: 0.25rem 0.75rem;
         border-radius: 0.5rem;
-        background: var(--danger-soft);
-        color: var(--danger);
+        background: var(--color-error-muted);
+        color: var(--color-on-error-muted);
         font-weight: 700;
     }
 
@@ -930,7 +940,7 @@ form:has(#split-all:checked) .one-unit {
 }
 
 .order-note {
-    color: var(--muted);
+    color: var(--color-text-secondary);
     font-size: 0.75rem;
 }
 
@@ -960,7 +970,7 @@ form:has(#split-all:checked) .one-unit {
     .entry .after {
         margin-top: 0.5rem;
         padding-top: 0.5rem;
-        border-top: 1px solid var(--divider);
+        border-top: 1px solid var(--color-border);
     }
 
 .entry .whole, .card.balance .whole {

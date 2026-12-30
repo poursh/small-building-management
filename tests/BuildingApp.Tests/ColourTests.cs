@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace BuildingApp.Tests;
 
-// The colours of docs/design/issue-22/notes.md and docs/design/issue-29/notes.md. The light values are
-// in app.css; the dark ones in dark.css, which the page links as docs/design/issue-33/notes.md says.
+// The colours of docs/superpowers/specs/2026-12-30-astryx-look-design.md. The light values are in
+// app.css; the dark ones in dark.css, which the page links as docs/design/issue-33/notes.md says.
 public class ColourTests
 {
     private static readonly string Source = Path.Combine(RepositoryFolder.Root, "src", "BuildingApp");
@@ -14,21 +14,29 @@ public class ColourTests
     private static readonly string DarkCss = Stylesheet("dark.css");
 
     [Theory]
-    [InlineData("bg", "#F4F6F5", "#111615")]
-    [InlineData("surface", "#FFFFFF", "#1A2120")]
-    [InlineData("text", "#17211F", "#E6EDEB")]
-    [InlineData("muted", "#55615E", "#A7B5B1")]
-    [InlineData("border", "#7F8C89", "#71817D")]
-    [InlineData("divider", "#DDE3E1", "#2F3A38")]
-    [InlineData("primary", "#0F6B66", "#5CC4BB")]
-    [InlineData("primary-soft", "#E3F2F0", "#173532")]
-    [InlineData("danger", "#B3261E", "#FF9E94")]
-    [InlineData("danger-soft", "#FCEBEA", "#3B1F1D")]
-    [InlineData("success", "#1B6B37", "#7FD195")]
-    [InlineData("success-soft", "#E7F4EA", "#17301F")]
-    [InlineData("warn", "#7A5200", "#EBC15C")]
-    [InlineData("warn-soft", "#FFF3D6", "#33290F")]
-    [InlineData("focus", "#1F5FD0", "#8AB4FF")]
+    [InlineData("color-background-body", "#F1F4F7", "#111112")]
+    [InlineData("color-background-card", "#FFFFFF", "#1F1F22")]
+    [InlineData("color-text-primary", "#0A1317", "#DFE2E5")]
+    [InlineData("color-text-secondary", "#445564", "#B0B5BB")]
+    [InlineData("color-border", "#DAE1E8", "#343437")]
+    [InlineData("color-border-control", "#878D95", "#6F747C")]
+    [InlineData("color-neutral", "#D9E1E7", "#3A3B3C")]
+    [InlineData("color-accent", "#0064E0", "#0171E3")]
+    [InlineData("color-on-accent", "#FFFFFF", "#FFFFFF")]
+    [InlineData("color-text-accent", "#0064E0", "#3E9EFB")]
+    [InlineData("color-accent-muted", "#E0F0FF", "#173758")]
+    [InlineData("color-on-accent-muted", "#0064E0", "#6CB6FF")]
+    [InlineData("color-text-error", "#C40F2C", "#FFB2B8")]
+    [InlineData("color-error-muted", "#F9D1D8", "#54252D")]
+    [InlineData("color-on-error-muted", "#7B0210", "#FFB2B8")]
+    [InlineData("color-text-success", "#0B7421", "#A5F690")]
+    [InlineData("color-success-muted", "#CEEBD2", "#1A3D21")]
+    [InlineData("color-on-success-muted", "#09441F", "#A5F690")]
+    [InlineData("color-text-warning", "#753F07", "#FBCE03")]
+    [InlineData("color-warning-muted", "#F9EDCC", "#4F401A")]
+    [InlineData("color-on-warning-muted", "#753F07", "#FBCE03")]
+    [InlineData("focus-outline-color", "#0064E0", "#3E9EFB")]
+    [InlineData("color-accent-hover", "#0057C4", "#0064E0")]
     [InlineData("image-bg", "transparent", "#FFFFFF")]
     public void A_colour_has_the_light_and_dark_value_of_the_design(string name, string light, string dark)
     {
@@ -55,7 +63,7 @@ public class ColourTests
         Assert.DoesNotContain("color-scheme: dark", Css);
         Assert.Contains("color-scheme: light;", LightBlock());
         Assert.Contains("color-scheme: dark;", DarkBlock());
-        Assert.Contains("accent-color: var(--primary);", DarkBlock());
+        Assert.Contains("accent-color: var(--color-text-accent);", DarkBlock());
         // A control may take a property as its accent; the light block sets none for the whole page.
         Assert.DoesNotContain("accent-color", LightBlock());
     }
@@ -74,49 +82,54 @@ public class ColourTests
 
     // Text needs 4.5:1.
     [Theory]
-    [InlineData("text", "surface")]
-    [InlineData("text", "bg")]
-    [InlineData("text", "primary-soft")]
-    [InlineData("muted", "surface")]
-    [InlineData("muted", "bg")]
-    [InlineData("muted", "divider")]
-    [InlineData("primary", "surface")]
-    [InlineData("primary", "bg")]
-    [InlineData("primary", "primary-soft")]
-    [InlineData("surface", "primary")]
-    [InlineData("danger", "surface")]
-    [InlineData("danger", "bg")]
-    [InlineData("danger", "danger-soft")]
-    [InlineData("success", "surface")]
-    [InlineData("success", "bg")]
-    [InlineData("success", "success-soft")]
-    [InlineData("warn", "surface")]
-    [InlineData("warn", "bg")]
-    [InlineData("warn", "warn-soft")]
+    [InlineData("color-text-primary", "color-background-body")]
+    [InlineData("color-text-primary", "color-background-card")]
+    [InlineData("color-text-secondary", "color-background-body")]
+    [InlineData("color-text-secondary", "color-background-card")]
+    [InlineData("color-text-accent", "color-background-body")]
+    [InlineData("color-text-accent", "color-background-card")]
+    [InlineData("color-text-error", "color-background-body")]
+    [InlineData("color-text-error", "color-background-card")]
+    [InlineData("color-text-success", "color-background-body")]
+    [InlineData("color-text-success", "color-background-card")]
+    [InlineData("color-text-warning", "color-background-body")]
+    [InlineData("color-text-warning", "color-background-card")]
+    [InlineData("color-text-primary", "color-neutral")]
+    [InlineData("color-text-secondary", "color-neutral")]
+    [InlineData("color-text-primary", "color-accent-muted")]
+    [InlineData("color-on-accent", "color-accent")]
+    [InlineData("color-on-accent", "color-accent-hover")]
+    [InlineData("color-on-accent-muted", "color-accent-muted")]
+    [InlineData("color-on-error-muted", "color-error-muted")]
+    [InlineData("color-on-success-muted", "color-success-muted")]
+    [InlineData("color-on-warning-muted", "color-warning-muted")]
     public void Text_has_enough_contrast(string text, string background) => AssertContrast(4.5, text, background);
 
     // Control edges and graphics need 3:1.
     [Theory]
-    [InlineData("border", "surface")]
-    [InlineData("border", "bg")]
-    [InlineData("primary", "surface")]
-    [InlineData("primary", "bg")]
-    [InlineData("danger", "surface")]
-    [InlineData("danger", "bg")]
-    [InlineData("primary", "divider")]
-    [InlineData("focus", "surface")]
-    [InlineData("focus", "bg")]
-    [InlineData("focus", "primary-soft")]
+    [InlineData("color-border-control", "color-background-body")]
+    [InlineData("color-border-control", "color-background-card")]
+    [InlineData("color-accent", "color-background-body")]
+    [InlineData("color-accent", "color-background-card")]
+    [InlineData("color-accent-hover", "color-background-body")]
+    [InlineData("color-accent-hover", "color-background-card")]
+    [InlineData("focus-outline-color", "color-background-body")]
+    [InlineData("focus-outline-color", "color-background-card")]
+    [InlineData("color-text-error", "color-background-body")]
+    [InlineData("color-text-error", "color-background-card")]
+    [InlineData("focus-outline-color", "color-accent-muted")]
+    [InlineData("focus-outline-color", "color-neutral")]
+    [InlineData("color-text-accent", "color-neutral")]
     public void An_edge_has_enough_contrast(string edge, string background) => AssertContrast(3, edge, background);
 
-    // The disabled button of docs/design/issue-22 is muted on divider; fading it would lose contrast.
+    // The disabled button of docs/design/issue-73 is secondary text on grey; fading it would lose contrast.
     [Fact]
     public void A_disabled_button_has_the_approved_colours_and_is_not_faded()
     {
         var rule = Assert.Single(Regex.Matches(Css, @"\.button:disabled\s*\{[^}]*\}")).Value;
 
-        Assert.Contains("background: var(--divider);", rule);
-        Assert.Contains("color: var(--muted);", rule);
+        Assert.Contains("background: var(--color-neutral);", rule);
+        Assert.Contains("color: var(--color-text-secondary);", rule);
         Assert.DoesNotContain("opacity", rule);
     }
 
