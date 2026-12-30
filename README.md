@@ -8,7 +8,7 @@ The Vazirmatn font in `src/BuildingApp/wwwroot/fonts` is served by the applicati
 
 ## Colours
 
-The colours are the custom properties at the top of `src/BuildingApp/wwwroot/app.css`, each with a light value; the dark values are in `dark.css` beside it. The app follows the device's setting unless light or dark is chosen on the account menu; that choice is kept in a cookie on the device (`docs/design/issue-33/notes.md`). Pages and styles use `var(--...)`, never a written colour, and a test checks this. Design: `docs/design/issue-29/notes.md`.
+The colours are the custom properties at the top of `src/BuildingApp/wwwroot/app.css`, each with a light value; the dark values are in `dark.css` beside it. The app follows the device's setting unless light or dark is chosen on the account menu; that choice is kept in a cookie on the device (`docs/design/issue-33/notes.md`). Pages and styles use `var(--...)`, never a written colour, and a test checks this. Design: `docs/superpowers/specs/2026-12-30-astryx-look-design.md`.
 
 ## Requirements
 

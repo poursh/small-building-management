@@ -26,7 +26,7 @@ public class LargeAmountTests
     [InlineData(".card.fund .total")]
     public void A_large_amount_has_an_upper_size_tied_to_the_screen_width(string selector)
     {
-        Assert.Contains("font-size: min(1.375rem, 9.5vw);", Declarations(selector));
+        Assert.Contains("font-size: min(var(--text-amount-size), 9.5vw);", Declarations(selector));
     }
 
     [Theory]

@@ -18,7 +18,7 @@ docker run -d --name building-app -p 8080:8080 -v building-app-data:/data buildi
 
 The database and bill images are under one data folder (setting `DataFolder`; `/data` in the container). Database migrations: see `README.md`.
 
-Colours are the custom properties at the top of `wwwroot/app.css` (light) and in `wwwroot/dark.css` (dark, `docs/design/issue-29/notes.md`), each with a value in both. Pages and styles use `var(--...)`, never a written colour; a test checks this.
+The look is built from custom properties with the names of the Astryx design system. Colours are in the first block of `wwwroot/app.css` (light) and in `wwwroot/dark.css` (dark), each with a value in both; sizes are in the second block of `app.css`. Pages and styles use `var(--...)`, never a written colour; a test checks this. Source of the values: `docs/superpowers/specs/2026-12-30-astryx-look-design.md`.
 
 Check the squad setup after changing role files or this file:
 

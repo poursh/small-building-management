@@ -47,6 +47,7 @@ public class ResidentHomeTests
         Assert.Contains("واحد ۵", html);
         Assert.DoesNotContain(Switcher, html);
         Assert.DoesNotContain("▾", html);
+        Assert.DoesNotContain("unit-chip", html);
     }
 
     [Theory]
@@ -172,7 +173,8 @@ public class ResidentHomeTests
         var first = await Home(client);
         var chosen = await Home(client, $"/?unit={nine}");
 
-        Assert.Contains($"href=\"{Switcher}?unit={five}\" aria-label=\"واحد ۵، تغییر واحد\"", first);
+        Assert.Contains(
+            $"<a class=\"unit-chip\" href=\"{Switcher}?unit={five}\" aria-label=\"واحد ۵، تغییر واحد\"", first);
         Assert.Contains("واحد ۵ <span aria-hidden=\"true\">▾</span>", first);
         Assert.Contains($"href=\"{Switcher}?unit={nine}\" aria-label=\"واحد ۹، تغییر واحد\"", chosen);
         Assert.Contains("۵۰۰٬۰۰۰ ریال", chosen);

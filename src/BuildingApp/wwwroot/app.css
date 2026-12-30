@@ -1,5 +1,6 @@
-/* Colours and text styles of the approved design, docs/design/issue-22/notes.md;
-   dark colours from docs/design/issue-29/notes.md, in dark.css. Rules use these properties, never a written colour. */
+/* The Astryx look, docs/superpowers/specs/2026-12-30-astryx-look-design.md and docs/design/issue-73/notes.md.
+   The light colours are in the first block, the dark ones in dark.css. Rules use these properties, never a
+   written colour. */
 @font-face {
     font-family: Vazirmatn;
     src: url("fonts/Vazirmatn-Variable.woff2") format("woff2");
@@ -9,22 +10,54 @@
 
 :root {
     color-scheme: light;
-    --primary: #0F6B66;
-    --primary-soft: #E3F2F0;
-    --text: #17211F;
-    --muted: #55615E;
-    --surface: #FFFFFF;
-    --bg: #F4F6F5;
-    --border: #7F8C89;
-    --divider: #DDE3E1;
-    --danger: #B3261E;
-    --danger-soft: #FCEBEA;
-    --success: #1B6B37;
-    --success-soft: #E7F4EA;
-    --focus: #1F5FD0;
-    --warn: #7A5200;
-    --warn-soft: #FFF3D6;
+    --color-background-body: #F1F4F7;
+    --color-background-card: #FFFFFF;
+    --color-text-primary: #0A1317;
+    --color-text-secondary: #445564;
+    --color-border: #DAE1E8;
+    --color-border-control: #878D95;
+    --color-neutral: #D9E1E7;
+    --color-accent: #0064E0;
+    --color-accent-hover: #0057C4;
+    --color-on-accent: #FFFFFF;
+    --color-text-accent: #0064E0;
+    --color-accent-muted: #E0F0FF;
+    --color-on-accent-muted: #0064E0;
+    --color-text-error: #C40F2C;
+    --color-error-muted: #F9D1D8;
+    --color-on-error-muted: #7B0210;
+    --color-text-success: #0B7421;
+    --color-success-muted: #CEEBD2;
+    --color-on-success-muted: #09441F;
+    --color-text-warning: #753F07;
+    --color-warning-muted: #F9EDCC;
+    --color-on-warning-muted: #753F07;
+    --focus-outline-color: #0064E0;
+    --shadow-low: 0 1px 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%);
     --image-bg: transparent;
+}
+
+/* The sizes, the same in light and dark. A rule keeps an exact value where
+   large text needs it or no size here fits. */
+:root {
+    --spacing-1: 0.25rem;
+    --spacing-2: 0.5rem;
+    --spacing-3: 0.75rem;
+    --spacing-4: 1rem;
+    --spacing-6: 1.5rem;
+    --spacing-8: 2rem;
+    --radius-inner: 4px;
+    --radius-element: 8px;
+    --radius-container: 12px;
+    --radius-full: 9999px;
+    --size-element: 3rem;
+    --size-touch: 2.75rem;
+    --text-heading-1-size: 1.25rem;
+    --text-heading-2-size: 1.0625rem;
+    --text-body-size: 0.875rem;
+    --text-label-size: 0.875rem;
+    --text-supporting-size: 0.75rem;
+    --text-amount-size: 1.5rem;
 }
 
 *, *::before, *::after {
@@ -33,16 +66,16 @@
 
 body {
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 400 0.875rem/1.8 Vazirmatn, Tahoma, sans-serif;
+    background: var(--color-background-body);
+    color: var(--color-text-primary);
+    font: 400 var(--text-body-size)/1.8 Vazirmatn, Tahoma, sans-serif;
     overflow-wrap: anywhere;
 }
 
 main {
     max-width: 30rem;
     margin: 0 auto;
-    padding: 1rem 1rem 6rem;
+    padding: var(--spacing-4) var(--spacing-4) 6rem;
 }
 
     main:focus {
@@ -51,8 +84,8 @@ main {
 
 h1 {
     margin: 0;
-    font-size: 1.125rem;
-    font-weight: 700;
+    font-size: var(--text-heading-1-size);
+    font-weight: 600;
 }
 
 /* The router moves focus to the title; it is not a control, so no ring is drawn. */
@@ -61,30 +94,35 @@ h1:focus {
 }
 
 h2 {
-    margin: 0 0 0.5rem;
-    font-size: 0.9375rem;
-    font-weight: 700;
+    margin: 0 0 var(--spacing-2);
+    font-size: var(--text-heading-2-size);
+    font-weight: 600;
+}
+
+strong {
+    font-weight: 600;
 }
 
 a {
-    color: var(--primary);
+    color: var(--color-text-accent);
 }
 
 :focus-visible {
-    outline: 2px solid var(--focus);
+    outline: 2px solid var(--focus-outline-color);
     outline-offset: 2px;
 }
 
 .skip-link {
     position: absolute;
-    inset-inline-start: 0.5rem;
+    inset-inline-start: var(--spacing-2);
     top: -10rem;
-    padding: 0.5rem 1rem;
-    background: var(--surface);
+    z-index: 1;
+    padding: var(--spacing-2) var(--spacing-4);
+    background: var(--color-background-card);
 }
 
     .skip-link:focus {
-        top: 0.5rem;
+        top: var(--spacing-2);
     }
 
 /* With large text the header wraps, so that a title is not broken inside a word to make room for its
@@ -93,9 +131,9 @@ a {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
-    row-gap: 0.25rem;
-    margin-bottom: 1rem;
+    gap: var(--spacing-3);
+    row-gap: var(--spacing-1);
+    margin-bottom: var(--spacing-4);
 }
 
     .page-header h1 {
@@ -107,8 +145,8 @@ a {
     .page-header a {
         display: inline-flex;
         align-items: center;
-        min-height: 2.75rem;
-        min-width: 2.75rem;
+        min-height: var(--size-touch);
+        min-width: var(--size-touch);
     }
 
 /* Beside the account link the title takes the width of its text, at most the row, and its neighbours
@@ -126,7 +164,7 @@ a {
 .page-header.has-back {
     align-items: baseline;
     gap: 24px;
-    row-gap: 0.25rem;
+    row-gap: var(--spacing-1);
 }
 
     .page-header.has-back h1 {
@@ -144,8 +182,8 @@ html:has(.bottom-nav) {
     inset: auto 0 0 0;
     display: flex;
     flex-wrap: wrap;
-    background: var(--surface);
-    border-top: 1px solid var(--divider);
+    background: var(--color-background-card);
+    border-top: 1px solid var(--color-border);
 }
 
     /* At large text the tabs that do not fit go to a second row, so no label breaks inside a word
@@ -161,32 +199,48 @@ html:has(.bottom-nav) {
         align-items: center;
         justify-content: center;
         text-align: center;
-        font-size: 0.75rem;
-        color: var(--muted);
+        font-size: var(--text-supporting-size);
+        color: var(--color-text-secondary);
         text-decoration: none;
     }
 
-        .bottom-nav a[aria-current="page"] {
-            background: var(--primary-soft);
-            color: var(--primary);
-            font-weight: 700;
+        /* Its ring reaches into the next cell, above the tint of the current tab. */
+        .bottom-nav a:focus-visible {
+            z-index: 1;
         }
+
+        /* The tint is drawn inside the cell, so that it adds no height or width. */
+        .bottom-nav a[aria-current="page"] {
+            position: relative;
+            isolation: isolate;
+            color: var(--color-on-accent-muted);
+            font-weight: 600;
+        }
+
+            .bottom-nav a[aria-current="page"]::before {
+                content: "";
+                position: absolute;
+                inset: 4px 2px;
+                z-index: -1;
+                border-radius: var(--radius-element);
+                background: var(--color-accent-muted);
+            }
 
 label {
     display: block;
-    margin: 1rem 0 0.25rem;
-    font-size: 0.8125rem;
+    margin: var(--spacing-4) 0 var(--spacing-1);
+    font-size: var(--text-label-size);
     font-weight: 500;
 }
 
 input, select, textarea {
     width: 100%;
-    min-height: 3rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--surface);
-    color: var(--text);
+    min-height: var(--size-element);
+    padding: var(--spacing-2) var(--spacing-3);
+    border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-element);
+    background: var(--color-background-card);
+    color: var(--color-text-primary);
     font: inherit;
     font-size: 1rem;
     text-align: right;
@@ -195,68 +249,94 @@ input, select, textarea {
     /* The phone field is typed left to right; its Persian example is not. */
     input::placeholder {
         direction: rtl;
-        color: var(--muted);
+        color: var(--color-text-secondary);
     }
 
     input[aria-invalid="true"], select[aria-invalid="true"] {
-        border: 2px solid var(--danger);
+        border: 2px solid var(--color-text-error);
     }
 
 textarea {
     resize: vertical;
 }
 
+/* No visible outline; the high contrast mode of Windows, which drops the fills, draws the border. */
 .button {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
-    min-height: 3rem;
-    margin-top: 1rem;
-    border: 1px solid var(--primary);
-    border-radius: 0.5rem;
+    min-height: var(--size-element);
+    margin-top: var(--spacing-4);
+    border: 1px solid transparent;
+    border-radius: var(--radius-element);
     font: inherit;
-    font-weight: 700;
+    font-weight: 500;
     text-decoration: none;
     cursor: pointer;
 }
 
     .button.primary {
-        background: var(--primary);
-        color: var(--surface);
+        background: var(--color-accent);
+        color: var(--color-on-accent);
     }
 
     .button.secondary {
-        background: var(--surface);
-        color: var(--primary);
+        background: var(--color-neutral);
+        color: var(--color-text-primary);
     }
 
     .button.danger {
-        background: var(--surface);
-        border-color: var(--danger);
-        color: var(--danger);
+        background: var(--color-error-muted);
+        color: var(--color-on-error-muted);
     }
 
+    .button.primary:active:not(:disabled) {
+        background: var(--color-accent-hover);
+    }
+
+    .button.secondary:active:not(:disabled) {
+        background: color-mix(in srgb, var(--color-neutral), var(--color-text-primary) 8%);
+    }
+
+    .button.danger:active:not(:disabled) {
+        background: color-mix(in srgb, var(--color-error-muted), var(--color-text-primary) 8%);
+    }
+
+/* A phone keeps :hover after a tap, so it is only for devices that point. */
+@media (hover: hover) {
+    .button.primary:hover:not(:disabled) {
+        background: var(--color-accent-hover);
+    }
+
+    .button.secondary:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--color-neutral), var(--color-text-primary) 8%);
+    }
+
+    .button.danger:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--color-error-muted), var(--color-text-primary) 8%);
+    }
+}
+
 .alert {
-    margin-top: 1rem;
-    padding: 0.75rem;
-    border-radius: 0.5rem;
+    margin-top: var(--spacing-4);
+    padding: var(--spacing-3);
+    border-radius: var(--radius-container);
 }
 
     .alert.error {
-        background: var(--danger-soft);
-        color: var(--danger);
+        background: var(--color-error-muted);
+        color: var(--color-on-error-muted);
     }
 
     .alert.success {
-        background: var(--success-soft);
-        color: var(--success);
+        background: var(--color-success-muted);
+        color: var(--color-on-success-muted);
     }
 
     .alert.warning {
-        border: 1px solid var(--warn);
-        background: var(--warn-soft);
-        color: var(--warn);
+        background: var(--color-warning-muted);
+        color: var(--color-on-warning-muted);
     }
 
         .alert.warning p {
@@ -264,12 +344,12 @@ textarea {
         }
 
             .alert.warning p + p {
-                margin-top: 0.5rem;
+                margin-top: var(--spacing-2);
             }
 
     .alert.info {
-        background: var(--primary-soft);
-        color: var(--text);
+        background: var(--color-accent-muted);
+        color: var(--color-text-primary);
     }
 
 .alert p {
@@ -277,32 +357,40 @@ textarea {
 }
 
     .alert p + p {
-        margin-top: 0.5rem;
+        margin-top: var(--spacing-2);
     }
 
 .alert a {
     color: inherit;
 }
 
+/* The link to the first wrong field reaches into the padding of the alert, which so stays low. */
+.alert.error a {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-touch);
+    margin: calc(-1 * var(--spacing-2)) 0;
+}
+
 /* The link of a form sent again (docs/design/issue-49), on a line of its own. */
 .alert.resent a {
     display: flex;
     align-items: center;
-    min-height: 2.75rem;
+    min-height: var(--size-touch);
     text-decoration: underline;
 }
 
 /* A heading under the error summary does not touch it. */
 .alert + form h2 {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
 /* A box to tick, with its words; the whole row ticks it. */
 .check {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    min-height: 2.75rem;
+    gap: var(--spacing-3);
+    min-height: var(--size-touch);
     cursor: pointer;
 }
 
@@ -313,11 +401,11 @@ textarea {
         min-height: 0;
         margin: 0;
         padding: 0;
-        accent-color: var(--primary);
+        accent-color: var(--color-text-accent);
     }
 
         .check input[aria-invalid="true"]:not(:focus-visible) {
-            outline: 2px solid var(--danger);
+            outline: 2px solid var(--color-text-error);
         }
 
 /* With no new tenant there is nothing to type about one. */
@@ -328,20 +416,20 @@ form:has(#no-new:checked) .new-person {
 /* The right person, on the page that corrects an entry. */
 .right-person {
     min-width: 0;
-    margin: 1.5rem 0 0;
+    margin: var(--spacing-6) 0 0;
     padding: 0;
     border: 0;
 }
 
     .right-person legend {
         padding: 0;
-        font-size: 0.9375rem;
-        font-weight: 700;
+        font-size: var(--text-heading-2-size);
+        font-weight: 600;
     }
 
 /* What a confirmation will do. */
 .card.consequences {
-    margin-top: 0.5rem;
+    margin-top: var(--spacing-2);
 }
 
     .card.consequences p {
@@ -349,47 +437,47 @@ form:has(#no-new:checked) .new-person {
     }
 
         .card.consequences p + p {
-            margin-top: 0.5rem;
+            margin-top: var(--spacing-2);
         }
 
 .field-help {
-    margin: 0.25rem 0 0;
-    color: var(--muted);
-    font-size: 0.75rem;
+    margin: var(--spacing-1) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-supporting-size);
 }
 
 .field-error {
-    margin: 0.25rem 0 0;
-    color: var(--danger);
-    font-size: 0.75rem;
+    margin: var(--spacing-1) 0 0;
+    color: var(--color-text-error);
+    font-size: var(--text-supporting-size);
 }
 
 .help, .empty-state {
-    color: var(--muted);
+    color: var(--color-text-secondary);
     text-align: center;
 }
 
 .card {
     margin: 0;
-    padding: 1rem;
-    border: 1px solid var(--divider);
-    border-radius: 0.75rem;
-    background: var(--surface);
+    padding: var(--spacing-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-container);
+    background: var(--color-background-card);
 }
 
     .card dt {
-        color: var(--muted);
-        font-size: 0.75rem;
+        color: var(--color-text-secondary);
+        font-size: var(--text-supporting-size);
     }
 
     .card dd {
-        margin: 0 0 0.5rem;
-        font-weight: 700;
+        margin: 0 0 var(--spacing-2);
+        font-weight: 600;
     }
 
 /* The owner or tenant of a unit, with the buttons that concern them. */
 .card.party {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
 .card .facts {
@@ -400,7 +488,7 @@ form:has(#no-new:checked) .new-person {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        column-gap: 1rem;
+        column-gap: var(--spacing-4);
     }
 
     .card .facts dt {
@@ -413,7 +501,7 @@ form:has(#no-new:checked) .new-person {
     }
 
 .sign-in, .message-page {
-    padding-top: 2rem;
+    padding-top: var(--spacing-8);
     text-align: center;
 }
 
@@ -422,28 +510,38 @@ form:has(#no-new:checked) .new-person {
     }
 
 .list {
-    margin: 1rem 0 0;
+    margin: var(--spacing-4) 0 0;
     padding: 0;
     list-style: none;
 }
 
     .list li + li {
-        margin-top: 0.5rem;
+        margin-top: var(--spacing-2);
     }
 
 .list-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--spacing-3);
     min-height: 3.5rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--divider);
-    border-radius: 0.75rem;
-    background: var(--surface);
-    color: var(--text);
+    padding: var(--spacing-3) var(--spacing-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-container);
+    background: var(--color-background-card);
+    color: var(--color-text-primary);
     text-decoration: none;
 }
+
+    a.list-row:active {
+        background: color-mix(in srgb, var(--color-background-card), var(--color-text-primary) 4%);
+    }
+
+    @media (hover: hover) {
+        a.list-row:hover {
+            background: color-mix(in srgb, var(--color-background-card), var(--color-text-primary) 4%);
+        }
+    }
 
     .list-row > span {
         min-width: 0;
@@ -451,97 +549,105 @@ form:has(#no-new:checked) .new-person {
 
     .list-row .detail {
         display: block;
-        color: var(--muted);
-        font-size: 0.75rem;
+        color: var(--color-text-secondary);
+        font-size: var(--text-supporting-size);
     }
 
     .list-row .detail.warning {
-        color: var(--warn);
+        color: var(--color-text-warning);
     }
 
     .list-row .action {
         flex: none;
-        color: var(--primary);
+        color: var(--color-text-accent);
     }
 
 /* The heading of a further part of a page, such as the owner of a unit. */
 h2.section {
-    margin-top: 2rem;
+    margin-top: var(--spacing-8);
 }
 
 /* A second form on a page, set apart from the first. */
 form + form {
-    margin-top: 2rem;
+    margin-top: var(--spacing-8);
 }
 
 /* The choice of light or dark on the account menu, docs/design/issue-33/notes.md. */
 .appearance fieldset {
     min-width: 0;
-    margin: 1rem 0 0;
+    margin: var(--spacing-4) 0 0;
     padding: 0;
     border: 0;
 }
 
 .appearance legend {
-    margin-bottom: 0.25rem;
+    margin-bottom: var(--spacing-1);
     padding: 0;
-    font-size: 0.8125rem;
+    font-size: var(--text-label-size);
     font-weight: 500;
 }
 
-/* Three equal parts; with large text they wrap onto their own lines. */
+/* Equal parts on a grey track; with large text they wrap onto their own lines. The selected part has a
+   ring; the others have the same border unseen, so that selecting one moves nothing. */
 .segments {
     display: flex;
     flex-wrap: wrap;
-    padding: 0.25rem;
-    border: 1px solid var(--primary);
-    border-radius: 0.625rem;
-    background: var(--surface);
+    padding: 2px;
+    border-radius: calc(var(--radius-element) + 2px);
+    background: var(--color-neutral);
 }
 
     .segments button {
         flex: 1 1 5rem;
         min-width: 0;
-        min-height: 2.75rem;
-        padding: 0 0.25rem;
-        border: 0;
-        border-radius: 0.375rem;
+        min-height: var(--size-touch);
+        padding: 0 var(--spacing-1);
+        border: 1px solid transparent;
+        border-radius: var(--radius-element);
         background: transparent;
-        color: var(--primary);
+        color: var(--color-text-secondary);
         font: inherit;
         font-weight: 500;
         cursor: pointer;
     }
 
         .segments button[aria-pressed="true"] {
-            background: var(--primary);
-            color: var(--surface);
-            font-weight: 700;
+            border-color: var(--color-text-accent);
+            background: var(--color-background-card);
+            color: var(--color-text-primary);
+            font-weight: 600;
         }
 
+/* High contrast mode draws the border of every part, so the selected one gets a thicker one. */
+@media (forced-colors: active) {
+    .segments button[aria-pressed="true"] {
+        border-width: 3px;
+    }
+}
+
 .appearance + form {
-    margin-top: 1.5rem;
+    margin-top: var(--spacing-6);
 }
 
 /* The opening balances of one unit, docs/design/issue-11/notes.md. */
 .card.unit-balance {
     min-width: 0;
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
     .unit-balance legend {
-        padding: 0 0.25rem;
-        font-size: 0.9375rem;
-        font-weight: 700;
+        padding: 0 var(--spacing-1);
+        font-size: var(--text-heading-2-size);
+        font-weight: 600;
     }
 
 .account + .account {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
 .holder {
     margin: 0;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 /* The amount and its status share a row, and stack on a screen narrower than 320 px. */
@@ -549,7 +655,7 @@ form + form {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: 0 0.75rem;
+    gap: 0 var(--spacing-3);
 }
 
     .amount-row > :first-child {
@@ -565,20 +671,20 @@ form + form {
 /* Expenses, docs/design/issue-12/notes.md. */
 .choice {
     min-width: 0;
-    margin: 1rem 0 0;
+    margin: var(--spacing-4) 0 0;
     padding: 0;
     border: 0;
 }
 
     .choice legend {
         padding: 0;
-        font-size: 0.8125rem;
+        font-size: var(--text-label-size);
         font-weight: 500;
     }
 
     .choice .check {
         margin: 0;
-        font-size: 0.875rem;
+        font-size: var(--text-body-size);
         font-weight: 400;
     }
 
@@ -614,7 +720,7 @@ form:has(#split-all:checked) .one-unit {
 
 /* The facts of an expense keep their distance from a message above them. */
 .card.expense {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
 /* Payments and balances, docs/design/issue-15/notes.md. The submit button that Enter presses is not
@@ -629,42 +735,43 @@ form:has(#split-all:checked) .one-unit {
     clip-path: inset(50%);
 }
 
+/* Grey like a secondary button; the dashed edge tells them apart. */
 .button:disabled {
-    background: var(--divider);
-    border-color: var(--divider);
-    color: var(--muted);
+    border: 1px dashed var(--color-border-control);
+    background: var(--color-neutral);
+    color: var(--color-text-secondary);
     cursor: default;
 }
 
 .month-total, .card.payment {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
 .card.consequences h2 + .facts dd {
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .owes, .list-row .detail.owes {
-    color: var(--danger);
+    color: var(--color-text-error);
 }
 
 .credit, .list-row .detail.credit {
-    color: var(--success);
+    color: var(--color-text-success);
 }
 
 .settled, .list-row .detail.settled {
-    color: var(--muted);
+    color: var(--color-text-secondary);
 }
 
-.card dd.owes { color: var(--danger); }
-.card dd.credit { color: var(--success); }
-.card dd.settled { color: var(--muted); }
+.card dd.owes { color: var(--color-text-error); }
+.card dd.credit { color: var(--color-text-success); }
+.card dd.settled { color: var(--color-text-secondary); }
 
 /* Two buttons on one row; below a width of 320 px they stack. docs/design/issue-13/notes.md. */
 .button-row {
     display: flex;
     flex-wrap: wrap;
-    column-gap: 0.75rem;
+    column-gap: var(--spacing-3);
 }
 
     .button-row .button {
@@ -673,7 +780,7 @@ form:has(#split-all:checked) .one-unit {
     }
 
 .card.shares {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
     .card.shares ul {
@@ -686,27 +793,27 @@ form:has(#split-all:checked) .one-unit {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
-        padding: 0.5rem 0;
+        gap: var(--spacing-3);
+        padding: var(--spacing-2) 0;
     }
 
         .card.shares li + li {
-            border-top: 1px solid var(--divider);
+            border-top: 1px solid var(--color-border);
         }
 
     .card.shares .detail {
         display: block;
-        color: var(--muted);
-        font-size: 0.75rem;
+        color: var(--color-text-secondary);
+        font-size: var(--text-supporting-size);
     }
 
         .card.shares .detail.warning {
-            color: var(--warn);
+            color: var(--color-text-warning);
         }
 
 /* Bill files, docs/design/issue-14/notes.md. */
 .card.bill {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
     .card.bill p {
@@ -714,9 +821,9 @@ form:has(#split-all:checked) .one-unit {
     }
 
     .card.bill h3 {
-        margin: 1rem 0 0;
-        font-size: 0.875rem;
-        font-weight: 700;
+        margin: var(--spacing-4) 0 0;
+        font-size: var(--text-body-size);
+        font-weight: 600;
     }
 
 /* The second label stands for the field, which stays in the Tab order. Without scripts the field itself
@@ -735,24 +842,24 @@ form:has(#split-all:checked) .one-unit {
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 0 0.25rem;
-    min-height: 3rem;
+    gap: 0 var(--spacing-1);
+    min-height: var(--size-element);
     margin: 0;
-    padding: 0.5rem 0.75rem;
-    border: 1px dashed var(--border);
-    border-radius: 0.5rem;
-    background: var(--surface);
-    color: var(--primary);
+    padding: var(--spacing-2) var(--spacing-3);
+    border: 1px dashed var(--color-border-control);
+    border-radius: var(--radius-element);
+    background: var(--color-background-card);
+    color: var(--color-text-accent);
     cursor: pointer;
 }
 
 .file-field input:focus-visible + .file-choose {
-    outline: 2px solid var(--focus);
+    outline: 2px solid var(--focus-outline-color);
     outline-offset: 2px;
 }
 
 .file-field input[aria-invalid="true"] + .file-choose {
-    border: 2px solid var(--danger);
+    border: 2px solid var(--color-text-error);
 }
 
 /* Not a <noscript><style> in the page: enhanced navigation makes that apply with scripts on (#61). */
@@ -761,8 +868,8 @@ form:has(#split-all:checked) .one-unit {
         position: static;
         width: 100%;
         height: auto;
-        min-height: 3rem;
-        padding: 0.5rem 0.75rem;
+        min-height: var(--size-element);
+        padding: var(--spacing-2) var(--spacing-3);
         opacity: 1;
         text-align: start;
     }
@@ -773,19 +880,19 @@ form:has(#split-all:checked) .one-unit {
 }
 
 .card.uploading {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
     .card.uploading progress {
         width: 100%;
-        accent-color: var(--primary);
+        accent-color: var(--color-text-accent);
     }
 
 .bill-image {
     display: block;
     max-width: 100%;
     height: auto;
-    margin: 1rem auto 0;
+    margin: var(--spacing-4) auto 0;
     background: var(--image-bg);
 }
 
@@ -800,42 +907,48 @@ form:has(#split-all:checked) .one-unit {
 
 /* The resident home and unit switcher, docs/design/issue-16/notes.md. */
 .card.balance, .card.instructions, .card.unit-choice {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
+}
+
+.card.balance, .card.fund {
+    box-shadow: var(--shadow-low);
 }
 
     .balance h2 {
         margin: 0;
-        color: var(--muted);
-        font-size: 0.8125rem;
+        color: var(--color-text-secondary);
+        font-size: var(--text-label-size);
         font-weight: 500;
     }
 
     .balance p {
-        margin: 0.25rem 0 0;
+        margin: var(--spacing-1) 0 0;
     }
 
     .balance .amount {
-        font-size: 1.375rem;
-        font-weight: 800;
+        font-size: var(--text-amount-size);
+        font-weight: 600;
     }
 
     .balance .status {
-        padding: 0 0.75rem;
-        border-radius: 0.375rem;
-        font-weight: 700;
+        width: fit-content;
+        max-width: 100%;
+        padding: 0 var(--spacing-3);
+        border-radius: var(--radius-full);
+        font-weight: 600;
     }
 
-        .balance .status.owes { background: var(--danger-soft); }
-        .balance .status.credit { background: var(--success-soft); }
-        .balance .status.settled { background: var(--divider); }
+        .balance .status.owes { background: var(--color-error-muted); color: var(--color-on-error-muted); }
+        .balance .status.credit { background: var(--color-success-muted); color: var(--color-on-success-muted); }
+        .balance .status.settled { background: var(--color-neutral); }
 
     .balance .note {
-        color: var(--muted);
-        font-size: 0.75rem;
+        color: var(--color-text-secondary);
+        font-size: var(--text-supporting-size);
     }
 
 .instructions p {
-    margin: 0 0 0.5rem;
+    margin: 0 0 var(--spacing-2);
 }
 
 /* The line breaks the manager typed. */
@@ -847,10 +960,30 @@ form:has(#split-all:checked) .one-unit {
     font-weight: 500;
 }
 
+/* The chip that opens the unit list: 28px of tint inside the 44px of a header link. */
+.unit-chip {
+    position: relative;
+    isolation: isolate;
+    padding: 0 var(--spacing-3);
+    color: var(--color-on-accent-muted);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+    .unit-chip::before {
+        content: "";
+        position: absolute;
+        inset-block: 0.5rem;
+        inset-inline: 0;
+        z-index: -1;
+        border-radius: var(--radius-full);
+        background: var(--color-accent-muted);
+    }
+
 /* The manager overview, docs/design/issue-19/notes.md. Numbers with their word and dates stay whole,
    and names break at spaces. */
 .card.fund {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
     overflow-wrap: break-word;
 }
 
@@ -859,22 +992,24 @@ form:has(#split-all:checked) .one-unit {
     }
 
     .card.fund .label {
-        color: var(--muted);
-        font-size: 0.75rem;
+        color: var(--color-text-secondary);
+        font-size: var(--text-supporting-size);
     }
 
     .card.fund .total {
-        font-size: 1.375rem;
-        font-weight: 800;
+        font-size: var(--text-amount-size);
+        font-weight: 600;
     }
 
     .card.fund .deficit {
-        margin-top: 0.5rem;
-        padding: 0.25rem 0.75rem;
-        border-radius: 0.5rem;
-        background: var(--danger-soft);
-        color: var(--danger);
-        font-weight: 700;
+        width: fit-content;
+        max-width: 100%;
+        margin-top: var(--spacing-2);
+        padding: 0 var(--spacing-3);
+        border-radius: var(--radius-full);
+        background: var(--color-error-muted);
+        color: var(--color-on-error-muted);
+        font-weight: 600;
     }
 
 .overview {
@@ -890,13 +1025,13 @@ form:has(#split-all:checked) .one-unit {
     }
 
     .overview h2.section + .list {
-        margin-top: 0.5rem;
+        margin-top: var(--spacing-2);
     }
 
 .list-row.unit-card {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.25rem;
+    gap: var(--spacing-1);
 }
 
     /* A value that does not fit beside its label moves to its own line. */
@@ -904,7 +1039,7 @@ form:has(#split-all:checked) .one-unit {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
-        column-gap: 1rem;
+        column-gap: var(--spacing-4);
     }
 
         .unit-card .pair > :last-child {
@@ -913,7 +1048,7 @@ form:has(#split-all:checked) .one-unit {
 
 /* The backup page: docs/design/issue-20/notes.md. */
 .card.backup {
-    margin-top: 1rem;
+    margin-top: var(--spacing-4);
 }
 
     .card.backup p {
@@ -930,8 +1065,8 @@ form:has(#split-all:checked) .one-unit {
 }
 
 .order-note {
-    color: var(--muted);
-    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+    font-size: var(--text-supporting-size);
 }
 
 .list-row.entry {
@@ -945,7 +1080,7 @@ form:has(#split-all:checked) .one-unit {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
-        column-gap: 1rem;
+        column-gap: var(--spacing-4);
     }
 
         .entry .pair > :last-child {
@@ -958,9 +1093,9 @@ form:has(#split-all:checked) .one-unit {
         }
 
     .entry .after {
-        margin-top: 0.5rem;
-        padding-top: 0.5rem;
-        border-top: 1px solid var(--divider);
+        margin-top: var(--spacing-2);
+        padding-top: var(--spacing-2);
+        border-top: 1px solid var(--color-border);
     }
 
 .entry .whole, .card.balance .whole {
@@ -973,7 +1108,7 @@ form:has(#split-all:checked) .one-unit {
 }
 
 .card.fund .facts {
-    margin-top: 0.5rem;
+    margin-top: var(--spacing-2);
 }
 
 /* Large amounts at large text (docs/design/issue-71/notes.md): the side padding does not double on a
@@ -984,7 +1119,7 @@ main, .card, .list-row {
 }
 
 .balance .amount, .card.fund .total {
-    font-size: min(1.375rem, 9.5vw);
+    font-size: min(var(--text-amount-size), 9.5vw);
 }
 
 .card.balance .whole, .card.fund .total .whole, .card.fund .facts dd .whole,

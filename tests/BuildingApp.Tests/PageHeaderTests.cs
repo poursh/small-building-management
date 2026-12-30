@@ -49,8 +49,8 @@ public class PageHeaderTests
     public void The_links_of_a_header_keep_a_touch_area_of_44px()
     {
         var link = Rule(".page-header a");
-        Assert.Contains("min-height: 2.75rem;", link);
-        Assert.Contains("min-width: 2.75rem;", link);
+        Assert.Contains("min-height: var(--size-touch);", link);
+        Assert.Contains("min-width: var(--size-touch);", link);
     }
 
     // A long title, also a name without spaces, breaks and so fits at 320 and 360px.
@@ -68,8 +68,8 @@ public class PageHeaderTests
         var header = Rule(".page-header");
         Assert.Contains("flex-wrap: wrap;", header);
         // After the gap, which would otherwise set the space between the rows too.
-        Assert.Matches(@"gap: 0\.75rem;\s*row-gap: 0\.25rem;", header);
-        Assert.Matches(@"gap: 24px;\s*row-gap: 0\.25rem;", Rule(".page-header.has-back"));
+        Assert.Matches(@"gap: var\(--spacing-3\);\s*row-gap: var\(--spacing-1\);", header);
+        Assert.Matches(@"gap: 24px;\s*row-gap: var\(--spacing-1\);", Rule(".page-header.has-back"));
 
         var title = Rule(".page-header h1");
         Assert.Contains("max-width: 100%;", title);

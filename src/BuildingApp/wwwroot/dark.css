@@ -1,22 +1,31 @@
-/* The only place for the dark values, docs/design/issue-29/notes.md. App.razor links this file
-   after app.css, for "screen" only, so that printing stays light. */
+/* The only place for the dark values, docs/superpowers/specs/2026-12-30-astryx-look-design.md.
+   App.razor links this file after app.css, for "screen" only, so that printing stays light. */
 :root {
     color-scheme: dark;
-    --bg: #111615;
-    --surface: #1A2120;
-    --text: #E6EDEB;
-    --muted: #A7B5B1;
-    --border: #71817D;
-    --divider: #2F3A38;
-    --primary: #5CC4BB;
-    --primary-soft: #173532;
-    --danger: #FF9E94;
-    --danger-soft: #3B1F1D;
-    --success: #7FD195;
-    --success-soft: #17301F;
-    --warn: #EBC15C;
-    --warn-soft: #33290F;
-    --focus: #8AB4FF;
+    --color-background-body: #111112;
+    --color-background-card: #1F1F22;
+    --color-text-primary: #DFE2E5;
+    --color-text-secondary: #B0B5BB;
+    --color-border: #343437;
+    --color-border-control: #6F747C;
+    --color-neutral: #3A3B3C;
+    --color-accent: #0171E3;
+    --color-accent-hover: #0064E0;
+    --color-on-accent: #FFFFFF;
+    --color-text-accent: #3E9EFB;
+    --color-accent-muted: #173758;
+    --color-on-accent-muted: #6CB6FF;
+    --color-text-error: #FFB2B8;
+    --color-error-muted: #54252D;
+    --color-on-error-muted: #FFB2B8;
+    --color-text-success: #A5F690;
+    --color-success-muted: #1A3D21;
+    --color-on-success-muted: #A5F690;
+    --color-text-warning: #FBCE03;
+    --color-warning-muted: #4F401A;
+    --color-on-warning-muted: #FBCE03;
+    --focus-outline-color: #3E9EFB;
+    --shadow-low: 0 1px 1px rgb(0 0 0 / 20%), 0 2px 8px rgb(0 0 0 / 20%);
     --image-bg: #FFFFFF;
-    accent-color: var(--primary);
+    accent-color: var(--color-text-accent);
 }

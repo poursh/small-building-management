@@ -266,12 +266,11 @@ public class ResidentScreenTests
 
     // Colours are properties, so that each has a light and a dark value.
     [Theory]
-    [InlineData(@"\.alert\.warning", "background: var(--warn-soft);")]
-    [InlineData(@"\.alert\.warning", "color: var(--warn);")]
-    [InlineData(@"\.alert\.warning", "border: 1px solid var(--warn);")]
-    [InlineData(@"\.list-row \.detail\.warning", "color: var(--warn);")]
-    [InlineData(@"\.check", "min-height: 2.75rem;")]
-    [InlineData(@"\.check input", "accent-color: var(--primary);")]
+    [InlineData(@"\.alert\.warning", "background: var(--color-warning-muted);")]
+    [InlineData(@"\.alert\.warning", "color: var(--color-on-warning-muted);")]
+    [InlineData(@"\.list-row \.detail\.warning", "color: var(--color-text-warning);")]
+    [InlineData(@"\.check", "min-height: var(--size-touch);")]
+    [InlineData(@"\.check input", "accent-color: var(--color-text-accent);")]
     public void The_stylesheet_has_the_warning_and_checkbox_styles(string selector, string declaration)
     {
         var css = File.ReadAllText(Path.Combine(RepositoryFolder.Root, "src", "BuildingApp", "wwwroot", "app.css"));
