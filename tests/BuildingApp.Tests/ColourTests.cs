@@ -44,13 +44,37 @@ public class ColourTests
         Assert.Equal(dark, Dark()[name]);
     }
 
+    [Theory]
+    [InlineData("spacing-1", "0.25rem")]
+    [InlineData("spacing-2", "0.5rem")]
+    [InlineData("spacing-3", "0.75rem")]
+    [InlineData("spacing-4", "1rem")]
+    [InlineData("spacing-6", "1.5rem")]
+    [InlineData("spacing-8", "2rem")]
+    [InlineData("radius-inner", "4px")]
+    [InlineData("radius-element", "8px")]
+    [InlineData("radius-container", "12px")]
+    [InlineData("radius-full", "9999px")]
+    [InlineData("size-element", "3rem")]
+    [InlineData("size-touch", "2.75rem")]
+    [InlineData("text-heading-1-size", "1.25rem")]
+    [InlineData("text-heading-2-size", "1.0625rem")]
+    [InlineData("text-body-size", "0.875rem")]
+    [InlineData("text-label-size", "0.875rem")]
+    [InlineData("text-supporting-size", "0.75rem")]
+    [InlineData("text-amount-size", "1.5rem")]
+    public void Every_size_token_has_the_value_of_the_design(string name, string value)
+    {
+        Assert.Equal(value, Sizes()[name]);
+    }
+
     [Fact]
     public void Every_colour_has_a_dark_value_and_every_used_colour_is_defined()
     {
         Assert.Equal(Light().Keys.Order(), Dark().Keys.Order());
 
         var used = Regex.Matches(Css + DarkCss, @"var\(--([\w-]+)").Select(match => match.Groups[1].Value);
-        Assert.Empty(used.Except(Light().Keys));
+        Assert.Empty(used.Except(Light().Keys).Except(Sizes().Keys));
     }
 
     [Fact]
@@ -335,6 +359,10 @@ public class ColourTests
         WithoutComments(File.ReadAllText(Path.Combine(Source, "wwwroot", name)));
 
     private static Dictionary<string, string> Light() => Properties(LightBlock());
+
+    // The sizes are the second block of app.css; they are the same in both modes.
+    private static Dictionary<string, string> Sizes() =>
+        Properties(Regex.Matches(Css, RootPattern).Skip(1).FirstOrDefault()?.Value ?? "");
 
     private static Dictionary<string, string> Dark() => Properties(DarkBlock());
 

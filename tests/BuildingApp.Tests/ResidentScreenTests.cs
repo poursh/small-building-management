@@ -270,7 +270,7 @@ public class ResidentScreenTests
     [InlineData(@"\.alert\.warning", "color: var(--color-on-warning-muted);")]
     [InlineData(@"\.alert\.warning", "border: 1px solid var(--color-text-warning);")]
     [InlineData(@"\.list-row \.detail\.warning", "color: var(--color-text-warning);")]
-    [InlineData(@"\.check", "min-height: 2.75rem;")]
+    [InlineData(@"\.check", "min-height: var(--size-touch);")]
     [InlineData(@"\.check input", "accent-color: var(--color-text-accent);")]
     public void The_stylesheet_has_the_warning_and_checkbox_styles(string selector, string declaration)
     {
