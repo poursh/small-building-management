@@ -116,6 +116,7 @@ a {
     position: absolute;
     inset-inline-start: var(--spacing-2);
     top: -10rem;
+    z-index: 1;
     padding: var(--spacing-2) var(--spacing-4);
     background: var(--color-background-card);
 }
@@ -202,6 +203,11 @@ html:has(.bottom-nav) {
         color: var(--color-text-secondary);
         text-decoration: none;
     }
+
+        /* Its ring reaches into the next cell, above the tint of the current tab. */
+        .bottom-nav a:focus-visible {
+            z-index: 1;
+        }
 
         /* The tint is drawn inside the cell, so that it adds no height or width. */
         .bottom-nav a[aria-current="page"] {

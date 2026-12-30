@@ -96,6 +96,35 @@ public class PartStyleTests
         Assert.Contains("border-radius: var(--radius-full);", pill);
     }
 
+    [Theory]
+    [InlineData(".balance .status.owes", "color-error-muted", "color-on-error-muted")]
+    [InlineData(".balance .status.credit", "color-success-muted", "color-on-success-muted")]
+    [InlineData(".card.fund .deficit", "color-error-muted", "color-on-error-muted")]
+    public void A_pill_has_the_fill_and_text_colour_of_its_status(string selector, string fill, string text)
+    {
+        var pill = Rule(selector);
+        Assert.Contains($"background: var(--{fill});", pill);
+        Assert.Contains($" color: var(--{text});", pill);
+    }
+
+    // Its text colour is the one "settled" has everywhere.
+    [Fact]
+    public void The_settled_pill_is_grey_with_secondary_text()
+    {
+        Assert.Contains("background: var(--color-neutral);", Rule(".balance .status.settled"));
+        Assert.Contains(" color: var(--color-text-secondary);", Rule(".settled, .list-row .detail.settled"));
+    }
+
+    // The unit chip and the current tab are layers of their own and come later in the page, so without a
+    // layer the skip link and the focus ring of the tab beside the current one would be drawn under them.
+    [Theory]
+    [InlineData(".skip-link")]
+    [InlineData(".bottom-nav a:focus-visible")]
+    public void What_has_the_focus_is_drawn_above_the_tints(string selector)
+    {
+        Assert.Contains("z-index: 1;", Rule(selector));
+    }
+
     [Fact]
     public void The_current_tab_is_drawn_without_height()
     {
