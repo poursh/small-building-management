@@ -77,6 +77,14 @@ public class PartStyleTests
         Assert.Contains("background: var(--color-neutral);", Rule(".segments"));
     }
 
+    // That mode draws the unseen border of every part, so the ring alone no longer says which one is selected.
+    [Fact]
+    public void The_ring_of_the_selected_choice_is_thicker_in_high_contrast_mode()
+    {
+        Assert.Matches(
+            @"@media \(forced-colors: active\)\s*\{\s*\.segments button\[aria-pressed=""true""\] \{\s*border-width: 3px;", Css);
+    }
+
     [Theory]
     [InlineData(".balance .status")]
     [InlineData(".card.fund .deficit")]
@@ -115,6 +123,13 @@ public class PartStyleTests
     {
         Assert.Contains("background: var(--color-", Rule($".alert.{kind}"));
         Assert.DoesNotContain("border", Rule($".alert.{kind}"));
+    }
+
+    // The summary of a refused form, where it leads to the first wrong field.
+    [Fact]
+    public void The_link_of_an_error_summary_has_a_touch_area_of_44px()
+    {
+        Assert.Contains("min-height: var(--size-touch);", Rule(".alert.error a"));
     }
 
     [Fact]

@@ -358,6 +358,14 @@ textarea {
     color: inherit;
 }
 
+/* The link to the first wrong field reaches into the padding of the alert, which so stays low. */
+.alert.error a {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-touch);
+    margin: calc(-1 * var(--spacing-2)) 0;
+}
+
 /* The link of a form sent again (docs/design/issue-49), on a line of its own. */
 .alert.resent a {
     display: flex;
@@ -603,6 +611,13 @@ form + form {
             color: var(--color-text-primary);
             font-weight: 600;
         }
+
+/* High contrast mode draws the border of every part, so the selected one gets a thicker one. */
+@media (forced-colors: active) {
+    .segments button[aria-pressed="true"] {
+        border-width: 3px;
+    }
+}
 
 .appearance + form {
     margin-top: var(--spacing-6);
