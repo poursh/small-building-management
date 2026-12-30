@@ -8,7 +8,7 @@
 
 **Tech Stack:** ASP.NET Core Blazor (static server rendering), plain CSS, xUnit.
 
-**Spec:** `docs/superpowers/specs/2026-12-30-astryx-look-design.md`. The approved notes of the issue in `docs/design/` win where they differ.
+**Spec:** `docs/superpowers/specs/2026-12-30-astryx-look-design.md`. The notes in `docs/design/issue-73/notes.md` win where they differ.
 
 Do not start before the user has approved the Penpot screens (stop 1).
 
@@ -97,7 +97,7 @@ Use the "Replaces" column. Where one old name has several new ones:
 | Written now | Token |
 |---|---|
 | Margin, padding, gap of 0.25, 0.5, 0.75, 1, 1.5, 2 rem | the spacing token of that value |
-| Radius 0.5 rem on buttons, inputs, file field, `.deficit` | `--radius-element` |
+| Radius 0.5 rem on buttons, inputs, file field | `--radius-element` |
 | Radius 0.75 rem; also `.alert` | `--radius-container` |
 | Radius 0.375 rem in `.segments button` | `--radius-element` (Task 3 sets the outer radius) |
 | `min-height` 3 rem / 2.75 rem | `--size-element` / `--size-touch` |
@@ -134,7 +134,9 @@ Not replaced: the 6 rem bottom space of `main`, 3.5 rem list rows, 1 rem input t
 | `Hover_is_for_devices_that_hover_and_not_for_disabled_buttons` | every `:hover` in the file is inside `@media (hover: hover)`, and each on `.button` has `:not(:disabled)` |
 | `The_selected_choice_has_a_ring` | `.segments button[aria-pressed="true"]` has `border-color: var(--color-text-accent);` and `background: var(--color-background-card);` |
 | `A_balance_status_is_a_pill` | `.balance .status` has `width: fit-content;`, `max-width: 100%;`, `border-radius: var(--radius-full);` |
-| `The_current_tab_is_drawn_without_height` | `.bottom-nav a[aria-current="page"]::before` has `position: absolute;` and `inset: 4px;` |
+| `The_current_tab_is_drawn_without_height` | `.bottom-nav a[aria-current="page"]::before` has `position: absolute;` and `inset: 4px 2px;` |
+| `The_unit_chip_is_drawn_inside_its_link` | `.unit-chip::before` has `position: absolute;` and `inset-block: 0.5rem;` |
+| `There_is_one_bold_weight` | outside `@font-face`, the file has no `font-weight: 700` or `800`; `strong` has `font-weight: 600;` |
 
 Add to a resident home test: with several units the link has class `unit-chip`; with one unit the page has no `unit-chip`.
 
@@ -147,7 +149,9 @@ Add to a resident home test: with several units the link has class `unit-chip`; 
 - Any radio-based choice (`.choice`) is unchanged; only `.segments` is a segmented choice.
 - Status colours: `--color-on-error-muted`, `--color-on-success-muted`, `--color-text-secondary` on `--color-neutral`.
 - `.alert.warning` loses its border.
-- `.unit-chip`: `--color-accent-muted`, `--color-on-accent-muted`, `--radius-full`, side padding `--spacing-3`, no underline. It keeps the 44 px of a header link.
+- `.deficit` on the fund card: the same red pill as `.balance .status.owes`.
+- Bold text is 600 everywhere: `strong`, `.card dd`, `.holder`, `.status`, the current tab.
+- `.unit-chip`: tint on `::before`, drawn like the current tab and 28 px high; `--color-accent-muted`, `--color-on-accent-muted`, `--radius-full`, side padding `--spacing-3`, no underline. It keeps the 44 px of a header link.
 - Current tab: `position: relative; isolation: isolate;` on the link, fill on `::before` with `z-index: -1` and `--radius-element`. The link keeps its padding and 56 px.
 - `.card.balance` and `.card.fund` get `--shadow-low`.
 - Focus: 2 px `--focus-outline-color`, offset 2 px as today.
