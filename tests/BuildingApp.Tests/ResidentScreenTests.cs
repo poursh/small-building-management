@@ -268,7 +268,6 @@ public class ResidentScreenTests
     [Theory]
     [InlineData(@"\.alert\.warning", "background: var(--color-warning-muted);")]
     [InlineData(@"\.alert\.warning", "color: var(--color-on-warning-muted);")]
-    [InlineData(@"\.alert\.warning", "border: 1px solid var(--color-text-warning);")]
     [InlineData(@"\.list-row \.detail\.warning", "color: var(--color-text-warning);")]
     [InlineData(@"\.check", "min-height: var(--size-touch);")]
     [InlineData(@"\.check input", "accent-color: var(--color-text-accent);")]

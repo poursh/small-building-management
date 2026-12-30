@@ -99,6 +99,10 @@ h2 {
     font-weight: 600;
 }
 
+strong {
+    font-weight: 600;
+}
+
 a {
     color: var(--color-text-accent);
 }
@@ -199,11 +203,22 @@ html:has(.bottom-nav) {
         text-decoration: none;
     }
 
+        /* The tint is drawn inside the cell, so that it adds no height or width. */
         .bottom-nav a[aria-current="page"] {
-            background: var(--color-accent-muted);
+            position: relative;
+            isolation: isolate;
             color: var(--color-on-accent-muted);
-            font-weight: 700;
+            font-weight: 600;
         }
+
+            .bottom-nav a[aria-current="page"]::before {
+                content: "";
+                position: absolute;
+                inset: 4px 2px;
+                z-index: -1;
+                border-radius: var(--radius-element);
+                background: var(--color-accent-muted);
+            }
 
 label {
     display: block;
@@ -239,6 +254,7 @@ textarea {
     resize: vertical;
 }
 
+/* No visible outline; the high contrast mode of Windows, which drops the fills, draws the border. */
 .button {
     display: flex;
     align-items: center;
@@ -246,10 +262,10 @@ textarea {
     width: 100%;
     min-height: var(--size-element);
     margin-top: var(--spacing-4);
-    border: 1px solid var(--color-accent);
+    border: 1px solid transparent;
     border-radius: var(--radius-element);
     font: inherit;
-    font-weight: 700;
+    font-weight: 500;
     text-decoration: none;
     cursor: pointer;
 }
@@ -260,15 +276,41 @@ textarea {
     }
 
     .button.secondary {
-        background: var(--color-background-card);
-        color: var(--color-text-accent);
+        background: var(--color-neutral);
+        color: var(--color-text-primary);
     }
 
     .button.danger {
-        background: var(--color-background-card);
-        border-color: var(--color-text-error);
-        color: var(--color-text-error);
+        background: var(--color-error-muted);
+        color: var(--color-on-error-muted);
     }
+
+    .button.primary:active:not(:disabled) {
+        background: var(--color-accent-hover);
+    }
+
+    .button.secondary:active:not(:disabled) {
+        background: color-mix(in srgb, var(--color-neutral), var(--color-text-primary) 8%);
+    }
+
+    .button.danger:active:not(:disabled) {
+        background: color-mix(in srgb, var(--color-error-muted), var(--color-text-primary) 8%);
+    }
+
+/* A phone keeps :hover after a tap, so it is only for devices that point. */
+@media (hover: hover) {
+    .button.primary:hover:not(:disabled) {
+        background: var(--color-accent-hover);
+    }
+
+    .button.secondary:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--color-neutral), var(--color-text-primary) 8%);
+    }
+
+    .button.danger:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--color-error-muted), var(--color-text-primary) 8%);
+    }
+}
 
 .alert {
     margin-top: var(--spacing-4);
@@ -287,7 +329,6 @@ textarea {
     }
 
     .alert.warning {
-        border: 1px solid var(--color-text-warning);
         background: var(--color-warning-muted);
         color: var(--color-on-warning-muted);
     }
@@ -417,7 +458,7 @@ form:has(#no-new:checked) .new-person {
 
     .card dd {
         margin: 0 0 var(--spacing-2);
-        font-weight: 700;
+        font-weight: 600;
     }
 
 /* The owner or tenant of a unit, with the buttons that concern them. */
@@ -478,6 +519,16 @@ form:has(#no-new:checked) .new-person {
     text-decoration: none;
 }
 
+    a.list-row:active {
+        background: color-mix(in srgb, var(--color-background-card), var(--color-text-primary) 4%);
+    }
+
+    @media (hover: hover) {
+        a.list-row:hover {
+            background: color-mix(in srgb, var(--color-background-card), var(--color-text-primary) 4%);
+        }
+    }
+
     .list-row > span {
         min-width: 0;
     }
@@ -522,14 +573,14 @@ form + form {
     font-weight: 500;
 }
 
-/* Three equal parts; with large text they wrap onto their own lines. */
+/* Equal parts on a grey track; with large text they wrap onto their own lines. The selected part has a
+   ring; the others have the same border unseen, so that selecting one moves nothing. */
 .segments {
     display: flex;
     flex-wrap: wrap;
-    padding: var(--spacing-1);
-    border: 1px solid var(--color-accent);
-    border-radius: 0.625rem;
-    background: var(--color-background-card);
+    padding: 2px;
+    border-radius: calc(var(--radius-element) + 2px);
+    background: var(--color-neutral);
 }
 
     .segments button {
@@ -537,19 +588,20 @@ form + form {
         min-width: 0;
         min-height: var(--size-touch);
         padding: 0 var(--spacing-1);
-        border: 0;
+        border: 1px solid transparent;
         border-radius: var(--radius-element);
         background: transparent;
-        color: var(--color-text-accent);
+        color: var(--color-text-secondary);
         font: inherit;
         font-weight: 500;
         cursor: pointer;
     }
 
         .segments button[aria-pressed="true"] {
-            background: var(--color-accent);
-            color: var(--color-on-accent);
-            font-weight: 700;
+            border-color: var(--color-text-accent);
+            background: var(--color-background-card);
+            color: var(--color-text-primary);
+            font-weight: 600;
         }
 
 .appearance + form {
@@ -574,7 +626,7 @@ form + form {
 
 .holder {
     margin: 0;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 /* The amount and its status share a row, and stack on a screen narrower than 320 px. */
@@ -662,9 +714,10 @@ form:has(#split-all:checked) .one-unit {
     clip-path: inset(50%);
 }
 
+/* Grey like a secondary button; the dashed edge tells them apart. */
 .button:disabled {
+    border: 1px dashed var(--color-border-control);
     background: var(--color-neutral);
-    border-color: var(--color-neutral);
     color: var(--color-text-secondary);
     cursor: default;
 }
@@ -674,7 +727,7 @@ form:has(#split-all:checked) .one-unit {
 }
 
 .card.consequences h2 + .facts dd {
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .owes, .list-row .detail.owes {
@@ -749,7 +802,7 @@ form:has(#split-all:checked) .one-unit {
     .card.bill h3 {
         margin: var(--spacing-4) 0 0;
         font-size: var(--text-body-size);
-        font-weight: 700;
+        font-weight: 600;
     }
 
 /* The second label stands for the field, which stays in the Tab order. Without scripts the field itself
@@ -836,6 +889,10 @@ form:has(#split-all:checked) .one-unit {
     margin-top: var(--spacing-4);
 }
 
+.card.balance, .card.fund {
+    box-shadow: var(--shadow-low);
+}
+
     .balance h2 {
         margin: 0;
         color: var(--color-text-secondary);
@@ -853,9 +910,11 @@ form:has(#split-all:checked) .one-unit {
     }
 
     .balance .status {
+        width: fit-content;
+        max-width: 100%;
         padding: 0 var(--spacing-3);
-        border-radius: var(--radius-element);
-        font-weight: 700;
+        border-radius: var(--radius-full);
+        font-weight: 600;
     }
 
         .balance .status.owes { background: var(--color-error-muted); color: var(--color-on-error-muted); }
@@ -880,6 +939,26 @@ form:has(#split-all:checked) .one-unit {
     font-weight: 500;
 }
 
+/* The chip that opens the unit list: 28px of tint inside the 44px of a header link. */
+.unit-chip {
+    position: relative;
+    isolation: isolate;
+    padding: 0 var(--spacing-3);
+    color: var(--color-on-accent-muted);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+    .unit-chip::before {
+        content: "";
+        position: absolute;
+        inset-block: 0.5rem;
+        inset-inline: 0;
+        z-index: -1;
+        border-radius: var(--radius-full);
+        background: var(--color-accent-muted);
+    }
+
 /* The manager overview, docs/design/issue-19/notes.md. Numbers with their word and dates stay whole,
    and names break at spaces. */
 .card.fund {
@@ -902,12 +981,14 @@ form:has(#split-all:checked) .one-unit {
     }
 
     .card.fund .deficit {
+        width: fit-content;
+        max-width: 100%;
         margin-top: var(--spacing-2);
-        padding: var(--spacing-1) var(--spacing-3);
-        border-radius: var(--radius-element);
+        padding: 0 var(--spacing-3);
+        border-radius: var(--radius-full);
         background: var(--color-error-muted);
         color: var(--color-on-error-muted);
-        font-weight: 700;
+        font-weight: 600;
     }
 
 .overview {
