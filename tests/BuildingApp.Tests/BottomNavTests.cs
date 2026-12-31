@@ -34,6 +34,16 @@ public class BottomNavTests
         Assert.Contains("min-height: 56px;", Rule(".bottom-nav a"));
     }
 
+    // The bar is at the edge of the screen, so a ring around a tab would be cut off there
+    // (docs/design/issue-75/notes.md).
+    [Fact]
+    public void The_focus_ring_of_a_tab_is_inside_the_tab()
+    {
+        var focused = Rule(".bottom-nav a:focus-visible");
+        Assert.Contains("outline-offset: -3px;", focused);
+        Assert.Contains("border-radius: var(--radius-element);", focused);
+    }
+
     // The browser then keeps a control that gets the focus above the bar: its two rows (113px) and the focus
     // ring. Only where there is a bar, and in px like the bar, so it does not grow with the text.
     [Fact]

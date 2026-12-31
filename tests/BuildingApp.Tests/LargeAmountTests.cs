@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace BuildingApp.Tests;
 
-// Large amounts at large text: docs/design/issue-71/notes.md, the recommended option. The widths
-// themselves were checked in a browser; these tests keep the rules that give them.
+// Large amounts at large text: docs/design/issue-71/notes.md, the recommended option, with the sizes of
+// docs/design/issue-75/notes.md. The widths themselves were checked in a browser; these tests keep the
+// rules that give them.
 public class LargeAmountTests
 {
     private static readonly string Css = File.ReadAllText(
@@ -26,7 +28,56 @@ public class LargeAmountTests
     [InlineData(".card.fund .total")]
     public void A_large_amount_has_an_upper_size_tied_to_the_screen_width(string selector)
     {
-        Assert.Contains("font-size: min(var(--text-amount-size), 9.5vw);", Declarations(selector));
+        Assert.Contains("font-size: min(var(--text-amount-size), 8.7vw);", Declarations(selector));
+    }
+
+    // Vazirmatn at weight 600, measured: the width of each number as a multiple of the font size. The widest
+    // digit is ۳ and not ۴.
+    private const double Widest = 8.91;   // ۳۳۳٬۳۳۳٬۳۳۳٬۳۳۳
+    private const double Reported = 8.47; // ۵۳۳٬۳۳۱٬۳۳۳٬۳۳۳
+
+    // At 200% text the page and the card each have a side padding of 5vw on both sides, and the card a border.
+    [Theory]
+    [InlineData(".balance .amount", Widest, 320)]
+    [InlineData(".balance .amount", Widest, 360)]
+    [InlineData(".balance .amount", Reported, 320)]
+    [InlineData(".balance .amount", Reported, 360)]
+    [InlineData(".card.fund .total", Widest, 320)]
+    [InlineData(".card.fund .total", Widest, 360)]
+    public void The_widest_number_fits_in_a_card_on_one_line(string selector, double number, int screen)
+    {
+        Assert.True(number * SizeIn(selector) * screen < 0.8 * screen - 2);
+    }
+
+    // The upload card of a saved expense is inside the card of its bill, so padding and border count twice.
+    [Theory]
+    [InlineData(Widest, 320)]
+    [InlineData(Widest, 360)]
+    [InlineData(Reported, 320)]
+    [InlineData(Reported, 360)]
+    public void The_widest_number_fits_in_a_card_inside_a_card_on_one_line(double number, int screen)
+    {
+        const string amount = ".card.bill .card.uploading [data-row=\"amount\"]";
+        Assert.Contains("font-size: min(1em, 7.5vw);", Declarations(amount));
+        Assert.True(number * SizeIn(amount) * screen < 0.7 * screen - 4);
+    }
+
+    // The heading is not in a card, so it has the width of the page.
+    [Theory]
+    [InlineData(320)]
+    [InlineData(360)]
+    public void The_widest_sum_fits_in_the_heading_on_one_line(int screen)
+    {
+        Assert.True(Widest * SizeIn(".overview h2.section .whole") * screen < 0.9 * screen);
+    }
+
+    [Fact]
+    public void A_message_gives_its_amount_more_room_on_a_narrow_screen()
+    {
+        var alert = Regex.Match(Css, @"(?m)^\.alert \{([^}]*)\}").Groups[1].Value;
+        var sides = alert.IndexOf("padding-inline: min(var(--spacing-3), 5vw);", StringComparison.Ordinal);
+        // A padding for all sides after it would take its place.
+        Assert.True(sides > alert.LastIndexOf("padding:", StringComparison.Ordinal), "The side padding is missing or not the last one");
     }
 
     [Theory]
@@ -69,6 +120,14 @@ public class LargeAmountTests
     public void The_sum_in_a_heading_moves_to_the_next_line_before_it_parts_from_its_word()
     {
         Assert.Contains("display: inline-block;", Declarations(".overview h2.section .whole"));
+    }
+
+    // The upper size of a text, as a part of the screen width.
+    private static double SizeIn(string selector)
+    {
+        var size = Regex.Match(Declarations(selector), @"font-size: min\([^;]*, ([\d.]+)vw\);");
+        Assert.True(size.Success, $"{selector} has no upper size tied to the screen width");
+        return double.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture) / 100;
     }
 
     // Everything the block declares for one selector, alone or in a list.
