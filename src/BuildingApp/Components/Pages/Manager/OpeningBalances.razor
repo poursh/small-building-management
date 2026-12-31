@@ -194,14 +194,16 @@ else
         }
     }
 
+    // Nothing here is tracked: read again, a tracked row would keep the values of the first time.
     private void Read()
     {
         closed = Database.ClosedMonths().Any;
-        var all = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
-        var people = Database.People.ToDictionary(person => person.Id, person => person.Name);
-        var holdings = Database.Holdings
+        var all = UnitNumber.InOrder(Database.Units.AsNoTracking().ToList(), unit => unit.Number, unit => unit.Id);
+        var holdings = Database.Holdings.AsNoTracking()
             .Where(holding => holding.From == Holding.BooksStart || holding.Until == null)
             .ToList();
+        // After the holdings, so that a person who comes in between is among them.
+        var people = Database.People.AsNoTracking().ToDictionary(person => person.Id, person => person.Name);
         stored = Database.OpeningBalances.AsNoTracking().ToDictionary(balance => balance.HoldingId, balance => balance.Amount);
 
         units = [.. all.Select(unit => new UnitAccounts(unit.Id, unit.Number,
