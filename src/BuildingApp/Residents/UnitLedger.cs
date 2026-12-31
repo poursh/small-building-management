@@ -21,6 +21,10 @@ public sealed record LedgerEntry(ExpenseEntry? Expense, PaymentEntry? Payment, l
 /// <summary>A holder's account: the opening balance, null without one, and what came after it.</summary>
 public sealed record Statement(long? Opening, IReadOnlyList<LedgerEntry> Entries);
 
+/// <summary>What someone had in an account at the end of a day.</summary>
+/// <param name="LastDay">Their last day as owner or tenant, when they had left by then.</param>
+public sealed record DatedBalance(string Person, AccountKind Kind, bool Owner, DateOnly? LastDay, long Balance);
+
 /// <summary>Who held the accounts of one unit, and what each of them owes or has in credit.</summary>
 public sealed class UnitLedger
 {
@@ -56,16 +60,37 @@ public sealed class UnitLedger
     /// of the expenses dated while they held it. Negative means they owe. With no person, on a unit
     /// without an owner, it is the shares that wait for one.
     /// </summary>
-    public long Balance(string? person, AccountKind kind)
+    /// <param name="through">Leaves out what is dated after this day; without it everything counts.</param>
+    public long Balance(string? person, AccountKind kind, DateOnly? through = null)
     {
         var own = Own(person, kind);
 
         return Money.Balance(
             new Account(unit, kind),
             own.Sum(id => opening.GetValueOrDefault(id)),
-            Charged(person, kind).Select(expense => expense.Counted),
-            Paid(own, kind).Select(payment => payment.ToPayment()));
+            Charged(person, kind).Where(expense => through is null || expense.Stored.Date <= through)
+                .Select(expense => expense.Counted),
+            Paid(own, kind).Where(payment => through is null || payment.Date <= through)
+                .Select(payment => payment.ToPayment()));
     }
+
+    /// <summary>
+    /// The balance at the end of a day of everyone who had held an account by then, the monthly
+    /// account before the project one, the holder of the day first.
+    /// </summary>
+    public IReadOnlyList<DatedBalance> BalancesAt(DateOnly day) =>
+    [
+        .. from kind in new[] { AccountKind.Monthly, AccountKind.Project }
+           from payer in Payers(kind, day)
+           select new DatedBalance(payer.Person, kind, payer.Owner,
+               payer.Former ? LastDay(payer, kind, day) : null, Balance(payer.Person, kind, day)),
+    ];
+
+    // An owner can have given up the monthly account before the unit itself.
+    private DateOnly? LastDay(Payer former, AccountKind kind, DateOnly day) => holdings
+        .Where(holding => holding.PersonId == former.Person && holding.From <= day
+            && holding.Kind == (former.Owner ? AccountKind.Project : kind))
+        .Max(holding => holding.Until)?.AddDays(-1);
 
     /// <summary>
     /// What <see cref="Balance"/> counts, oldest first. On one date the expenses come before the
