@@ -1,6 +1,6 @@
 # Monthly report for residents (issue #78)
 
-**Status: waiting for approval.**
+**Status: approved 2026-12-31, with the settled old monthly account left out (open point 1).**
 
 - Penpot file: `version-1`. Page: `issue-78`.
 - Boards are named `resident / <screen> / <state> / <width> / <light or dark>`. `320 200%` means 320 px at 200% text.
@@ -73,7 +73,7 @@ The unit is not in the header, because the title and the chip do not fit beside 
 
 ### 2. One card for each account
 
-The accounts are those that "My account" lists for this person and unit. The old monthly account comes last. They are never added together. Card title: `حساب ماهانه`, `حساب عمرانی` or `حساب ماهانه قبلی`; the last has the existing note `مانده از پیش از آمدن مستأجر.`
+The accounts are those that "My account" lists for this person and unit. The old monthly account comes last. It is left out of a month where it is `تسویه` at the start and at the end and has no entry. They are never added together. Card title: `حساب ماهانه`, `حساب عمرانی` or `حساب ماهانه قبلی`; the last has the existing note `مانده از پیش از آمدن مستأجر.`
 
 | Line | Label | Small text under the label | Value |
 |---|---|---|---|
@@ -308,7 +308,7 @@ New rules, all with existing values. The content of the page is in `<div class="
 
 All criteria can be designed as written. Points the user should know:
 
-1. **Old monthly account, "the same rule as My account".** That rule lists the old account forever, also when it is settled. Every later report of this owner would then have a second card with only zeros. Suggested change: in the report, leave it out when it is `تسویه` at the start and the end and has no entry in the month. Designed as written until the user decides.
+1. **Old monthly account, "the same rule as My account".** That rule lists the old account forever, also when it is settled. Every later report of this owner would then have a second card with only zeros. Decided by the user on 2026-12-31: in the report it is left out when it is `تسویه` at the start and the end and has no entry in the month. "My account" does not change.
 2. **"The end balance equals the running balance after the last entry of that month."** In a month without entries this is read as the balance after the last entry before it.
 3. **Building page, not part of this issue.** `همه پرداخت‌ها` and `همه هزینه‌های پرداخت‌شده` allow the two conclusions in the privacy table. They were approved in the first design. If the user minds, a separate issue can leave the two lines out.
 4. **`تازه` for 14 days** is a guess. A shorter time can be missed by someone who looks only at the end of the month.
