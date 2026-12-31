@@ -9,7 +9,12 @@
 {
     <PageHeader Title="اصلاح پرداخت" Back="@PaymentText.Detail(Id)" />
 
-    @if (unchanged)
+    @if (refused)
+    {
+        <PageError What="@($"اصلاح ذخیره نشد. این پرداخت در {MonthText.Of(payment.Date)} است و این ماه بسته است.")"
+                   Then="@($"اول ماه را در «{MonthText.Title}» بازگشایی کنید، سپس دوباره ذخیره کنید.")" />
+    }
+    else if (unchanged)
     {
         <div class="alert error" role="alert" tabindex="-1" autofocus>چیزی تغییر نکرده است.</div>
     }
@@ -26,7 +31,7 @@
         <AntiforgeryToken />
         <input type="hidden" name="Input.Token" value="@token" />
 
-        <PaymentFields Input="Input!" Errors="errors" Units="units" Payers="payers" />
+        <PaymentFields Input="Input!" Errors="errors" Units="units" Payers="payers" Closed="closed" />
 
         <button type="submit" class="button primary" disabled="@payers.NoOwner">ذخیره اصلاح</button>
         <a class="button secondary" href="@PaymentText.Detail(Id)">انصراف</a>
@@ -40,6 +45,9 @@
     private string token = "";
     private PaymentErrors errors = PaymentErrors.None;
     private bool unchanged;
+    private ClosedMonths closed = null!;
+    // The month of the entry was closed after the form was opened.
+    private bool refused;
 
     [Parameter]
     public int Id { get; set; }
@@ -57,7 +65,8 @@
         }
 
         // A sent form is answered where it is saved: it may be the one that cancelled this payment.
-        if (Input is null && payment.CancelledOn is not null)
+        closed = Database.ClosedMonths();
+        if (Input is null && (payment.CancelledOn is not null || closed.Has(payment.Date)))
         {
             Navigation.NavigateTo(PaymentText.Detail(Id));
         }
@@ -105,9 +114,16 @@
             return;
         }
 
+        closed = Database.ClosedMonths();
+        refused = closed.Has(old.Date);
+        if (refused)
+        {
+            return;
+        }
+
         payers = PayerList.Of(Database, Input, units, Clock, old);
         var values = PaymentValues.Read(Input, payers, Clock);
-        errors = values.Errors;
+        errors = values.Errors.In(closed, values.Date);
         if (errors.Any || payers.Chosen is null)
         {
             return;

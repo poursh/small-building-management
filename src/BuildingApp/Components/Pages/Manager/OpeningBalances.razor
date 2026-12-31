@@ -2,6 +2,7 @@
 @using System.Data.Common
 @using System.Globalization
 @using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
 @inject AppDbContext Database
 @inject ILogger<OpeningBalances> Log
 @inject NavigationManager Navigation
@@ -12,9 +13,55 @@
 {
     <LoadFailure Message="مانده‌ها دریافت نشد. دوباره تلاش کنید." Address="@OpeningBalanceText.Address" />
 }
+else if (closed && !sent)
+{
+    @if (Saved == "true")
+    {
+        <div class="alert success" role="status">✓ مانده‌ها ذخیره شد.</div>
+    }
+    <ClosedNote Text="@($"{ClosedMonths.First} بسته است و این مانده‌ها تغییر نمی‌کند. برای تغییر، اول ماه‌ها را تا {ClosedMonths.First} بازگشایی کنید.")" />
+    <p>@AtTheStart</p>
+
+    <section class="card unit-balance">
+        <dl class="facts">
+            <div>
+                <dt>موجودی اول صندوق</dt>
+                <dd>@ExpenseText.Amount(storedFund)</dd>
+            </div>
+        </dl>
+    </section>
+
+    @foreach (var unit in units)
+    {
+        <section class="card unit-balance">
+            <h2>@UnitText.Name(unit.Number)</h2>
+            @if (unit.Accounts.Count == 0)
+            {
+                <p>مالک ثبت نشده است.</p>
+            }
+            else
+            {
+                <dl class="facts">
+                    @foreach (var account in unit.Accounts)
+                    {
+                        <div>
+                            <dt>@ExpenseText.Kind(account.Kind) · <bdi>@account.Name</bdi> (@account.Role)</dt>
+                            <BalanceCell Amount="@stored.GetValueOrDefault(account.Holding)" />
+                        </div>
+                    }
+                </dl>
+            }
+        </section>
+    }
+}
 else
 {
-    @if (changed)
+    @if (closed)
+    {
+        <PageError What="@($"مانده‌ها ذخیره نشد. {ClosedMonths.First} بسته است.")"
+                   Then="@($"اول ماه‌ها را تا {ClosedMonths.First} در «{MonthText.Title}» بازگشایی کنید، سپس دوباره ذخیره کنید.")" />
+    }
+    else if (changed)
     {
         <div class="alert error" role="alert" tabindex="-1" autofocus>اطلاعات واحدها عوض شده است. صفحه را دوباره باز کنید.</div>
     }
@@ -28,7 +75,7 @@ else
     }
 
     <div class="alert info">
-        <p>مانده هر واحد در پایان آبان ۱۴۰۵، به نام کسی که آن روز حساب را داشته است.</p>
+        <p>@AtTheStart</p>
         <p>«بدهکار» یعنی واحد بدهی دارد (مانده منفی). «بستانکار» یعنی واحد طلب دارد. مبلغ را بدون علامت منفی بنویسید.</p>
     </div>
 
@@ -96,6 +143,7 @@ else
 }
 
 @code {
+    private const string AtTheStart = "مانده هر واحد در پایان آبان ۱۴۰۵، به نام کسی که آن روز حساب را داشته است.";
     private const string Settled = "settled";
     private const string Owes = "owes";
     private const string Credit = "credit";
@@ -106,6 +154,11 @@ else
     private IReadOnlyList<UnitAccounts>? units;
     private string stamp = "";
     private bool changed;
+    private bool sent;
+    // Whether the first month is closed, so that nothing here changes.
+    private bool closed;
+    private long storedFund;
+    private Dictionary<int, long> stored = [];
     private string? fundError;
     private readonly Dictionary<int, AccountError> errors = [];
     // What the fields show, by holding.
@@ -128,11 +181,11 @@ else
 
     protected override void OnInitialized()
     {
-        var sent = Input is not null;
+        sent = Input is not null;
         Input ??= new();
         try
         {
-            Read(sent);
+            Read();
         }
         catch (DbException exception)
         {
@@ -141,14 +194,15 @@ else
         }
     }
 
-    private void Read(bool sent)
+    private void Read()
     {
+        closed = Database.ClosedMonths().Any;
         var all = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
         var people = Database.People.ToDictionary(person => person.Id, person => person.Name);
         var holdings = Database.Holdings
             .Where(holding => holding.From == Holding.BooksStart || holding.Until == null)
             .ToList();
-        var stored = Database.OpeningBalances.ToDictionary(balance => balance.HoldingId, balance => balance.Amount);
+        stored = Database.OpeningBalances.AsNoTracking().ToDictionary(balance => balance.HoldingId, balance => balance.Amount);
 
         units = [.. all.Select(unit => new UnitAccounts(unit.Id, unit.Number,
             [.. holdings.Where(holding => holding.UnitId == unit.Id && holding.From == Holding.BooksStart)
@@ -156,8 +210,8 @@ else
                 .Select(holding => Describe(holding, holdings, people))]))];
         stamp = string.Join(';', Accounts.Select(account => $"{account.Holding}:{account.Person}"));
 
-        var fund = Database.OpeningFund();
-        Input!.Fund ??= sent || fund == 0 ? "" : Rials.Format(fund);
+        storedFund = Database.OpeningFund();
+        Input!.Fund ??= sent || storedFund == 0 ? "" : Rials.Format(storedFund);
         foreach (var account in Accounts)
         {
             var id = account.Holding;
@@ -196,8 +250,8 @@ else
 
         await using var transaction = await Database.Database.BeginTransactionAsync();
         // Read again, so that nothing changes between the check and the save.
-        Read(sent: true);
-        if ((Input!.Stamp ?? "") != stamp)
+        Read();
+        if ((Input!.Stamp ?? "") != stamp && !closed)
         {
             changed = true;
             return;
@@ -229,15 +283,32 @@ else
             amounts[account.Holding] = status == Owes ? -amount : amount;
         }
 
+        if (closed)
+        {
+            // What is typed was saved before the month was closed: this form was sent again.
+            if (Input.Stamp == stamp && fundError is null && errors.Count == 0 && fund == storedFund
+                && Database.Value(BuildingSettings.OpeningFundKey) is not null
+                && amounts.All(typed => typed.Value == stored.GetValueOrDefault(typed.Key)))
+            {
+                Navigation.NavigateTo($"{OpeningBalanceText.Address}?saved=true");
+                return;
+            }
+
+            // The fields matter only once the month is open again.
+            fundError = null;
+            errors.Clear();
+            return;
+        }
+
         if (fundError is not null || errors.Count > 0)
         {
             return;
         }
 
-        var stored = Database.OpeningBalances.ToDictionary(balance => balance.HoldingId);
+        var rows = Database.OpeningBalances.ToDictionary(balance => balance.HoldingId);
         foreach (var (holding, amount) in amounts)
         {
-            var balance = stored.GetValueOrDefault(holding);
+            var balance = rows.GetValueOrDefault(holding);
             if (amount == 0)
             {
                 if (balance is not null)

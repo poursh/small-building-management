@@ -1,0 +1,10 @@
+@* Says that a month is closed, with the way to the months: docs/design/issue-77/notes.md. *@
+<div class="alert info linked">
+    <p>@Text</p>
+    <a href="@MonthText.List">@MonthText.GoTo</a>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = "";
+}

@@ -58,6 +58,10 @@ public class AccessTests
         ["/manager/settings"] = (Refused, Ok, Ok),
         ["/manager/settings/categories"] = (Refused, Ok, Ok),
         ["/manager/settings/categories/{Id:int}"] = (Refused, Ok, Ok),
+        ["/manager/settings/months"] = (Refused, Ok, Ok),
+        ["/manager/settings/months/{Month}/close"] = (Refused, Ok, Ok),
+        // No month is closed; MonthPagesTests has the page with one.
+        ["/manager/settings/months/{Month}/reopen"] = (Refused, HttpStatusCode.Redirect, HttpStatusCode.Redirect),
         ["/manager/settings/opening-balances"] = (Refused, Ok, Ok),
         ["/manager/settings/payment-instructions"] = (Refused, Ok, Ok),
         ["/manager/settings/backup"] = (Refused, Ok, Ok),
@@ -252,6 +256,7 @@ public class AccessTests
     // something to show.
     private static string Asked(string pattern) => pattern
         .Replace("{Id:int}", pattern.EndsWith("/owner") ? "2" : "1")
+        .Replace("{Month}", "1405-09")
         .Replace("{PersonId}", Sample);
 
     private const string Sample = "sample-person";

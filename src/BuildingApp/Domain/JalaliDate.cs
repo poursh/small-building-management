@@ -38,10 +38,12 @@ public sealed partial record JalaliDate
     /// <summary>The date it is now in Iran, whatever time zone the server runs in.</summary>
     public static JalaliDate Today(TimeProvider clock)
     {
-        var iran = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran");
-        var now = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), iran);
-        return FromDateOnly(DateOnly.FromDateTime(now.DateTime));
+        return FromDateOnly(DateOnly.FromDateTime(InIran(clock.GetUtcNow())));
     }
+
+    /// <summary>What the clocks in Iran show at a moment.</summary>
+    public static DateTime InIran(DateTimeOffset moment) =>
+        TimeZoneInfo.ConvertTime(moment, TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran")).DateTime;
 
     /// <summary>Reads a typed date such as 1405/10/06, in Persian, Arabic or Latin digits.</summary>
     public static bool TryParse(string? text, out JalaliDate? date)

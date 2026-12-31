@@ -102,11 +102,7 @@ public partial class ResidentRegistry(
         await database.SaveChangesAsync();
     }
 
-    /// <summary>
-    /// Hands the monthly account to a new tenant, or with no tenant back to the owner, from the
-    /// handover date. Also records the tenant of a unit that has none. Call it in a transaction.
-    /// </summary>
-    public async Task ChangeTenantAsync(Unit unit, string? tenant, DateOnly date)
+    private async Task ApplyTenantChangeAsync(Unit unit, string? tenant, DateOnly date)
     {
         var person = tenant ?? Current(unit.Id, AccountKind.Project).PersonId;
         var monthly = Current(unit.Id, AccountKind.Monthly);
@@ -119,11 +115,7 @@ public partial class ResidentRegistry(
         await HandOverAsync([monthly], person, date);
     }
 
-    /// <summary>
-    /// Hands the project account to a new owner from the handover date, and the monthly account
-    /// too when the old owner holds it. Call it in a transaction.
-    /// </summary>
-    public async Task ChangeOwnerAsync(Unit unit, string owner, DateOnly date)
+    private async Task ApplyOwnerChangeAsync(Unit unit, string owner, DateOnly date)
     {
         var project = Current(unit.Id, AccountKind.Project);
         var monthly = Current(unit.Id, AccountKind.Monthly);

@@ -1,0 +1,28 @@
+@* The fund. The interface has no minus sign: below zero it is named a deficit. *@
+<section class="card fund">
+    <p class="label">@Label</p>
+    <p class="total"><span class="whole">@balance.Amount ریال</span></p>
+    @if (balance.Status == BalanceStatus.Owes)
+    {
+        <p class="deficit">کسری</p>
+    }
+    @if (Note is not null)
+    {
+        <p class="field-help">@Note</p>
+    }
+</section>
+
+@code {
+    private BalanceText balance = null!;
+
+    [Parameter, EditorRequired]
+    public long Fund { get; set; }
+
+    [Parameter]
+    public string Label { get; set; } = "موجودی صندوق ساختمان";
+
+    [Parameter]
+    public string? Note { get; set; }
+
+    protected override void OnParametersSet() => balance = Rials.Balance(Fund);
+}

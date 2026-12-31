@@ -18,7 +18,18 @@ else if (expense is not null)
     <PageHeader Title="جزئیات هزینه" Back="@ExpenseText.ListOf(date.YearMonth)" />
 
     var cancelled = expense.CancelledOn is not null;
+    var month = date.YearMonth;
+    var locked = closed.Has(expense.Date);
 
+    @if (Done == "cancel-closed" && locked && !cancelled)
+    {
+        <PageError What="@($"هزینه لغو نشد. {month} بسته است.")" Then="برای لغو، اول ماه را بازگشایی کنید." />
+    }
+    @if (Done == "bill-closed" && locked && !cancelled && expense.Bill is not null)
+    {
+        <PageError What="@($"قبض جایگزین نشد. {month} بسته است و قبض قبلی تغییر نکرده است.")"
+                   Then="برای جایگزینی، اول ماه را بازگشایی کنید." />
+    }
     @if (billError is not null)
     {
         <div class="alert error" role="alert" tabindex="-1" autofocus>قبض بارگذاری نشد.</div>
@@ -115,7 +126,12 @@ else if (expense is not null)
             {
                 <p>قبضی بارگذاری نشده است.</p>
             }
-            @if (!cancelled || Upload is not null)
+            @* The bill of a closed month stays. A form for another one, sent from before, is told so. *@
+            @if (locked && !cancelled && expense.Bill is not null && Upload is null)
+            {
+                <p class="field-help">@month بسته است؛ قبض جایگزین نمی‌شود.</p>
+            }
+            else if (!cancelled || Upload is not null)
             {
                 @if (expense.Bill is not null)
                 {
@@ -125,7 +141,7 @@ else if (expense is not null)
                     <AntiforgeryToken />
                     <input type="hidden" name="Input.Upload" value="true" />
                     <BillField Label="فایل قبض" Choose="@(expense.Bill is null ? BillText.Choose : "انتخاب فایل جدید")"
-                               Help="@($"{BillText.Types} {(expense.Bill is null ? audience : "قبض قبلی پاک می‌شود.")}")"
+                               Help="@($"{BillText.Types} {(expense.Bill is null ? audience : "قبض قبلی پاک می‌شود.")}{(locked ? $" {month} بسته است؛ پس از بارگذاری، قبض جایگزین نمی‌شود." : "")}")"
                                Error="@billError" />
                     @if (billError is not null && expense.Bill is not null)
                     {
@@ -157,12 +173,16 @@ else if (expense is not null)
             <button type="submit" class="button @(expense.Paid ? "secondary" : "primary")">@(expense.Paid ? "برگرداندن به «پرداخت‌نشده»" : "ثبت به‌عنوان پرداخت‌شده")</button>
         </form>
     }
-    @if (!cancelled)
+    @if (!cancelled && !locked)
     {
         <div class="button-row">
             <a class="button secondary" href="@ExpenseText.List/@Id/correct">اصلاح</a>
             <a class="button danger" href="@ExpenseText.List/@Id/cancel">لغو هزینه</a>
         </div>
+    }
+    else if (!cancelled)
+    {
+        <ClosedNote Text="@($"{month} بسته است. این هزینه اصلاح یا لغو نمی‌شود. برای تغییر، اول ماه را بازگشایی کنید.")" />
     }
 
     <section class="card shares" aria-labelledby="shares">
@@ -196,6 +216,8 @@ else if (expense is not null)
     private bool loadFailed;
     // The id of the expense that corrects this one.
     private int? replacement;
+    private DateOnly replacementDate;
+    private ClosedMonths closed = null!;
     private string? success;
     private string? billError;
 
@@ -254,6 +276,7 @@ else if (expense is not null)
     // What the warning says of a form that was sent again: docs/design/issue-49/notes.md.
     private IReadOnlyList<string> ResentLines(ExpenseEntry stored)
     {
+        var locked = closed.Has(stored.Date);
         List<string> lines =
         [
             stored.ReplacesId is null
@@ -264,14 +287,18 @@ else if (expense is not null)
         {
             if (Done == Resent.WithFile)
             {
-                lines.Add("فایل قبضی که این بار انتخاب کردید ذخیره نشد. برای گذاشتن آن، از بخش «قبض» در پایین استفاده کنید.");
+                lines.Add("فایل قبضی که این بار انتخاب کردید ذخیره نشد."
+                    + (locked && stored.Bill is not null ? "" : " برای گذاشتن آن، از بخش «قبض» در پایین استفاده کنید."));
             }
 
-            lines.Add("مشخصات زیر همان است که ذخیره شده. برای تغییر آن «اصلاح» و برای لغو آن «لغو هزینه» را بزنید.");
+            lines.Add("مشخصات زیر همان است که ذخیره شده. " + (locked
+                ? $"{MonthText.Of(stored.Date)} بسته است؛ برای تغییر، اول ماه را بازگشایی کنید."
+                : "برای تغییر آن «اصلاح» و برای لغو آن «لغو هزینه» را بزنید."));
         }
         else if (replacement is not null)
         {
-            lines.Add("این هزینه بعداً اصلاح شده است. برای تغییر، «دیدن هزینه جایگزین» را بزنید و همان را اصلاح کنید.");
+            lines.Add("این هزینه بعداً اصلاح شده است. برای تغییر، «دیدن هزینه جایگزین» را بزنید"
+                + (closed.Has(replacementDate) ? "." : " و همان را اصلاح کنید."));
         }
 
         if (stored.ReplacesId is null)
@@ -291,7 +318,14 @@ else if (expense is not null)
             return;
         }
 
-        if (BillFiles.Chosen(HttpContext.Request) is not { } file)
+        var sent = BillFiles.Chosen(HttpContext.Request);
+        if (await LockedAsync(expense, sent) is { } answer)
+        {
+            Navigation.NavigateTo($"{detail}?done={answer}");
+            return;
+        }
+
+        if (sent is not { } file)
         {
             billError = BillFiles.NothingChosen;
             return;
@@ -305,14 +339,15 @@ else if (expense is not null)
         }
 
         string? before = null;
-        var cancelled = false;
+        string? refused = null;
         await Bills.KeepIfSavedAsync(bill.Name, async () =>
         {
             // Holds the write lock from here, so that two uploads cannot both keep their file.
             await using var transaction = await Database.Database.BeginTransactionAsync();
             var stored = await Database.Expenses.SingleAsync(e => e.Id == Id);
-            cancelled = stored.CancelledOn is not null;
-            if (!cancelled)
+            closed = Database.ClosedMonths();
+            refused = stored.CancelledOn is not null ? "already" : await LockedAsync(stored, file);
+            if (refused is null)
             {
                 before = stored.Bill;
                 stored.Bill = bill.Name;
@@ -322,9 +357,16 @@ else if (expense is not null)
         });
 
         // The replaced file, or the new one when it came too late.
-        await Bills.DeleteUnusedAsync(Database, cancelled ? bill.Name : before);
-        Navigation.NavigateTo($"{detail}?done={(cancelled ? "already" : "bill")}");
+        await Bills.DeleteUnusedAsync(Database, refused is null ? before : bill.Name);
+        Navigation.NavigateTo($"{detail}?done={refused ?? "bill"}");
     }
+
+    // The bill of a closed month is not replaced. Answers what the page is told then; the same file sent
+    // again is the one that was saved.
+    private async Task<string?> LockedAsync(ExpenseEntry stored, IFormFile? file) =>
+        stored.Bill is null || !closed.Has(stored.Date) ? null
+        : file is not null && await Bills.IsSameAsync(stored.Bill, file) ? "bill"
+        : "bill-closed";
 
     private async Task MarkAsync()
     {
@@ -340,8 +382,12 @@ else if (expense is not null)
     private void Read(ExpenseEntry stored)
     {
         category = Database.ExpenseCategories.Find(stored.CategoryId)!.Name;
-        replacement = Database.Expenses.Where(e => e.ReplacesId == stored.Id).Select(e => (int?)e.Id)
-            .SingleOrDefault();
+        closed = Database.ClosedMonths();
+        if (Database.Expenses.AsNoTracking().SingleOrDefault(e => e.ReplacesId == stored.Id) is { } next)
+        {
+            (replacement, replacementDate) = (next.Id, next.Date);
+        }
+
         var people = Database.People.ToDictionary(person => person.Id, person => person.Name);
         var holdings = Database.Holdings.AsNoTracking().ToLookup(holding => holding.UnitId);
         var charged = stored.Shares.ToDictionary(share => share.UnitId, share => share.Amount);

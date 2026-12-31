@@ -111,4 +111,8 @@ public sealed record ExpenseErrors(string? Category, string? Unit, string? Amoun
     public static readonly ExpenseErrors None = new(null, null, null, null);
 
     public bool Any => this != None;
+
+    /// <summary>With a day in a closed month as an error too, unless the date is wrong by itself.</summary>
+    public ExpenseErrors In(ClosedMonths closed, DateOnly day) =>
+        Date is null ? this with { Date = MonthText.DateError(closed, day) } : this;
 }

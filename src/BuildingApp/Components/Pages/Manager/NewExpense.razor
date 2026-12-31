@@ -35,8 +35,9 @@ else
         <input type="hidden" name="Input.Token" value="@token" />
 
         <ExpenseFields Input="Input!" Errors="errors" Categories="categories" Units="units" Owned="owned"
+                       Closed="closed"
                        FocusFirst="@(!errors.Any && billError is null)"
-                       StartDate="@(previous is null ? JalaliDate.Today(Clock).ToString() : HandoverDate.Show(previous.Date))" />
+                       StartDate="@(previous is null || closed.Has(previous.Date) ? JalaliDate.Today(Clock).ToString() : HandoverDate.Show(previous.Date))" />
         <BillField Error="@billError" Again="chosen" />
         <BillUploading />
 
@@ -49,6 +50,7 @@ else
     private IReadOnlyList<Unit> units = [];
     private IReadOnlyList<ExpenseCategory> categories = [];
     private HashSet<int> owned = [];
+    private ClosedMonths closed = null!;
     private string token = "";
     // The expense just saved with "save and next".
     private ExpenseEntry? previous;
@@ -76,6 +78,7 @@ else
         token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
         units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
         categories = Database.ExpenseCategories.OrderBy(category => category.Id).ToList();
+        closed = Database.ClosedMonths();
         owned = [.. Database.Holdings.Where(holding => holding.Until == null).Select(holding => holding.UnitId)];
 
         if (!sent && int.TryParse(Saved, out var id))
@@ -113,7 +116,8 @@ else
             return;
         }
 
-        errors = values.Errors;
+        closed = Database.ClosedMonths();
+        errors = values.Errors.In(closed, values.Date);
         chosen = file is not null;
         billError = file is null ? null : await BillFiles.RefusalAsync(file);
         if (errors.Any || billError is not null)

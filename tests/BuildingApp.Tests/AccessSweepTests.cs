@@ -283,7 +283,8 @@ public class AccessSweepTests
             };
             var address = pattern == "/manager/settings/backup/{id}"
                 ? Backup
-                : Regex.Replace(pattern, @"\{[Ii]d(:int)?\}", $"{id}").Replace("{PersonId}", person);
+                : Regex.Replace(pattern, @"\{[Ii]d(:int)?\}", $"{id}").Replace("{PersonId}", person)
+                    .Replace("{Month}", "1405-09");
             // A pattern with a part this test cannot fill would be walked as a wrong address.
             Assert.DoesNotContain("{", address);
             return (pattern, address);

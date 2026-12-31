@@ -31,7 +31,7 @@
 </fieldset>
 
 <TextField Id="date" Name="Input.Date" Label="تاریخ" Direction="ltr" InputMode="numeric"
-           Value="@Input.Date" Help="سال/ماه/روز" Error="@Errors.Date" />
+           Value="@Input.Date" Help="@MonthText.DateHelp(Closed, "سال/ماه/روز")" Error="@Errors.Date" />
 
 <noscript>
     <button type="submit" name="Input.Show" value="true" class="button secondary">نمایش پرداخت‌کننده</button>
@@ -100,6 +100,9 @@
 
     [Parameter, EditorRequired]
     public PayerList Payers { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public ClosedMonths Closed { get; set; } = null!;
 
     [Parameter]
     public bool FocusFirst { get; set; }

@@ -14,8 +14,7 @@ namespace BuildingApp.Residents;
 /// </remarks>
 public partial class ResidentRegistry
 {
-    /// <param name="person">The right tenant; null when the recorded one is right.</param>
-    public async Task CorrectTenantAsync(Unit unit, string? person, DateOnly date)
+    private async Task ApplyTenantCorrectionAsync(Unit unit, string? person, DateOnly date)
     {
         var history = Tracked(unit.Id);
         var change = history.LastTenantChange() ?? throw new InvalidOperationException("No tenant change to correct.");
@@ -79,8 +78,7 @@ public partial class ResidentRegistry
         }
     }
 
-    /// <summary>Removes the last change of tenant, as if it had never happened.</summary>
-    public async Task UndoTenantAsync(Unit unit)
+    private async Task ApplyTenantUndoAsync(Unit unit)
     {
         var history = Tracked(unit.Id);
         var change = history.LastTenantChange() ?? throw new InvalidOperationException("No tenant change to undo.");
@@ -110,8 +108,7 @@ public partial class ResidentRegistry
         }
     }
 
-    /// <param name="person">The right owner; null when the recorded one is right.</param>
-    public async Task CorrectOwnerAsync(Unit unit, string? person, DateOnly date)
+    private async Task ApplyOwnerCorrectionAsync(Unit unit, string? person, DateOnly date)
     {
         var history = Tracked(unit.Id);
         var change = history.LastOwnerChange();
@@ -159,8 +156,7 @@ public partial class ResidentRegistry
         await GiveToOwnersAsync(unit.Id, from, until);
     }
 
-    /// <summary>Removes the last change of owner, as if it had never happened.</summary>
-    public async Task UndoOwnerAsync(Unit unit)
+    private async Task ApplyOwnerUndoAsync(Unit unit)
     {
         var history = Tracked(unit.Id);
         var change = history.LastOwnerChange();

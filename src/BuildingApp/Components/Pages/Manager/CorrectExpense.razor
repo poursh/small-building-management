@@ -10,7 +10,12 @@
 {
     <PageHeader Title="اصلاح هزینه" Back="@Detail(Id)" />
 
-    @if (unchanged)
+    @if (refused)
+    {
+        <PageError What="@($"اصلاح ذخیره نشد. این هزینه در {MonthText.Of(expense.Date)} است و این ماه بسته است.")"
+                   Then="@($"اول ماه را در «{MonthText.Title}» بازگشایی کنید، سپس دوباره ذخیره کنید.")" />
+    }
+    else if (unchanged)
     {
         <div class="alert error" role="alert" tabindex="-1" autofocus>چیزی تغییر نکرده است.</div>
     }
@@ -29,7 +34,8 @@
         <AntiforgeryToken />
         <input type="hidden" name="Input.Token" value="@token" />
 
-        <ExpenseFields Input="Input!" Errors="errors" Categories="categories" Units="units" Owned="owned" />
+        <ExpenseFields Input="Input!" Errors="errors" Categories="categories" Units="units" Owned="owned"
+                       Closed="closed" />
         <BillField Error="@billError" Again="chosen" />
         @if (expense.Bill is not null)
         {
@@ -53,6 +59,9 @@
     private string token = "";
     private ExpenseErrors errors = ExpenseErrors.None;
     private bool unchanged;
+    private ClosedMonths closed = null!;
+    // The month of the entry was closed after the form was opened.
+    private bool refused;
     private string? billError;
     // A file was chosen on a form that was not saved.
     private bool chosen;
@@ -86,6 +95,12 @@
         if (Input is null && expense.CancelledOn is not null)
         {
             Navigation.NavigateTo($"{Detail(Id)}?done=already");
+        }
+
+        closed = Database.ClosedMonths();
+        if (Input is null && expense.CancelledOn is null && closed.Has(expense.Date))
+        {
+            Navigation.NavigateTo(Detail(Id));
         }
 
         Input ??= ExpenseInput.Of(expense);
@@ -128,8 +143,15 @@
             return;
         }
 
-        errors = values.Errors;
         chosen = file is not null;
+        closed = Database.ClosedMonths();
+        refused = closed.Has(old.Date);
+        if (refused)
+        {
+            return;
+        }
+
+        errors = values.Errors.In(closed, values.Date);
         billError = file is null ? null : await BillFiles.RefusalAsync(file);
         if (errors.Any || billError is not null)
         {

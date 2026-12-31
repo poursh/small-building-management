@@ -87,7 +87,7 @@ else if (unit is not null && holder is not null)
 
             <TextField Id="date" Name="Input.Date" Label="@DateLabel" Direction="ltr" InputMode="numeric"
                        Value="@(Input!.Date ?? JalaliDate.Today(Clock).ToString())"
-                       Help="@(ownerChange ? "مانده مالک پیشین نزد او می‌ماند." : "از این تاریخ، هزینه‌ها به نام نفر تازه است.")"
+                       Help="@MonthText.DateHelp(closed, ownerChange ? "مانده مالک پیشین نزد او می‌ماند." : "از این تاریخ، هزینه‌ها به نام نفر تازه است.")"
                        Error="@dateError" />
 
             @if (!ownerChange)
@@ -126,6 +126,7 @@ else if (unit is not null && holder is not null)
     private string? stamp;
     private PersonErrors errors = new();
     private string? dateError;
+    private ClosedMonths closed = null!;
 
     [Parameter]
     public int Id { get; set; }
@@ -150,6 +151,7 @@ else if (unit is not null && holder is not null)
             return;
         }
 
+        closed = Database.ClosedMonths();
         var residents = Database.ResidentsOf(Id);
         holder = ownerChange ? residents.Owner : residents.Tenant;
         if (unit is null || holder is null)
@@ -190,7 +192,8 @@ else if (unit is not null && holder is not null)
             return;
         }
 
-        dateError = HandoverDate.Read(Input.Date, Clock, out day) ?? TakenError();
+        closed = Database.ClosedMonths();
+        dateError = HandoverDate.Read(Input.Date, Clock, out day) ?? MonthText.DateError(closed, day) ?? TakenError();
         var password = saving ? Confirmations.Unprotect(Input.Secret) : Input.Password;
         if (!Input.NoNew)
         {
@@ -215,25 +218,44 @@ else if (unit is not null && holder is not null)
 
         if (!saving)
         {
-            confirming = true;
             secret = Input.NoNew ? null : Confirmations.Protect(candidate!.Password);
             var residents = Database.ResidentsOf(Id);
             ownerName = residents.Owner!.Name;
             var accounts = Accounts().ToList();
             var receiver = "";
-            moves = await Database.MovesOfAsync(Id, tenantChange: !ownerChange,
-                async () => receiver = await ApplyAsync(),
-                look: () =>
-                {
-                    var ledger = new UnitLedger(Database, Id);
-                    var name = Input.NoNew ? ownerName : candidate!.Name;
-                    after = [.. accounts.Select(kind => new BalancesAfter(
-                        kind, holder!.Name, ledger.Balance(holder.Id, kind), name, ledger.Balance(receiver, kind)))];
-                });
+            try
+            {
+                moves = await Database.MovesOfAsync(Id, tenantChange: !ownerChange,
+                    async () => receiver = await ApplyAsync(),
+                    look: () =>
+                    {
+                        var ledger = new UnitLedger(Database, Id);
+                        var name = Input.NoNew ? ownerName : candidate!.Name;
+                        after = [.. accounts.Select(kind => new BalancesAfter(
+                            kind, holder!.Name, ledger.Balance(holder.Id, kind), name, ledger.Balance(receiver, kind)))];
+                    });
+                confirming = true;
+            }
+            catch (ClosedMonthException refused)
+            {
+                dateError = MonthText.DateError(closed, day, refused.Day);
+            }
+
             return;
         }
 
-        await ApplyAsync();
+        try
+        {
+            await ApplyAsync();
+        }
+        catch (ClosedMonthException refused)
+        {
+            await transaction.RollbackAsync();
+            Database.ChangeTracker.Clear();
+            dateError = MonthText.DateError(closed, day, refused.Day);
+            return;
+        }
+
         Confirmations.Saved(Input.Confirmation);
         await transaction.CommitAsync();
         Navigation.NavigateTo($"/manager/units/{Id}{Saved}");

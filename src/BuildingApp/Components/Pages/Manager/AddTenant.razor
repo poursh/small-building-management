@@ -75,7 +75,7 @@ else if (unit is not null)
             </div>
             <TextField Id="date" Name="Input.Date" Label="تاریخ تحویل" Direction="ltr" InputMode="numeric"
                        Value="@(Input!.Date ?? JalaliDate.Today(Clock).ToString())"
-                       Help="@($"روزی که واحد تحویل مستأجر شد. اگر از آغاز ثبت‌ها در واحد است، {HandoverDate.Show(Holding.BooksStart)} بنویسید.")"
+                       Help="@(closed.Any ? MonthText.DateHelp(closed, "روزی که واحد تحویل مستأجر شد.") : $"روزی که واحد تحویل مستأجر شد. اگر از آغاز ثبت‌ها در واحد است، {HandoverDate.Show(Holding.BooksStart)} بنویسید.")"
                        Error="@dateError" />
             @if (blocked is not null)
             {
@@ -109,6 +109,7 @@ else if (unit is not null)
     private bool balanceRefused;
     private PaymentBlockedException? blocked;
     private BalancesAfter? after;
+    private ClosedMonths closed = null!;
 
     [Parameter]
     public int Id { get; set; }
@@ -128,6 +129,7 @@ else if (unit is not null)
             return;
         }
 
+        closed = Database.ClosedMonths();
         var residents = Database.ResidentsOf(Id);
         owner = residents.Owner;
         if (unit is null || owner is null || residents.Tenant is not null)
@@ -157,7 +159,8 @@ else if (unit is not null)
             return;
         }
 
-        dateError = HandoverDate.Read(Input.Date, Clock, out day) ?? TakenError() ?? BalanceError();
+        closed = Database.ClosedMonths();
+        dateError = HandoverDate.Read(Input.Date, Clock, out day) ?? MonthText.DateError(closed, day) ?? TakenError() ?? BalanceError();
         candidate = await Registry.CheckAsync(
             Input.Name, Input.Phone, saving ? Confirmations.Unprotect(Input.Secret) : Input.Password);
         errors = candidate.Errors;
@@ -191,6 +194,10 @@ else if (unit is not null)
             {
                 Refuse(refused);
             }
+            catch (ClosedMonthException refused)
+            {
+                dateError = MonthText.DateError(closed, day, refused.Day);
+            }
 
             return;
         }
@@ -204,6 +211,13 @@ else if (unit is not null)
             await transaction.RollbackAsync();
             Database.ChangeTracker.Clear();
             Refuse(refused);
+            return;
+        }
+        catch (ClosedMonthException refused)
+        {
+            await transaction.RollbackAsync();
+            Database.ChangeTracker.Clear();
+            dateError = MonthText.DateError(closed, day, refused.Day);
             return;
         }
 

@@ -33,6 +33,11 @@ else
         <button type="submit" class="button secondary">نمایش این ماه</button>
     </form>
 
+    @if (closed)
+    {
+        <ClosedNote Text="@($"{shown} بسته است. پرداخت‌های این ماه اصلاح یا لغو نمی‌شود.")" />
+    }
+
     @if (rows.Count == 0)
     {
         <div class="empty-state">
@@ -86,6 +91,8 @@ else
     private PaymentLine? saved;
     private IReadOnlyList<JalaliMonth> months = [];
     private JalaliMonth? shown;
+    // Whether the month shown is closed.
+    private bool closed;
 
     [SupplyParameterFromQuery]
     private string? Month { get; set; }
@@ -108,6 +115,7 @@ else
 
             var first = shown.FirstDay.ToDateOnly();
             var last = shown.LastDay.ToDateOnly();
+            closed = Database.ClosedMonths().Has(last);
             rows = Database.Named(Database.Payments.AsNoTracking()
                 .Where(payment => payment.Date >= first && payment.Date <= last)
                 .OrderByDescending(payment => payment.Date).ThenByDescending(payment => payment.Id)

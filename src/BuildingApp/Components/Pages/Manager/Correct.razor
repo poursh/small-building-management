@@ -118,7 +118,13 @@ else if (unit is not null && change is not null)
     }
     else
     {
-        @if (undoBlocked is not null)
+        @if (lockedDay is { } locked)
+        {
+            <PageError What="@(lockedUndo ? "برگرداندن ممکن نیست." : "اصلاح ممکن نیست.")"
+                       Then="@($"ثبت فعلی از {HandoverDate.Show(change.Date)} است و {MonthText.Of(locked)} بسته است. اول ماه را بازگشایی کنید، سپس دوباره {(lockedUndo ? "برگردانید" : "اصلاح کنید")}.")" />
+            <a class="button secondary" href="@MonthText.List">@MonthText.GoTo</a>
+        }
+        else if (undoBlocked is not null)
         {
             <div class="alert error" role="alert" tabindex="-1" autofocus>
                 <p>برگرداندن ممکن نیست.</p>
@@ -186,7 +192,8 @@ else if (unit is not null && change is not null)
             {
                 <TextField Id="date" Name="Input.Date" Direction="ltr" InputMode="numeric"
                            Label="@(change.Departure ? "تاریخ تحویل درست" : ownerSide ? "تاریخ انتقال" : "تاریخ تحویل")"
-                           Value="@(Input!.Date ?? HandoverDate.Show(change.Date))" Error="@dateError" />
+                           Value="@(Input!.Date ?? HandoverDate.Show(change.Date))"
+                           Help="@MonthText.DateHelp(closed)" Error="@dateError" />
                 @if (blocked is not null)
                 {
                     <PaymentBlockedLink Blocked="blocked" />
@@ -237,6 +244,10 @@ else if (unit is not null && change is not null)
     private PaymentBlockedException? blocked;
     private PaymentBlockedException? undoBlocked;
     private string? blockedName;
+    private ClosedMonths closed = null!;
+    // The first closed day that the correction, or the undo, would change.
+    private DateOnly? lockedDay;
+    private bool lockedUndo;
     private bool losesAccess;
     private string? returning;
     private string? monthlyReturnsTo;
@@ -265,6 +276,7 @@ else if (unit is not null && change is not null)
 
     protected override void OnInitialized()
     {
+        var asked = Input is null && Undo is null;
         var sent = Undo?.Step is not null ? Undo : Input;
         Input ??= new();
         Undo ??= new();
@@ -287,6 +299,13 @@ else if (unit is not null && change is not null)
             unit = null;
             Navigation.NotFound();
             return;
+        }
+
+        closed = Database.ClosedMonths();
+        // A sent form is answered where it is saved, with what was typed.
+        if (asked && closed.Has(change.Date))
+        {
+            Navigation.NavigateTo($"/manager/units/{Id}");
         }
 
         var person = change.Holding.PersonId;
@@ -318,10 +337,18 @@ else if (unit is not null && change is not null)
             return;
         }
 
+        closed = Database.ClosedMonths();
         day = change.Date;
+        var wrongDate = Dated ? HandoverDate.Read(Input.Date, Clock, out day) : null;
+        if (closed.Has(change.Date))
+        {
+            lockedDay = wrongDate is null && day < change.Date ? day : change.Date;
+            return;
+        }
+
         if (Dated)
         {
-            dateError = HandoverDate.Read(Input.Date, Clock, out day)
+            dateError = wrongDate ?? MonthText.DateError(closed, day)
                 ?? (day < change.Earliest ? $"تاریخ باید {HandoverDate.Show(change.Earliest)} یا پس از آن باشد." : null)
                 ?? BalanceError();
         }
@@ -384,6 +411,10 @@ else if (unit is not null && change is not null)
             {
                 Refuse(refused);
             }
+            catch (ClosedMonthException refused)
+            {
+                lockedDay = refused.Day;
+            }
 
             return;
         }
@@ -397,6 +428,13 @@ else if (unit is not null && change is not null)
             await transaction.RollbackAsync();
             Database.ChangeTracker.Clear();
             Refuse(refused);
+            return;
+        }
+        catch (ClosedMonthException refused)
+        {
+            await transaction.RollbackAsync();
+            Database.ChangeTracker.Clear();
+            lockedDay = refused.Day;
             return;
         }
 
@@ -433,6 +471,14 @@ else if (unit is not null && change is not null)
             return;
         }
 
+        closed = Database.ClosedMonths();
+        lockedUndo = true;
+        if (closed.Has(change.Date))
+        {
+            lockedDay = change.Date;
+            return;
+        }
+
         // The period an undo would remove must stay when it has an opening balance.
         undoRefused = !ownerSide && !change.Departure && Database.HasOpeningBalance(change.Holding);
         if (undoRefused)
@@ -458,6 +504,14 @@ else if (unit is not null && change is not null)
             confirmingUndo = false;
             undoBlocked = refused;
             blockedName = Database.PayerName(refused);
+            return;
+        }
+        catch (ClosedMonthException refused)
+        {
+            await transaction.RollbackAsync();
+            Database.ChangeTracker.Clear();
+            confirmingUndo = false;
+            lockedDay = refused.Day;
             return;
         }
 
