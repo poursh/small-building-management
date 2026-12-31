@@ -1,8 +1,8 @@
 # Monthly report for residents (issue #78)
 
-**Status: draft, not ready for approval. The texts and rules are complete. The boards are not drawn: Penpot stopped answering while the first one was being made. Nothing in these notes has been checked on a board yet.**
+**Status: waiting for approval.**
 
-- Penpot file: `version-1`. Page: `issue-78`. It exists and may hold one unfinished board, to be replaced.
+- Penpot file: `version-1`. Page: `issue-78`.
 - Boards are named `resident / <screen> / <state> / <width> / <light or dark>`. `320 200%` means 320 px at 200% text.
 - All names and amounts are invented.
 - Depends on closing a month: `docs/design/issue-77/notes.md`. Look: `docs/design/issue-73/notes.md`. Large text: `docs/design/issue-75/notes.md`.
@@ -35,7 +35,8 @@ One list row on Home, between the balance cards and `روش پرداخت`. It op
 | Closed again after a correction | as above | `به‌روز شد: ۱۴۰۵/۱۱/۱۵` (Updated) | `دیدن ‹` |
 | No closed month | no row | | |
 
-- The date is the day of the last closing, Iran time. "Closed again" means that the history of the month has more than one `بسته شد`. The 14 days count from that date, and day 14 still says `تازه`.
+- The date is the day of the last closing, Iran time, without the hour. In the code: the last line of `HistoryOf(month)`, which is never a reopening for a closed month. The 14 days count from that date, and day 14 still says `تازه`.
+- "Closed again" means that this history has more than one line that is not `Reopened`. This also happens to a month that was only reopened to reach an older one. Its start balance may then have changed, so `به‌روز شد` is right there too.
 - The word `تازه` is the notice. The app does not record who has read the report, so it does not go away after reading.
 - When the newest month is reopened, the row shows the month before it, or disappears.
 
@@ -79,7 +80,7 @@ The accounts are those that "My account" lists for this person and unit. The old
 | Start | `مانده در پایان {ماه پیش}` (Balance at the end of) | Azar 1405 only: `مانده اول دوره` | `۱٬۱۵۰٬۰۰۰ ریال بدهکار` |
 | Shares | `سهم شما از هزینه‌ها` (Your share of the expenses) | `۶ هزینه · به بدهی اضافه شد` (6 expenses, added to the debt) | `۲٬۲۱۰٬۰۰۰ ریال` |
 | Payments | `پرداخت‌های شما` (Your payments) | `۲ پرداخت · از بدهی کم شد`; one payment: its date in place of the number | `۲٬۵۰۰٬۰۰۰ ریال` |
-| End, after a line, larger | `مانده در پایان {ماه}` | only when debt became credit or credit became debt, see below | `۸۶۰٬۰۰۰ ریال بدهکار` |
+| End, after a line, larger | `مانده در پایان {ماه}` | none | `۸۶۰٬۰۰۰ ریال بدهکار` |
 
 Balances have their word and colour, as everywhere. The start and end have the same form, so the end of one report is the start of the next.
 
@@ -91,7 +92,7 @@ Balances have their word and colour, as everywhere. The start and end have the s
 | `بستانکار`, or `تسویه` without shares | `از بستانکاری کم شد` (taken from the credit) | `به بستانکاری اضافه شد` (added to the credit) |
 
 - An amount of zero is `۰ ریال` without small text.
-- From debt to credit, also from `تسویه` with shares to credit: `پرداخت‌ها از بدهی بیشتر بود.` (The payments were more than the debt.) From credit to debt: `سهم‌ها از بستانکاری بیشتر بود.` (The shares were more than the credit.) Under the label of the end line.
+- From debt to credit, also from `تسویه` with shares to credit: `پرداخت‌ها از بدهی بیشتر بود.` (The payments were more than the debt.) From credit to debt: `سهم‌ها از بستانکاری بیشتر بود.` (The shares were more than the credit.) This is a sentence of its own, the last line of the card. As part of the label it was so wide that the end balance moved under it (seen on the board).
 
 **Under the cards**, once:
 
@@ -127,7 +128,7 @@ Rows as on Building, newest first, with the own share added:
 
 ### 4. The fund
 
-The fund card with one figure, without the breakdown of Building. The first two texts are the approved ones of issue 77.
+The fund card with one figure, without the breakdown of Building. It is the built `FundCard` with the same label and note as on the manager's page that closes a month. The link stands under the card.
 
 - Label: `موجودی صندوق، جمع امروز (۱۴۰۵/۱۰/۰۸)` (The fund, total of today)
 - Amount; the red pill `کسری` below zero.
@@ -194,9 +195,9 @@ With the browser's own print command. No print button: it would work only with s
 
 - **Left out:** `→ بازگشت`, the `▾` and the tint of the chip, the three kinds of links (`حساب من`, `ساختمان`, `دیدن قبض`), `بدون قبض`, the month choice, the skip link.
 - **Added, print only, under the title:** `خصوصی: مانده حساب واحد ۳ در این برگه است.` (Private: the balance of unit 3 is on this page.) It is there so that nobody pins the page to the wall. Left out when the page has no account figures. The name of the person is not printed.
-- Always light, white page, no shadow, full width. The rows lose their boxes and have a thin line between them; date and own share stand on one line. A card or row is not split between two pages.
+- Always light, white page, no shadow, full width, line height 1.6. The title is at the right. Two account cards stand side by side. The rows lose their boxes and have a thin line between them; date and own share stand on one line. A card or row is not split between two pages.
 - The browser drops fills, so the pill `کسری` becomes red text. No meaning is lost, because every status is a word.
-- The example should fit on one page. This is an estimate, to be checked on the print board.
+- The example, with seven expenses, just fits on one page on the board: about 1040 of the 1047 px between margins of 10 mm. With more expenses, or wider margins, the report takes two pages. That is fine.
 
 ## Privacy
 
@@ -217,7 +218,7 @@ The report does not show payments of the building, the number of debtors, or any
 
 ## Boards
 
-Planned, not drawn yet:
+12 boards. All were exported and looked at. Each is its own example.
 
 | Boards | Sizes |
 |---|---|
@@ -225,13 +226,15 @@ Planned, not drawn yet:
 | `report / filled, two accounts` | 360 light and dark, 320 200%, `A4 print` |
 | `report / filled, tenant from the middle of the month`; `filled, owner of a rented unit`; `unit was not theirs`; `empty month`; `no report yet`; `error` | 360 light |
 
-The home boards end after `روش پرداخت`; the rest is as today. The bill page has no board, because only the target of its back link changes. Penpot draws the separator `٬` as a comma; the app keeps `٬`.
+The home boards end after `روش پرداخت`; the rest is as today. The bill page has no board, because only the target of its back link changes. Penpot draws the separator `٬` as a comma; the app keeps `٬`. Line breaks in long texts can differ by a word in a browser. The balance and fund cards are drawn without their light shadow.
+
+At 320 px and 200% text the title is on two lines beside the back link. Most values are under their label at the left; only a short one, such as `آب`, keeps its amount beside it. The small text stays with its label, above the value. The page is long (about 5,800 px), but the account cards come first.
 
 ## Styles
 
 Existing parts: `.page-header.has-back`, `.unit-chip`, `.card`, `.facts`, `.list`, `.list-row.entry` with `.pair` and `.action`, `.month-total`, `.card.fund`, `.alert.info`, `.empty-state`, `.field-help`, `.button`. The Home row is a normal `.list-row` with `.action`. No new colours or sizes.
 
-New rules, all with existing values. The content of the page is in `<div class="report">`.
+New rules, all with existing values. The content of the page is in `<div class="report">`, the account cards in `<div class="statements">` inside it. The sentence at the end of a card is a `.field-help` after the `dl`.
 
 ```css
 /* The unit and the date of the report, under the header. */
@@ -242,7 +245,7 @@ New rules, all with existing values. The content of the page is in `<div class="
 
 /* The sum of one account. */
 .card.statement { margin-top: var(--spacing-4); }
-.report-line + .card.statement { margin-top: var(--spacing-1); }
+.report-line + .statements > .card:first-child { margin-top: var(--spacing-1); }
 .card.statement .facts div + div { margin-top: var(--spacing-2); }
 .card.statement dt { color: var(--color-text-primary); font-size: var(--text-body-size); }
 .card.statement dt .detail { display: block; color: var(--color-text-secondary); font-size: var(--text-supporting-size); }
@@ -259,6 +262,10 @@ New rules, all with existing values. The content of the page is in `<div class="
     main:has(.report) { max-width: none; padding: 0; }
     body:has(.report) { background: none; }
     .print-only { display: block; }
+    main:has(.report) { line-height: 1.6; }
+    main:has(.report) .page-header h1 { text-align: start; }
+    .report .statements { display: flex; gap: var(--spacing-4); align-items: flex-start; }
+    .report .statements > .card { flex: 1; margin-top: var(--spacing-1); }
     .report .card { box-shadow: none; }
     .report .card, .report .list-row { break-inside: avoid; }
     .report .list li + li { margin-top: 0; }
@@ -274,7 +281,7 @@ New rules, all with existing values. The content of the page is in `<div class="
 ## Accessibility
 
 - **Keyboard:** skip link, back, chip, `حساب من`, rows with a bill, `ساختمان`, month, button. Only links and one form; everything works with scripts off.
-- **Headings:** `h1` the title; `h2` each account, `هزینه‌های ساختمان در …`. The fund card is a `section` named by its label, as on Building.
+- **Headings:** `h1` the title; `h2` each account, `هزینه‌های ساختمان در …`. The fund card has no heading; its label is read first, as on the built card.
 - **Screen reader:** each card is a `dl` in the order start, shares, payments, end. The small text belongs to the label (`dt`), so it is heard as "Your payments, 2 payments, taken from the debt, 2,500,000 rial". `‹`, `→` and `▾` are hidden or named as today. The line `خصوصی` is not read, because it does not exist on the screen.
 - **Not by colour:** debt, credit, paid, deficit and new are words.
 - **Contrast:** only existing pairs. The lowest is the unit chip, 4.64 light, then a link on the page, 4.88 light; secondary text is above 4.5 in both themes.
