@@ -12,7 +12,8 @@
 
 - **Measured by the tester in a browser:** 257 px needed and 254 px available for `۵۳۳٬۳۳۱٬۳۳۳٬۳۳۳`; 0 px on "correct tenant"; 118 px typed and 111 px available on opening balances.
 - **Measured in Penpot with Vazirmatn:** every text width below. Penpot gives 257.5 px for the tester's amount, so the two agree.
-- **Calculated from `app.css`:** every available width and every new size. None of the changes has run in a browser.
+- **Calculated from `app.css`:** every available width and every new size.
+- **Checked by the developer in Chrome on 2026-12-31:** see "Measured in the browser" at the end. The calculated widths hold; the two facts that did not are corrected there and where they stood.
 
 Widths of the texts, as a multiple of the font size:
 
@@ -131,7 +132,7 @@ The word `ریال`, `بدهکار` or `بستانکار` still moves to the nex
 
 **Change.** The action moves to its own line, at the left, when the longest word does not fit beside it. The word then has 254 px. This is what rows with an amount already do. The other three rows (longest words `دسته‌های` 110 px, `مانده‌های` 107 px) stay side by side. At 360 px the row fits: 145 + 24 + 104 = 273 of 286 px.
 
-The rule covers all rows with an action, so categories and the manager's list of units get the same protection. At 100% text nothing moves, unless one single word is longer than about 185 px at 320 px (around 25 letters without a space). Today such a word is split; then the action moves under it.
+The rule covers all rows with an action, so categories and the manager's list of units get the same protection. At 100% text nothing moves on these pages (on `/building` something does, see open point 6), unless one single word is longer than about 185 px at 320 px (around 25 letters without a space). Today such a word is split; then the action moves under it.
 
 **Alternative:** only the settings page (`.settings` on the list). Smaller, but the same fault stays possible in the other two lists.
 
@@ -149,7 +150,7 @@ The rule covers all rows with an action, so categories and the manager's list of
 
 **Change.** The ring is 2 px thick and lies 1 to 3 px inside the tab, with corners of 8 px less the inset. All four sides are on the screen, 1 px from its edge.
 
-- The widest label, `پرداخت‌ها` current at 200% text on 320 px, is 96.5 px in a tab of 106.7 px. There are about 2 px between label and ring on each side.
+- The widest label, `پرداخت‌ها` current at 200% text on 320 px, is 96.5 px in a tab of 106.7 px. There are about 2 px between label and ring on each side. The tightest is `حساب من` of the resident: 101 px in a tab of 109 px, 1 px on each side (measured). A tab is never narrower than its label and 8 px, so it cannot be less.
 - Tab height (56 px), width and tint do not change. Touch targets stay 56 px high and at least 64 px wide.
 - **Bottom safe area.** The app does not ask for the full screen (`viewport-fit=cover` is not set), so `env(safe-area-inset-bottom)` is 0 and would change nothing. The ring is visible wherever the label's tab is. Nothing is added for it.
 - `scroll-padding-bottom: 120px` stays.
@@ -262,3 +263,17 @@ In Chrome, Firefox and WebKit:
 3. At 200% text a typed 12-digit amount is not fully visible in any amount field (279 px needed, at most 238 px available at 320 px). A field does not wrap; it scrolls inside itself. Criterion 7 asks only for 100% text, so this stays as issue 71 left it.
 4. With the fallback font Tahoma the widths differ. If a text does not fit then, it breaks and the page does not scroll.
 5. Criteria 6 and 8 were widened by the user on 2026-12-31; see criterion 6.
+6. **Not decided.** On `/building` a row with a bill also has an `.action`, `دیدن قبض ‹`, which these notes had overlooked. The row is a column, so `margin-inline-start: auto` moves the action from the right to the left side, also at 100% text. That is against criterion 8. Limiting that rule to `.list-row:not(.entry) > .action` keeps it where it is.
+
+## Measured in the browser
+
+Chrome, invented data, every amount on 71 pages and states replaced by `۳۳۳٬۳۳۳٬۳۳۳٬۳۳۳` and by `۵۳۳٬۳۳۱٬۳۳۳٬۳۳۳`. At 320 and 360 px, with 130%, 150% and 200% text, no number or word was split and no page scrolled sideways.
+
+| Place, 200% text | 320 px: width / room | 360 px: width / room |
+|---|---|---|
+| Amounts in rows and cards | 249.1 / 254 | 249.1 / 286 |
+| Balance, fund | 247.7 / 254 | 278.7 / 286 |
+| Message "payment saved", "expense saved" | 243.2 / 256 | 243.2 / 288 |
+| Backup file name | 244.8 / 254 | 275.5 / 286 |
+
+The 4.9 px spare in rows is enough, so the smaller size of open point 1 is not used. Open point 2: at 320 px and 100% text the amount field had 111 px, and 333,333,333,333 in Latin digits needs 117.4 px, so the measurement was at 100%.

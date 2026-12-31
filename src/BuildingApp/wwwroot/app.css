@@ -204,9 +204,12 @@ html:has(.bottom-nav) {
         text-decoration: none;
     }
 
-        /* Its ring reaches into the next cell, above the tint of the current tab. */
+        /* The bar is at the edge of the screen, so the ring is inside the tab, above the tint of the
+           current one (docs/design/issue-75/notes.md). */
         .bottom-nav a:focus-visible {
             z-index: 1;
+            outline-offset: -3px;
+            border-radius: var(--radius-element);
         }
 
         /* The tint is drawn inside the cell, so that it adds no height or width. */
@@ -321,6 +324,7 @@ textarea {
 .alert {
     margin-top: var(--spacing-4);
     padding: var(--spacing-3);
+    padding-inline: min(var(--spacing-3), 5vw); /* at large text the amount in a message stays whole */
     border-radius: var(--radius-container);
 }
 
@@ -475,6 +479,11 @@ form:has(#no-new:checked) .new-person {
         font-weight: 600;
     }
 
+/* A card does not touch the message above it (docs/design/issue-75/notes.md). */
+.alert + .card:not(.consequences) {
+    margin-top: var(--spacing-4);
+}
+
 /* The owner or tenant of a unit, with the buttons that concern them. */
 .card.party {
     margin-top: var(--spacing-4);
@@ -561,6 +570,23 @@ form:has(#no-new:checked) .new-person {
         flex: none;
         color: var(--color-text-accent);
     }
+
+/* At large text the action moves to its own line, at the far end, when the longest word of the title
+   does not fit beside it (docs/design/issue-75/notes.md). */
+.list-row:has(> .action) {
+    flex-wrap: wrap;
+    overflow-wrap: break-word;
+}
+
+.list-row:has(> .action) > span:first-child {
+    flex: 1 1 0%;
+    min-width: auto;
+    max-width: 100%;
+}
+
+.list-row > .action {
+    margin-inline-start: auto;
+}
 
 /* The heading of a further part of a page, such as the owner of a unit. */
 h2.section {
@@ -650,7 +676,8 @@ form + form {
     font-weight: 600;
 }
 
-/* The amount and its status share a row, and stack on a screen narrower than 320 px. */
+/* The amount and its status share a row, and stack where the widest 12-digit amount would not fit beside
+   the status: below about 350 px (docs/design/issue-75/notes.md). */
 .amount-row {
     display: flex;
     flex-wrap: wrap;
@@ -659,7 +686,7 @@ form + form {
 }
 
     .amount-row > :first-child {
-        flex: 1 1 8rem;
+        flex: 1 1 11rem;
         min-width: 0;
     }
 
@@ -1055,6 +1082,13 @@ form:has(#split-all:checked) .one-unit {
         margin: 0;
     }
 
+    /* The file name stays on one line, under its label when it does not fit beside it
+       (docs/design/issue-75/notes.md). */
+    .card.backup .facts dd:has(> bdi) {
+        flex-basis: auto;
+        font-size: min(1em, 7.7vw);
+    }
+
 /* My account, docs/design/issue-17/notes.md. Amounts, dates and a number with its word stay whole,
    and a value that does not fit beside its label moves to its own line. */
 .account-choice fieldset {
@@ -1111,15 +1145,15 @@ form:has(#split-all:checked) .one-unit {
     margin-top: var(--spacing-2);
 }
 
-/* Large amounts at large text (docs/design/issue-71/notes.md): the side padding does not double on a
-   narrow screen, the large amount has a size tied to the screen width, and its word may move to the
-   next line. Last, so that it wins over the rules above. Dates, roles and unit names stay whole. */
+/* Large amounts at large text (docs/design/issue-71/notes.md, sizes in docs/design/issue-75/notes.md):
+   the side padding does not double on a narrow screen, the large amount has a size tied to the screen
+   width, and its word may move to the next line. Last, so that it wins over the rules above. Dates, roles and unit names stay whole. */
 main, .card, .list-row {
     padding-inline: min(1rem, 5vw);
 }
 
 .balance .amount, .card.fund .total {
-    font-size: min(var(--text-amount-size), 9.5vw);
+    font-size: min(var(--text-amount-size), 8.7vw);
 }
 
 .card.balance .whole, .card.fund .total .whole, .card.fund .facts dd .whole,
@@ -1135,6 +1169,7 @@ main, .card, .list-row {
 
 .overview h2.section .whole {
     display: inline-block;
+    font-size: min(1em, 9.8vw);
 }
 
 /* A wrapped amount stays at the far end, under itself. */

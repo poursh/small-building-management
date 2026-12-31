@@ -161,6 +161,44 @@ public class PartStyleTests
         Assert.Contains("min-height: var(--size-touch);", Rule(".alert.error a"));
     }
 
+    // Large text and small layout faults: docs/design/issue-75/notes.md.
+    [Fact]
+    public void An_action_moves_below_its_title_before_a_word_of_the_title_breaks()
+    {
+        var row = Rule(".list-row:has(> .action)");
+        Assert.Contains("flex-wrap: wrap;", row);
+        Assert.Contains("overflow-wrap: break-word;", row);
+        var title = Rule(".list-row:has(> .action) > span:first-child");
+        Assert.Contains("flex: 1 1 0%;", title);
+        Assert.Contains("min-width: auto;", title);
+        Assert.Contains("max-width: 100%;", title);
+        Assert.Contains("margin-inline-start: auto;", Rule(".list-row > .action"));
+    }
+
+    // Its size is tied to the screen width, and it moves below its label before it breaks.
+    [Fact]
+    public void The_name_of_a_backup_file_stays_on_one_line()
+    {
+        var name = Rule(".card.backup .facts dd:has(> bdi)");
+        Assert.Contains("flex-basis: auto;", name);
+        Assert.Contains("font-size: min(1em, 7.7vw);", name);
+    }
+
+    [Fact]
+    public void A_card_does_not_touch_the_message_above_it()
+    {
+        Assert.Contains("margin-top: var(--spacing-4);", Rule(".alert + .card:not(.consequences)"));
+        // What a confirmation will do stays close to what it follows.
+        Assert.Contains("margin-top: var(--spacing-2);", Rule(".card.consequences"));
+    }
+
+    // Wide enough for twelve digits, or on a line of its own.
+    [Fact]
+    public void The_amount_of_an_opening_balance_has_room_for_twelve_digits()
+    {
+        Assert.Contains("flex: 1 1 11rem;", Rule(".amount-row > :first-child"));
+    }
+
     [Fact]
     public void There_is_one_bold_weight()
     {
