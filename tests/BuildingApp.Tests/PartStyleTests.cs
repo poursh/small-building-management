@@ -172,7 +172,15 @@ public class PartStyleTests
         Assert.Contains("flex: 1 1 0%;", title);
         Assert.Contains("min-width: auto;", title);
         Assert.Contains("max-width: 100%;", title);
-        Assert.Contains("margin-inline-start: auto;", Rule(".list-row > .action"));
+        Assert.Contains("margin-inline-start: auto;", Rule(".list-row:not(.entry) > .action"));
+    }
+
+    // The rows of the building screen are columns: there the same margin would move the link to the bill to
+    // the other side, also at 100% text.
+    [Fact]
+    public void The_link_to_a_bill_stays_at_the_start_of_its_row()
+    {
+        Assert.DoesNotMatch(@"\.list-row > \.action\s*[,{]", Css);
     }
 
     // Its size is tied to the screen width, and it moves below its label before it breaks.

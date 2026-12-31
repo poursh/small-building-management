@@ -61,7 +61,8 @@ CSS only. No written colours.
     max-width: 100%;
 }
 
-.list-row > .action {
+/* Not on /building, whose rows are columns. */
+.list-row:not(.entry) > .action {
     margin-inline-start: auto;
 }
 
@@ -132,7 +133,7 @@ The word `ریال`, `بدهکار` or `بستانکار` still moves to the nex
 
 **Change.** The action moves to its own line, at the left, when the longest word does not fit beside it. The word then has 254 px. This is what rows with an amount already do. The other three rows (longest words `دسته‌های` 110 px, `مانده‌های` 107 px) stay side by side. At 360 px the row fits: 145 + 24 + 104 = 273 of 286 px.
 
-The rule covers all rows with an action, so categories and the manager's list of units get the same protection. At 100% text nothing moves on these pages (on `/building` something does, see open point 6), unless one single word is longer than about 185 px at 320 px (around 25 letters without a space). Today such a word is split; then the action moves under it.
+The rule covers all rows with an action, so categories and the manager's list of units get the same protection. At 100% text nothing moves, unless one single word is longer than about 185 px at 320 px (around 25 letters without a space). Today such a word is split; then the action moves under it.
 
 **Alternative:** only the settings page (`.settings` on the list). Smaller, but the same fault stays possible in the other two lists.
 
@@ -263,7 +264,7 @@ In Chrome, Firefox and WebKit:
 3. At 200% text a typed 12-digit amount is not fully visible in any amount field (279 px needed, at most 238 px available at 320 px). A field does not wrap; it scrolls inside itself. Criterion 7 asks only for 100% text, so this stays as issue 71 left it.
 4. With the fallback font Tahoma the widths differ. If a text does not fit then, it breaks and the page does not scroll.
 5. Criteria 6 and 8 were widened by the user on 2026-12-31; see criterion 6.
-6. **Not decided.** On `/building` a row with a bill also has an `.action`, `دیدن قبض ‹`, which these notes had overlooked. The row is a column, so `margin-inline-start: auto` moves the action from the right to the left side, also at 100% text. That is against criterion 8. Limiting that rule to `.list-row:not(.entry) > .action` keeps it where it is.
+6. **Closed 2026-12-31.** On `/building` a row with a bill also has an `.action`, `دیدن قبض ‹`, which these notes had overlooked. The row is a column, so the start margin moved the link to the left side, also at 100% text. The margin now leaves out `.entry` rows, and at 100% text the page is the same as before (compared pixel by pixel at 320 and 360 px). The other two rules for rows with an action have no effect there, also with a long web address in the row, so they stay general.
 
 ## Measured in the browser
 

@@ -584,7 +584,8 @@ form:has(#no-new:checked) .new-person {
     max-width: 100%;
 }
 
-.list-row > .action {
+/* Not in the rows of the building screen, which are columns: there the link stays at the start. */
+.list-row:not(.entry) > .action {
     margin-inline-start: auto;
 }
 
