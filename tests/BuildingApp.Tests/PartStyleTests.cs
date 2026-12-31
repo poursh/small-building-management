@@ -215,6 +215,27 @@ public class PartStyleTests
         Assert.Contains("font-weight: 600;", Rule("strong"));
     }
 
+    // The monthly report, docs/design/issue-78/notes.md: the figure at the end of the sum is larger.
+    [Fact]
+    public void The_end_of_a_report_is_larger_and_still_fits_a_narrow_screen()
+    {
+        Assert.Contains("font-size: min(var(--text-heading-2-size), 8.7vw);", Rule(".card.statement .end dd"));
+        Assert.Contains("display: none;", Rule(".print-only"));
+    }
+
+    // Every rule for paper is tied to the report, so that the other pages print as before.
+    [Fact]
+    public void Only_the_report_has_rules_for_paper()
+    {
+        var print = Regex.Match(Css, @"@media print\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}").Groups[1].Value;
+        var selectors = Regex.Matches(print, @"([^{}]+)\{").SelectMany(rule => rule.Groups[1].Value.Split(','))
+            .Select(selector => selector.Trim()).ToList();
+
+        Assert.NotEmpty(selectors);
+        Assert.All(selectors, selector => Assert.Contains(".report", selector));
+        Assert.Single(Regex.Matches(Css, "@media print"));
+    }
+
     private static string Rule(string selector)
     {
         var rule = Regex.Match(Css, $@"(?m)^[ \t]*{Regex.Escape(selector)} \{{([^}}]*)\}}");

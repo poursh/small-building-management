@@ -46,7 +46,7 @@ public class ReportPageTests
             + "پرداخت‌های شما ۰ ریال مانده در پایان آذر ۱۴۰۵ ۵۰۰٬۰۰۰ ریال بستانکار",
         ], Cards(html));
         Assert.Contains("هزینه‌ها و پرداخت‌های پس از ۱۴۰۵/۰۹/۳۰ در این مانده‌ها نیست.", Text(html));
-        Assert.Contains("href=\"/my-account\">همه ردیف‌ها در «حساب من»", html);
+        Assert.Contains("href=\"/my-account\"><span>همه ردیف‌ها در «حساب من»", html);
         Assert.Contains("<h2 class=\"section\">هزینه‌های ساختمان در آذر ۱۴۰۵</h2>", html);
         Assert.Contains("«پرداخت‌شده» و «پرداخت‌نشده» درباره پرداخت ساختمان تا امروز است، نه سهم شما.", html);
         Assert.Equal("جمع این هزینه‌ها ۳۷٬۴۸۰٬۰۰۰ ریال", Total(html));
@@ -64,7 +64,7 @@ public class ReportPageTests
         Assert.Equal("موجودی صندوق، جمع امروز (۱۴۰۵/۱۰/۰۶) ۱۲٬۸۲۰٬۰۰۰ ریال کسری "
             + "جمع پایان آذر نیست؛ ثبت‌های پس از آن هم حساب شده است.", Fund(html));
         Assert.DoesNotContain("۳٬۵۰۰٬۰۰۰", html);
-        Assert.Contains("href=\"/building\">جزئیات صندوق در «ساختمان»", html);
+        Assert.Contains("href=\"/building\"><span>جزئیات صندوق در «ساختمان»", html);
         // One report: no other month to choose. No tabs.
         Assert.DoesNotContain("<select", html);
         Assert.DoesNotContain("<nav", html);

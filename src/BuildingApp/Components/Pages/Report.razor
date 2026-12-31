@@ -41,7 +41,7 @@ else if (view is not null)
                 }
             </div>
             <p class="field-help">هزینه‌ها و پرداخت‌های پس از <span class="whole">@month.LastDay</span> در این مانده‌ها نیست.</p>
-            <a class="report-link no-print" href="@Kept("/my-account")">همه ردیف‌ها در «حساب من» <ForwardArrow /></a>
+            <a class="report-link no-print" href="@Kept("/my-account")"><span>همه ردیف‌ها در «حساب من» <ForwardArrow /></span></a>
         }
         else
         {
@@ -86,7 +86,7 @@ else if (view is not null)
 
         <FundCard Fund="@view.Fund" Label="@($"موجودی صندوق، جمع امروز ({JalaliDate.Today(Clock)})")"
                   Note="@($"جمع پایان {month.Name} نیست؛ ثبت‌های پس از آن هم حساب شده است.")" />
-        <a class="report-link no-print" href="@Kept("/building")">جزئیات صندوق در «ساختمان» <ForwardArrow /></a>
+        <a class="report-link no-print" href="@Kept("/building")"><span>جزئیات صندوق در «ساختمان» <ForwardArrow /></span></a>
 
         @if (view.Months.Count > 1)
         {
