@@ -464,22 +464,9 @@ public class ClosedMonthEntryTests
                 ? ExpenseScreenTests.Fields("2000", LastClosed) : [];
         }
 
-        var manager = await Person(world, TestApp.Manager);
-        Task<HttpResponseMessage> sending = null!;
-        await world.InDatabase(async database =>
-        {
-            await using var transaction = await database.Database.BeginTransactionAsync();
-            database.MonthClosings.Add(new MonthClosing { LastDay = Day(9, 30), By = manager });
-            await database.SaveChangesAsync();
-            sending = Task.Run(() => what == "bill"
-                ? Send(world, address, form, fields, OtherPdf)
-                : TestApp.Post(world.Manager, address, form, fields));
-            await Task.Delay(700);
-            Assert.False(sending.IsCompleted);
-            await transaction.CommitAsync();
-            return true;
-        });
-        var response = await sending;
+        var response = await ClosedWorld.CloseDuring(world, () => what == "bill"
+            ? Send(world, address, form, fields, OtherPdf)
+            : TestApp.Post(world.Manager, address, form, fields));
 
         Assert.Equal(before, await Snapshot(world));
         Assert.Contains("آذر ۱۴۰۵ بسته است", response.StatusCode == HttpStatusCode.Redirect

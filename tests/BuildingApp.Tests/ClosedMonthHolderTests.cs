@@ -78,6 +78,21 @@ public class ClosedMonthHolderTests
 
     [Theory]
     [MemberData(nameof(Changes))]
+    public async Task A_month_closed_while_a_change_is_being_saved_still_refuses_it(string page, bool noNew)
+    {
+        await using var world = await SettingsWorld.Create();
+        var address = await Unit(world, page);
+        var confirm = await Review(world, address, LastClosed, noNew);
+        var before = await Holdings(world);
+
+        var response = await ClosedWorld.CloseDuring(world, () => world.Save(address, confirm));
+
+        Assert.Contains($">{R1}</p>", await TestApp.Read(response));
+        Assert.Equal(before, await Holdings(world));
+    }
+
+    [Theory]
+    [MemberData(nameof(Changes))]
     public async Task A_change_saved_before_closing_is_saved_when_it_is_sent_again(string page, bool noNew)
     {
         await using var world = await SettingsWorld.Create();

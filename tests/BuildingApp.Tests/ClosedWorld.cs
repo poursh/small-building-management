@@ -17,6 +17,29 @@ internal static class ClosedWorld
         }
     }
 
+    /// <summary>
+    /// Closes Azar 1405 while a form is being saved: the form has read the months and waits for the
+    /// write lock.
+    /// </summary>
+    public static async Task<HttpResponseMessage> CloseDuring(
+        SettingsWorld world, Func<Task<HttpResponseMessage>> send)
+    {
+        var manager = await PaymentWorld.Person(world, TestApp.Manager);
+        Task<HttpResponseMessage> sending = null!;
+        await world.InDatabase(async database =>
+        {
+            await using var transaction = await database.Database.BeginTransactionAsync();
+            database.MonthClosings.Add(new MonthClosing { LastDay = PaymentWorld.Day(9, 30), By = manager });
+            await database.SaveChangesAsync();
+            sending = Task.Run(send);
+            await Task.Delay(700);
+            Assert.False(sending.IsCompleted);
+            await transaction.CommitAsync();
+            return true;
+        });
+        return await sending;
+    }
+
     /// <summary>Reopens the last closed month.</summary>
     public static async Task Reopen(SettingsWorld world)
     {

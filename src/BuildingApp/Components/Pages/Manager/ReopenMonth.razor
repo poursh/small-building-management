@@ -1,0 +1,125 @@
+@page "/manager/settings/months/{Month}/reopen"
+@using System.Data.Common
+@using System.Security.Claims
+@using BuildingApp.Persistence
+@inject AppDbContext Database
+@inject ILogger<ReopenMonth> Log
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+@* docs/design/issue-77/notes.md *@
+@if (month is not null)
+{
+    <PageHeader Title="@($"بازگشایی {month}")" Back="@MonthText.List" />
+
+    @if (failed)
+    {
+        <LoadFailure Message="@($"اطلاعات {month} دریافت نشد. دوباره تلاش کنید.")" Address="@MonthText.Reopen(month)" />
+    }
+    else if (state is null)
+    {
+        @* A sent form is answered by its handler, which needs the form to be there. *@
+        <form method="post" @formname="reopen" @onsubmit="ReopenAsync" hidden></form>
+    }
+    else
+    {
+        <div class="alert warning">@month بازگشایی شود؟ خود بازگشایی چیزی را عوض نمی‌کند، ولی هر اصلاح پس از آن می‌تواند مانده‌های قبلی را عوض کند.</div>
+
+        <section class="card consequences">
+            <p>تا وقتی دوباره آن را نبندید، این‌ها قابل تغییر است:</p>
+            <ul>
+                <li>هزینه‌ها و پرداخت‌های @month: افزودن، اصلاح و لغو</li>
+                <li>قبض هزینه‌های آن: جایگزینی</li>
+                <li>مالک و مستأجر روزهای آن</li>
+                @if (month == ClosedMonths.First)
+                {
+                    <li>مانده‌های اول دوره و موجودی اول صندوق</li>
+                }
+            </ul>
+        </section>
+
+        @if (month != ClosedMonths.First)
+        {
+            <p>@(month == ClosedMonths.First.Next ? ClosedMonths.First.ToString() : "ماه‌های پیش از آن") بسته می‌ماند.</p>
+        }
+        <p>نام شما و زمان بازگشایی در سابقه ماه می‌ماند.</p>
+
+        <form method="post" @formname="reopen" @onsubmit="ReopenAsync">
+            <AntiforgeryToken />
+            <input type="hidden" name="Input.State" value="@state" />
+            <button type="submit" class="button danger">بله، بازگشایی شود</button>
+            <a class="button secondary" href="@MonthText.List">انصراف</a>
+        </form>
+    }
+}
+
+@code {
+    // Null when the address is not a month.
+    private JalaliMonth? month;
+    private bool failed;
+    // How many lines the history of the month has; null while a sent form is answered.
+    private int? state;
+
+    [Parameter]
+    public string Month { get; set; } = "";
+
+    /// <summary>How many lines the history of the month had when the form was shown.</summary>
+    [SupplyParameterFromForm(Name = "Input.State", FormName = "reopen")]
+    private string? State { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    protected override void OnInitialized()
+    {
+        month = MonthText.Read(Month);
+        if (month is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        if (HttpMethods.IsPost(HttpContext.Request.Method))
+        {
+            return;
+        }
+
+        try
+        {
+            state = Database.ClosedMonths().Last == month ? Database.HistoryOf(month).Count : null;
+        }
+        catch (DbException exception)
+        {
+            Fail(exception);
+            return;
+        }
+
+        if (state is null)
+        {
+            Navigation.NavigateTo(MonthText.List);
+        }
+    }
+
+    private async Task ReopenAsync()
+    {
+        bool done;
+        try
+        {
+            done = await Database.ReopenMonthAsync(month!, MonthText.ReadState(State),
+                HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!, Clock);
+        }
+        catch (DbException exception)
+        {
+            Fail(exception);
+            return;
+        }
+
+        Navigation.NavigateTo(done ? $"{MonthText.List}?reopened={ExpenseText.MonthValue(month!)}" : MonthText.OldForm);
+    }
+
+    private void Fail(DbException exception)
+    {
+        Log.LogError(exception, "The month {Month} could not be read or reopened.", Month);
+        failed = true;
+    }
+}

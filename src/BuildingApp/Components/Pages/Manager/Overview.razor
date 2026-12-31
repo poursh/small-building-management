@@ -4,6 +4,7 @@
 @using Microsoft.EntityFrameworkCore
 @inject AppDbContext Database
 @inject ILogger<Overview> Log
+@inject TimeProvider Clock
 
 @* docs/design/issue-19/notes.md *@
 <PageHeader Title="نمای کلی" AccountAddress="/account" />
@@ -15,7 +16,7 @@
 else if (view.Units.Count == 0)
 {
     <div class="alert info">برای شروع: ۱) واحدها و ساکنان ۲) مانده‌های اول دوره ۳) اولین هزینه</div>
-    @FundCard(view.Fund)
+    <FundCard Fund="@view.Fund" />
     <div class="empty-state">
         <p>هنوز واحدی تعریف نشده</p>
         <p>اول واحدها، مالکان و مستأجران را وارد کنید.</p>
@@ -31,36 +32,24 @@ else
             <a class="button secondary" href="@PaymentText.New">ثبت پرداخت</a>
         </div>
 
-        @FundCard(view.Fund)
+        <FundCard Fund="@view.Fund" />
 
-        @if (view.Unpaid.Count == 0)
+        @if (view.Ready is [var next, ..])
         {
-            <h2 class="section">هزینه‌های پرداخت‌نشده</h2>
-            <p class="empty-state">هزینه پرداخت‌نشده‌ای نیست.</p>
-        }
-        else
-        {
-            <h2 class="section">هزینه‌های پرداخت‌نشده · <span class="whole">@ExpenseText.Amount(view.Unpaid.Sum(row => row.Amount))</span></h2>
             <ul class="list">
-                @foreach (var row in view.Unpaid)
-                {
-                    <li>
-                        <a class="list-row" href="@ExpenseText.List/@row.Id">
-                            <span>
-                                <strong><bdi>@row.Category</bdi>@if (row.Description is not null)
-                                    {<text> · <bdi>@row.Description</bdi></text>}</strong>
-                                <span class="detail"><span class="whole">@row.Date.ToString()</span> · @ExpenseText.Kind(row.Kind)@if (row.Unit is not null)
-                                    {<text> · <span class="whole">@row.Unit</span></text>}</span>
-                            </span>
-                            <span class="amount">
-                                <strong class="whole">@ExpenseText.Amount(row.Amount)</strong>
-                                <span class="detail">@ExpenseText.Status(false) <ForwardArrow /></span>
-                            </span>
-                        </a>
-                    </li>
-                }
+                <li>
+                    <a class="list-row" href="@MonthText.Close(next)">
+                        <span>
+                            <strong>@MonthText.IsReady(next)</strong>
+                            <span class="detail">@(view.Ready.Count == 1 ? "اگر ثبت‌های آن کامل است، ماه را ببندید." : MonthText.SeveralReady(view.Ready.Count))</span>
+                        </span>
+                        <span class="action">بررسی <ForwardArrow /></span>
+                    </a>
+                </li>
             </ul>
         }
+
+        <UnpaidExpenses Rows="@view.Unpaid" />
 
         <h2 class="section">واحدها (مبلغ‌ها به ریال)</h2>
         <ul class="list units">
@@ -172,40 +161,8 @@ else
             }
         }
 
-        return new(Database.FundBalance(), Unpaid(), units, former);
-    }
-
-    private IReadOnlyList<UnpaidLine> Unpaid()
-    {
-        var expenses = Database.Expenses.AsNoTracking().Include(expense => expense.Shares)
-            .Where(expense => !expense.Paid && expense.CancelledOn == null)
-            .OrderByDescending(expense => expense.Date).ThenByDescending(expense => expense.Id)
-            .ToList();
-        var categories = Database.ExpenseCategories.ToDictionary(category => category.Id, category => category.Name);
-        var units = Database.Units.ToDictionary(unit => unit.Id, unit => unit.Number);
-
-        return
-        [
-            .. expenses.Select(expense => new UnpaidLine(
-                expense.Id, categories[expense.CategoryId], expense.Description,
-                JalaliDate.FromDateOnly(expense.Date), expense.Kind,
-                expense.Shares is [{ Weight: null } only] ? UnitText.Name(units[only.UnitId]) : null,
-                expense.Amount)),
-        ];
-    }
-
-    // The interface has no minus sign: a fund below zero is named a deficit.
-    private static RenderFragment FundCard(long fund)
-    {
-        var balance = Rials.Balance(fund);
-        return @<section class="card fund">
-            <p class="label">موجودی صندوق ساختمان</p>
-            <p class="total"><span class="whole">@balance.Amount ریال</span></p>
-            @if (balance.Status == BalanceStatus.Owes)
-            {
-                <p class="deficit">کسری</p>
-            }
-        </section>;
+        return new(Database.FundBalance(), Database.ClosedMonths().Ready(JalaliDate.Today(Clock).ToDateOnly()),
+            Database.UnpaidExpenses(), units, former);
     }
 
     private static RenderFragment Value(long amount)
@@ -215,10 +172,7 @@ else
     }
 
     private sealed record Building(
-        long Fund, IReadOnlyList<UnpaidLine> Unpaid, IReadOnlyList<UnitCard> Units, IReadOnlyList<FormerLine> Former);
-
-    private sealed record UnpaidLine(
-        int Id, string Category, string? Description, JalaliDate Date, AccountKind Kind, string? Unit, long Amount);
+        long Fund, IReadOnlyList<JalaliMonth> Ready, IReadOnlyList<UnpaidExpense> Unpaid, IReadOnlyList<UnitCard> Units, IReadOnlyList<FormerLine> Former);
 
     private sealed record UnitCard(
         int Id, string Name, string? Owner, string? Tenant, bool IsEmpty, IReadOnlyList<(string, long)> Balances);

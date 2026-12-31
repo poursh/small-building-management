@@ -452,6 +452,12 @@ form:has(#no-new:checked) .new-person {
             margin-top: var(--spacing-2);
         }
 
+    /* The list on the page that confirms reopening a month. */
+    .card.consequences ul {
+        margin: var(--spacing-2) 0 0;
+        padding-inline-start: 1.25rem;
+    }
+
 .field-help {
     margin: var(--spacing-1) 0 0;
     color: var(--color-text-secondary);
