@@ -1,6 +1,6 @@
 # Close a month and protect its records (issue #77)
 
-**Status: waiting for approval.**
+**Status: approved 2026-12-31, with the criteria of the issue and the added warning about opening balances (point 1 at the end).**
 
 - Penpot file: `version-1`. Page: `issue-77`.
 - Boards are named `manager / <screen> / <state> / <width> / <light or dark>`. They are 360 px wide; `320 200%` means 320 px at 200% text.
@@ -309,7 +309,7 @@ New rules, with existing values:
 
 ## Criteria that need attention
 
-All can be designed as written. These are for the user to decide; the design follows the criteria as they are unless noted.
+All can be designed as written. The user approved the design on 2026-12-31 with these points as they are: the warning of point 1 is now a criterion, and the change suggested in point 2 is not made.
 
 1. **Addition: opening balances not recorded.** Closing Azar also freezes the opening balances. Without a warning, the manager could close Azar before entering them. The check page therefore warns. It does not prevent closing.
 2. **Criterion 11 is awkward for a unit added later.** The first owner of any unit counts from 1 Azar 1405. If a unit is added in Khordad 1406 with the wrong owner, correcting that needs every month back to Azar reopened. Suggested change: the first owner of a unit may be corrected while the unit has no opening balance and no entry in a closed month. It changes no old balance. It is rare in a building of 12 units, so it can also wait.
