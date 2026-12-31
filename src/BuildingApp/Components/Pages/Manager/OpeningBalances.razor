@@ -22,7 +22,7 @@ else if (closed && !sent)
     <ClosedNote Text="@($"{ClosedMonths.First} بسته است و این مانده‌ها تغییر نمی‌کند. برای تغییر، اول ماه‌ها را تا {ClosedMonths.First} بازگشایی کنید.")" />
     <p>@AtTheStart</p>
 
-    <section class="card">
+    <section class="card unit-balance">
         <dl class="facts">
             <div>
                 <dt>موجودی اول صندوق</dt>
@@ -33,7 +33,7 @@ else if (closed && !sent)
 
     @foreach (var unit in units)
     {
-        <section class="card">
+        <section class="card unit-balance">
             <h2>@UnitText.Name(unit.Number)</h2>
             @if (unit.Accounts.Count == 0)
             {
