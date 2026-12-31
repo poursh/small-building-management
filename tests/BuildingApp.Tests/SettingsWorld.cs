@@ -26,7 +26,7 @@ internal sealed class SettingsWorld : IAsyncDisposable
 
     public static readonly DateOnly Start = new JalaliDate(1405, 9, 1).ToDateOnly();
 
-    private SettingsWorld() => App = new(Clock);
+    private SettingsWorld(Action<IServiceCollection>? services) => App = new(Clock, services);
 
     public TestClock Clock { get; } = new();
 
@@ -34,9 +34,9 @@ internal sealed class SettingsWorld : IAsyncDisposable
 
     public HttpClient Manager { get; private set; } = null!;
 
-    public static async Task<SettingsWorld> Create()
+    public static async Task<SettingsWorld> Create(Action<IServiceCollection>? services = null)
     {
-        var world = new SettingsWorld();
+        var world = new SettingsWorld(services);
         world.Manager = await world.App.SignedIn(TestApp.Manager);
         return world;
     }
