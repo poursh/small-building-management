@@ -58,7 +58,7 @@
         }
 
         // A sent form is answered where it is saved.
-        if (Confirmed is null && payment.CancelledOn is not null)
+        if (Confirmed is null && (payment.CancelledOn is not null || Database.ClosedMonths().Has(payment.Date)))
         {
             Navigation.NavigateTo(PaymentText.Detail(Id));
         }
@@ -69,8 +69,18 @@
     private async Task CancelAsync()
     {
         var today = JalaliDate.Today(Clock).ToDateOnly();
+        // Holds the write lock from here, so that the month is not closed in between.
+        await using var transaction = await Database.Database.BeginTransactionAsync();
+        var stored = await Database.Payments.AsNoTracking().SingleAsync(p => p.Id == Id);
+        if (stored.CancelledOn is null && Database.ClosedMonths().Has(stored.Date))
+        {
+            Navigation.NavigateTo($"{PaymentText.Detail(Id)}?done=cancel-closed");
+            return;
+        }
+
         await Database.Payments.Where(p => p.Id == Id && p.CancelledOn == null)
             .ExecuteUpdateAsync(set => set.SetProperty(p => p.CancelledOn, today));
+        await transaction.CommitAsync();
         // A corrected payment was cancelled by its correction, not here.
         var corrected = await Database.Payments.AnyAsync(p => p.ReplacesId == Id);
         Navigation.NavigateTo(corrected ? PaymentText.Detail(Id) : $"{PaymentText.Detail(Id)}?done=cancelled");

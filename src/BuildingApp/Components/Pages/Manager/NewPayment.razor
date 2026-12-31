@@ -29,7 +29,7 @@ else
         <AntiforgeryToken />
         <input type="hidden" name="Input.Token" value="@token" />
 
-        <PaymentFields Input="Input!" Errors="errors" Units="units" Payers="payers" FocusFirst="@(!errors.Any)" />
+        <PaymentFields Input="Input!" Errors="errors" Units="units" Payers="payers" Closed="closed" FocusFirst="@(!errors.Any)" />
 
         <button type="submit" class="button primary" disabled="@payers.NoOwner">ذخیره</button>
         <button type="submit" name="Input.Next" value="true" class="button secondary" disabled="@payers.NoOwner">ذخیره و ثبت بعدی</button>
@@ -39,6 +39,7 @@ else
 @code {
     private IReadOnlyList<Unit> units = [];
     private PayerList payers = PayerList.None;
+    private ClosedMonths closed = null!;
     private string token = "";
     // The payment just saved with "save and next".
     private PaymentLine? previous;
@@ -57,6 +58,7 @@ else
         var sent = Input is not null;
         Input ??= new();
         token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
+        closed = Database.ClosedMonths();
         units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
 
         if (!sent)
@@ -65,8 +67,8 @@ else
                 && Database.Payments.AsNoTracking().SingleOrDefault(payment => payment.Id == id) is { CancelledOn: null } last)
             {
                 previous = Database.Named([last])[0];
-                // The date and account are kept for the next one.
-                Input.Date = HandoverDate.Show(last.Date);
+                // The date and account are kept for the next one, but not a day that is closed.
+                Input.Date = closed.Has(last.Date) ? null : HandoverDate.Show(last.Date);
                 Input.Kind = PaymentInput.KindValue(last.Kind);
             }
 
@@ -104,7 +106,8 @@ else
         // Read again, so that nothing changes between the check and the save.
         payers = PayerList.Of(Database, Input, units, Clock);
         var values = PaymentValues.Read(Input, payers, Clock);
-        errors = values.Errors;
+        closed = Database.ClosedMonths();
+        errors = values.Errors.In(closed, values.Date);
         if (errors.Any || payers.Chosen is null)
         {
             return;
