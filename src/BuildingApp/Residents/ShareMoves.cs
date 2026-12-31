@@ -27,6 +27,7 @@ public static class ShareMoves
     /// <param name="first">A part of the change that moves shares without their being named.</param>
     /// <param name="look">Looks at the records as the change would leave them.</param>
     /// <exception cref="PaymentBlockedException">The change would remove a period with a payment.</exception>
+    /// <exception cref="ClosedMonthException">The change would change a closed month.</exception>
     public static async Task<IReadOnlyList<ShareMove>> MovesOfAsync(
         this AppDbContext database, int unit, bool tenantChange, Func<Task> change, Func<Task>? first = null,
         Action? look = null)
@@ -38,8 +39,8 @@ public static class ShareMoves
             select new { expense.Kind, expense.Date })
             .ToList()
             .ToLookup(expense => expense.Kind, expense => expense.Date);
-        // With a payment the change is tried even without shares: it may be refused.
-        if (charged.Count == 0 && look is null
+        // With a payment, or a closed month, the change is tried even without shares: it may be refused.
+        if (charged.Count == 0 && look is null && !database.ClosedMonths().Any
             && !database.Payments.Any(payment => payment.UnitId == unit && payment.CancelledOn == null))
         {
             return [];

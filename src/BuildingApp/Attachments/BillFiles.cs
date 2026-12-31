@@ -73,6 +73,18 @@ public class BillFiles(DataFolder folder, ILogger<BillFiles> log)
         return Convert.ToHexString(await SHA256.HashDataAsync(content));
     }
 
+    /// <summary>Whether a stored bill has the same content as this file.</summary>
+    public async Task<bool> IsSameAsync(string name, IFormFile file)
+    {
+        if (!Exists(name))
+        {
+            return false;
+        }
+
+        await using var stored = File.OpenRead(PathOf(name));
+        return Convert.ToHexString(await SHA256.HashDataAsync(stored)) == await FingerprintAsync(file);
+    }
+
     /// <summary>Stores the file under a new name, or says why not.</summary>
     public async Task<BillSaving> SaveAsync(IFormFile file)
     {

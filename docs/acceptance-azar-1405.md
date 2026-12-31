@@ -37,6 +37,8 @@ The manager's tabs, at the bottom, are نمای کلی, هزینه‌ها, پر�
 
 Do this again when the check is finished.
 
+The application may already offer to close Azar (آذر ۱۴۰۵ آماده بستن است). Do not close it before this check has passed: a closed month cannot be corrected until it is reopened in تنظیمات, بستن ماه‌ها.
+
 If trial data was entered before, stop and ask the person who runs the application to start it with empty data.
 
 ## 2. Units and people

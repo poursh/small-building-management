@@ -83,6 +83,11 @@ else if (unit is not null)
         <button type="submit" class="button secondary">ذخیره شماره</button>
     </form>
 
+    @if (closed.Any)
+    {
+        <ClosedNote Text="@($"{MonthText.ClosedTo(closed)}. تغییر مالک یا مستأجر از {HandoverDate.Show(closed.FirstOpenDay)} به بعد ثبت می‌شود.")" />
+    }
+
     <section class="card party" aria-labelledby="owner-heading">
         <h2 id="owner-heading">مالک</h2>
         @if (residents.Owner is null)
@@ -115,7 +120,14 @@ else if (unit is not null)
             </PersonCard>
             <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/password">تعیین رمز</a>
             <a class="button secondary" href="/manager/units/@Id/people/@residents.Owner.Id/edit">ویرایش نام و موبایل</a>
-            <a class="button secondary" href="/manager/units/@Id/correct-owner">اصلاح ثبت اشتباه</a>
+            @if (closed.Has(ownerSince))
+            {
+                <p class="field-help">@RecordClosed</p>
+            }
+            else
+            {
+                <a class="button secondary" href="/manager/units/@Id/correct-owner">اصلاح ثبت اشتباه</a>
+            }
             <a class="button secondary" href="/manager/units/@Id/change-owner">تغییر مالک</a>
         }
     </section>
@@ -134,7 +146,11 @@ else if (unit is not null)
                     <input type="hidden" name="Occupancy.Empty" value="@(unit.IsEmpty ? "false" : "true")" />
                     <button type="submit" class="button secondary">@(unit.IsEmpty ? "ثبت سکونت مالک" : "ثبت خالی بودن واحد")</button>
                 </form>
-                @if (lastTenantChange is not null)
+                @if (lastTenantChange is not null && closed.Has(lastTenantChange.Date))
+                {
+                    <p class="field-help">آخرین تغییر در ماه بسته است و اصلاح نمی‌شود.</p>
+                }
+                else if (lastTenantChange is not null)
                 {
                     <a class="button secondary" href="/manager/units/@Id/correct-tenant">اصلاح ثبت اشتباه</a>
                 }
@@ -149,7 +165,14 @@ else if (unit is not null)
                 </PersonCard>
                 <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/password">تعیین رمز</a>
                 <a class="button secondary" href="/manager/units/@Id/people/@residents.Tenant.Id/edit">ویرایش نام و موبایل</a>
-                <a class="button secondary" href="/manager/units/@Id/correct-tenant">اصلاح ثبت اشتباه</a>
+                @if (closed.Has(lastTenantChange!.Date))
+                {
+                    <p class="field-help">@RecordClosed</p>
+                }
+                else
+                {
+                    <a class="button secondary" href="/manager/units/@Id/correct-tenant">اصلاح ثبت اشتباه</a>
+                }
                 <a class="button secondary" href="/manager/units/@Id/change-tenant">تغییر مستأجر</a>
             }
         </section>
@@ -181,11 +204,15 @@ else if (unit is not null)
 }
 
 @code {
+    private const string RecordClosed = "ثبت فعلی در ماه بسته است و اصلاح نمی‌شود.";
+
     private Unit? unit;
     private UnitResidents residents = UnitResidents.None;
     private IReadOnlyList<FormerRow> formerRows = [];
     private UnitLedger? ledger;
     private LastChange? lastTenantChange;
+    private DateOnly ownerSince;
+    private ClosedMonths closed = null!;
     private bool loadFailed;
     private bool weightSubmitted;
     private bool numberSubmitted;
@@ -219,7 +246,14 @@ else if (unit is not null)
         {
             unit = Database.Units.Find(Id);
             residents = Database.ResidentsOf(Id);
-            lastTenantChange = residents.Owner is null ? null : Database.HistoryOf(Id).LastTenantChange();
+            closed = Database.ClosedMonths();
+            if (residents.Owner is not null)
+            {
+                var history = Database.HistoryOf(Id);
+                lastTenantChange = history.LastTenantChange();
+                ownerSince = history.LastOwnerChange().Date;
+            }
+
             ledger = new UnitLedger(Database, Id);
             formerRows = ledger.FormerRows(residents, Database.FormerHolders(Id));
         }

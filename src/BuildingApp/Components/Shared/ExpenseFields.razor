@@ -63,7 +63,7 @@
            Value="@Input.Amount" Error="@Errors.Amount" />
 
 <TextField Id="date" Name="Input.Date" Label="تاریخ" Direction="ltr" InputMode="numeric"
-           Value="@(Input.Date ?? StartDate)" Help="سال/ماه/روز" Error="@Errors.Date" />
+           Value="@(Input.Date ?? StartDate)" Help="@MonthText.DateHelp(Closed, "سال/ماه/روز")" Error="@Errors.Date" />
 
 <TextField Id="description" Name="Input.Description" Label="توضیح (اختیاری)" Direction="auto"
            MaxLength="ExpenseInput.DescriptionLength" Value="@Input.Description" />
@@ -93,6 +93,9 @@
     /// <summary>The date of a form that has none yet.</summary>
     [Parameter]
     public string? StartDate { get; set; }
+
+    [Parameter, EditorRequired]
+    public ClosedMonths Closed { get; set; } = null!;
 
     [Parameter]
     public bool FocusFirst { get; set; }

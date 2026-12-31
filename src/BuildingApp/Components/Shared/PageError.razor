@@ -1,0 +1,13 @@
+@* Why something was not done, and what to do about it. *@
+<div class="alert error" role="alert" tabindex="-1" autofocus>
+    <p>@What</p>
+    <p>@Then</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string What { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Then { get; set; } = "";
+}

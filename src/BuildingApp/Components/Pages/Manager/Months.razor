@@ -1,0 +1,141 @@
+@page "/manager/settings/months"
+@using System.Data.Common
+@using BuildingApp.Persistence
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<Months> Log
+@inject TimeProvider Clock
+
+@* docs/design/issue-77/notes.md *@
+<PageHeader Title="@MonthText.Title" Back="/manager/settings" />
+
+@if (rows is null)
+{
+    <LoadFailure Message="ماه‌ها دریافت نشد. دوباره تلاش کنید." Address="@MonthText.List" />
+}
+else
+{
+    @if (Old == "true")
+    {
+        <div class="alert warning" role="alert" tabindex="-1" autofocus>این فرم قدیمی بود و چیزی تغییر نکرد. وضعیت فعلی ماه‌ها را در زیر ببینید.</div>
+    }
+    else if (rows.FirstOrDefault(row => row.IsClosed && ExpenseText.MonthValue(row.Month) == Closed) is { } justClosed)
+    {
+        <div class="alert success" role="status">✓ @justClosed.Month بسته شد.</div>
+    }
+    else if (rows.FirstOrDefault(row => row.WasReopened && ExpenseText.MonthValue(row.Month) == Reopened) is { } justReopened)
+    {
+        <div class="alert success" role="status">✓ @justReopened.Month بازگشایی شد. پس از اصلاح، دوباره آن را ببندید.</div>
+    }
+
+    @if (ready.Count > 0)
+    {
+        <a class="button primary" href="@MonthText.Close(closed.Next)">بررسی و بستن @closed.Next</a>
+        <p>@(ready.Count == 1 ? $"{closed.Next} تمام شده و آماده بستن است." : MonthText.SeveralReady(ready.Count)) اگر هزینه یا پرداختی از این ماه مانده، اول آن را ثبت کنید.</p>
+    }
+    else
+    {
+        <p>@(closed.Any ? "هنوز ماه دیگری برای بستن نیست." : $"{MonthText.NoneToClose}.") @closed.Next را از @closed.Next.Next.FirstDay می‌توانید ببندید.</p>
+    }
+
+    @if (rows.Count(row => row.IsClosed) > 1)
+    {
+        <p>فقط آخرین ماه بسته بازگشایی می‌شود. برای ماه قدیمی‌تر، ماه‌های پس از آن را یکی‌یکی بازگشایی کنید.</p>
+    }
+
+    <ul class="list">
+        @foreach (var row in rows)
+        {
+            <li>
+                @if (row.Month == closed.Last)
+                {
+                    <a class="list-row" href="@MonthText.Reopen(row.Month)">
+                        @Describe(row)
+                        <span class="action">بازگشایی <ForwardArrow /></span>
+                    </a>
+                }
+                else
+                {
+                    <div class="list-row">@Describe(row)</div>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    // Null when the months could not be read.
+    private IReadOnlyList<MonthRow>? rows;
+    private ClosedMonths closed = new(null);
+    private IReadOnlyList<JalaliMonth> ready = [];
+    // The name, or the number of a manager who is not a resident, by account.
+    private Dictionary<string, string> names = [];
+    private Dictionary<string, string> phones = [];
+
+    /// <summary>The month that was closed just now.</summary>
+    [SupplyParameterFromQuery]
+    private string? Closed { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Reopened { get; set; }
+
+    /// <summary>Set when an old form was sent, which changed nothing.</summary>
+    [SupplyParameterFromQuery]
+    private string? Old { get; set; }
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            closed = Database.ClosedMonths();
+            var today = JalaliDate.Today(Clock);
+            ready = closed.Ready(today.ToDateOnly());
+            var history = Database.MonthClosings.AsNoTracking().OrderByDescending(line => line.Id).ToList()
+                .ToLookup(line => line.LastDay);
+            names = Database.People.AsNoTracking().ToDictionary(person => person.Id, person => person.Name);
+            var by = history.SelectMany(lines => lines).Select(line => line.By).Distinct().ToList();
+            phones = Database.Users.AsNoTracking().Where(user => by.Contains(user.Id))
+                .ToDictionary(user => user.Id, user => user.UserName ?? "");
+
+            var months = new List<MonthRow>();
+            for (var month = ClosedMonths.First; month.FirstDay.ToDateOnly() <= today.ToDateOnly(); month = month.Next)
+            {
+                var day = month.LastDay.ToDateOnly();
+                months.Add(new(month, closed.Has(day), [.. history[day]]));
+            }
+
+            months.Reverse();
+            rows = months;
+        }
+        catch (DbException exception)
+        {
+            Log.LogError(exception, "The months could not be read.");
+        }
+    }
+
+    private RenderFragment Describe(MonthRow row) =>
+        @<span>
+            <strong>@row.Month · @(row.IsClosed ? "بسته" : "باز")</strong>
+            @if (!row.IsClosed)
+            {
+                <span class="detail">@(!ready.Contains(row.Month) ? "هنوز تمام نشده"
+                    : row.Month == closed.Next ? "آماده بستن" : $"پس از بستن {Before(row.Month)}")</span>
+            }
+            @foreach (var line in row.History)
+            {
+                <span class="detail">@(line.Reopened ? "بازگشایی شد" : "بسته شد"): @MonthText.Moment(line.At) · @if (names.TryGetValue(line.By, out var name))
+                    {<bdi>@name</bdi>}
+                    else
+                    {<bdi dir="ltr">@Digits.ToPersian(phones.GetValueOrDefault(line.By, ""))</bdi>}</span>
+            }
+        </span>;
+
+    private static JalaliMonth Before(JalaliMonth month) =>
+        JalaliDate.FromDateOnly(month.FirstDay.ToDateOnly().AddDays(-1)).YearMonth;
+
+    /// <param name="History">What was done with the month, the newest first.</param>
+    private sealed record MonthRow(JalaliMonth Month, bool IsClosed, IReadOnlyList<MonthClosing> History)
+    {
+        public bool WasReopened => !IsClosed && History is [{ Reopened: true }, ..];
+    }
+}

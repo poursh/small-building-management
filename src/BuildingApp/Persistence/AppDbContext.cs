@@ -28,6 +28,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<PaymentEntry> Payments => Set<PaymentEntry>();
 
+    public DbSet<MonthClosing> MonthClosings => Set<MonthClosing>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -102,6 +104,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                     + "AND (\"HoldingId\" IS NOT NULL OR \"CancelledOn\" IS NOT NULL)");
             });
         });
+        modelBuilder.Entity<MonthClosing>().HasOne<IdentityUser>().WithMany().HasForeignKey(line => line.By)
+            .OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<IdentityRole>().HasData(Role(RoleNames.Manager), Role(RoleNames.Resident));
     }
 

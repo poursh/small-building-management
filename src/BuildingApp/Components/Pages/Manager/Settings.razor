@@ -3,6 +3,7 @@
 @using System.Data.Common
 @inject AppDbContext Database
 @inject ILogger<Settings> Log
+@inject TimeProvider Clock
 
 <PageHeader Title="تنظیمات" AccountAddress="/account" />
 
@@ -12,7 +13,7 @@
 }
 else
 {
-    var missing = (balancesSaved ? 0 : 1) + (payment is null ? 1 : 0);
+    var missing = (balancesSaved || closed.Any ? 0 : 1) + (payment is null ? 1 : 0);
     @if (missing > 0)
     {
         <div class="alert info">
@@ -21,6 +22,15 @@ else
     }
 
     <ul class="list">
+        <li>
+            <a class="list-row" href="@MonthText.List">
+                <span>
+                    <strong>@MonthText.Title</strong>
+                    <span class="detail">@months</span>
+                </span>
+                <span class="action">باز کردن <ForwardArrow /></span>
+            </a>
+        </li>
         <li>
             <a class="list-row" href="/manager/settings/categories">
                 <span>
@@ -40,7 +50,7 @@ else
                     }
                     else
                     {
-                        <span class="detail warning">ثبت نشده</span>
+                        <span class="detail warning">ثبت نشده@(closed.Any ? $" · {ClosedMonths.First} بسته است" : "")</span>
                     }
                 </span>
                 <span class="action">باز کردن <ForwardArrow /></span>
@@ -82,6 +92,9 @@ else
     // How many categories there are; null when the settings could not be read.
     private int? categories;
     private bool balancesSaved;
+    private ClosedMonths closed = new(null);
+    // Which months wait to be closed, or are.
+    private string months = "";
     // Null while there are no payment instructions.
     private Instructions? payment;
 
@@ -89,6 +102,13 @@ else
     {
         try
         {
+            closed = Database.ClosedMonths();
+            months = closed.Ready(JalaliDate.Today(Clock).ToDateOnly()) switch
+            {
+                [var next] => MonthText.IsReady(next),
+                [var next, ..] ready => $"{MonthText.IsReady(next)} · {Digits.ToPersian($"{ready.Count}")} ماه باز مانده",
+                _ => closed.Any ? $"بسته تا پایان {closed.Last}" : MonthText.NoneToClose,
+            };
             balancesSaved = Database.Value(BuildingSettings.OpeningFundKey) is not null;
             var text = Database.Value(BuildingSettings.PaymentTextKey);
             var card = Database.Value(BuildingSettings.CardNumberKey);

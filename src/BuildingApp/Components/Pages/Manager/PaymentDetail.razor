@@ -15,9 +15,15 @@ else if (line is not null)
 {
     var payment = line.Payment;
     var cancelled = payment.CancelledOn is not null;
+    var month = MonthText.Of(payment.Date);
+    var locked = closed.Has(payment.Date);
 
     <PageHeader Title="جزئیات پرداخت" Back="@PaymentText.ListOf(payment.Date)" />
 
+    @if (Done == "cancel-closed" && locked && !cancelled)
+    {
+        <PageError What="@($"پرداخت لغو نشد. {month} بسته است.")" Then="برای لغو، اول ماه را بازگشایی کنید." />
+    }
     @if (success is not null)
     {
         <div class="alert success" role="status">✓ @success</div>
@@ -92,12 +98,16 @@ else if (line is not null)
     {
         <a class="button secondary" href="@PaymentText.Detail(next)">دیدن پرداخت جایگزین</a>
     }
-    @if (!cancelled)
+    @if (!cancelled && !locked)
     {
         <div class="button-row">
             <a class="button secondary" href="@PaymentText.Detail(Id)/correct">اصلاح</a>
             <a class="button danger" href="@PaymentText.Detail(Id)/cancel">لغو پرداخت</a>
         </div>
+    }
+    else if (!cancelled)
+    {
+        <ClosedNote Text="@($"{month} بسته است. این پرداخت اصلاح یا لغو نمی‌شود. برای تغییر، اول ماه را بازگشایی کنید.")" />
     }
 }
 
@@ -106,6 +116,8 @@ else if (line is not null)
     private bool loadFailed;
     // The id of the payment that corrects this one.
     private int? replacement;
+    private DateOnly replacementDate;
+    private ClosedMonths closed = null!;
     private string? success;
 
     [Parameter]
@@ -122,8 +134,11 @@ else if (line is not null)
             if (Database.Payments.AsNoTracking().SingleOrDefault(p => p.Id == Id) is { } payment)
             {
                 line = Database.Named([payment])[0];
-                replacement = Database.Payments.Where(p => p.ReplacesId == Id).Select(p => (int?)p.Id)
-                    .SingleOrDefault();
+                closed = Database.ClosedMonths();
+                if (Database.Payments.AsNoTracking().SingleOrDefault(p => p.ReplacesId == Id) is { } next)
+                {
+                    (replacement, replacementDate) = (next.Id, next.Date);
+                }
             }
         }
         catch (DbException exception)
@@ -160,11 +175,14 @@ else if (line is not null)
         ];
         if (stored.CancelledOn is null)
         {
-            lines.Add("مشخصات زیر همان است که ثبت شده. برای تغییر آن «اصلاح» و برای لغو آن «لغو پرداخت» را بزنید.");
+            lines.Add("مشخصات زیر همان است که ثبت شده. " + (closed.Has(stored.Date)
+                ? $"{MonthText.Of(stored.Date)} بسته است؛ برای تغییر، اول ماه را بازگشایی کنید."
+                : "برای تغییر آن «اصلاح» و برای لغو آن «لغو پرداخت» را بزنید."));
         }
         else if (replacement is not null)
         {
-            lines.Add("این پرداخت بعداً اصلاح شده است. برای تغییر، «دیدن پرداخت جایگزین» را بزنید و همان را اصلاح کنید.");
+            lines.Add("این پرداخت بعداً اصلاح شده است. برای تغییر، «دیدن پرداخت جایگزین» را بزنید"
+                + (closed.Has(replacementDate) ? "." : " و همان را اصلاح کنید."));
         }
 
         if (stored.ReplacesId is null)

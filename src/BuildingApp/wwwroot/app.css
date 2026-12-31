@@ -384,6 +384,14 @@ textarea {
     text-decoration: underline;
 }
 
+/* A link on a line of its own in a message about a closed month (docs/design/issue-77/notes.md). */
+.alert.linked a {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-touch);
+    text-decoration: underline;
+}
+
 /* A heading under the error summary does not touch it. */
 .alert + form h2 {
     margin-top: var(--spacing-4);
@@ -444,6 +452,12 @@ form:has(#no-new:checked) .new-person {
             margin-top: var(--spacing-2);
         }
 
+    /* The list on the page that confirms reopening a month. */
+    .card.consequences ul {
+        margin: var(--spacing-2) 0 0;
+        padding-inline-start: 1.25rem;
+    }
+
 .field-help {
     margin: var(--spacing-1) 0 0;
     color: var(--color-text-secondary);
@@ -488,6 +502,11 @@ form:has(#no-new:checked) .new-person {
 .card.party {
     margin-top: var(--spacing-4);
 }
+
+    /* The reason in the place of a button (docs/design/issue-77/notes.md). */
+    .card.party > .field-help {
+        margin-top: var(--spacing-4);
+    }
 
 .card .facts {
     margin: 0;
@@ -846,6 +865,11 @@ form:has(#split-all:checked) .one-unit {
 
     .card.bill p {
         margin: 0;
+    }
+
+    /* The reason in the place of the form. */
+    .card.bill > .field-help {
+        margin-top: var(--spacing-1);
     }
 
     .card.bill h3 {

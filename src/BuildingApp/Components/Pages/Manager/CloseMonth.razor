@@ -1,0 +1,208 @@
+@page "/manager/settings/months/{Month}/close"
+@using System.Data.Common
+@using System.Security.Claims
+@using BuildingApp.Persistence
+@using BuildingApp.Residents
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ILogger<CloseMonth> Log
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+@* docs/design/issue-77/notes.md *@
+@if (month is not null)
+{
+    <PageHeader Title="@($"بستن {month}")" Back="@MonthText.List" />
+
+    @if (failed)
+    {
+        <LoadFailure Message="@($"اطلاعات {month} دریافت نشد. دوباره تلاش کنید.")" Address="@MonthText.Close(month)" />
+    }
+    else if (ownerless.Count > 0)
+    {
+        <PageError What="@($"{month} را هنوز نمی‌توان بست.")"
+                   Then="@($"{(ownerless is [var only] ? $"مالک {UnitText.Name(only.Number)} ثبت نشده است." : "مالک این واحدها ثبت نشده است.")} اول مالک را ثبت کنید، سپس ماه را ببندید.")" />
+        @foreach (var unit in ownerless)
+        {
+            <a class="button secondary" href="/manager/units/@unit.Id/owner">ثبت مالک @UnitText.Name(unit.Number)</a>
+        }
+    }
+    else if (view is not null)
+    {
+        <div class="overview">
+            <div class="alert info">
+                <p>پس از بستن، هزینه‌ها و پرداخت‌های @month اصلاح یا لغو نمی‌شود و مالک و مستأجر آن روزها عوض نمی‌شود. @(IsFirst ? "مانده‌های اول دوره هم دیگر تغییر نمی‌کند. " : "")اگر لازم شد، ماه را بازگشایی کنید.</p>
+                <p>بستن، مانده‌ها و موجودی صندوق را عوض نمی‌کند. موارد زیر مانع بستن نیست.</p>
+            </div>
+
+            @if (view.IsEmpty)
+            {
+                <div class="alert warning">@month خالی است: هزینه یا پرداختی ندارد که در مانده‌ها حساب شود.</div>
+            }
+
+            @if (view.NoOpening)
+            {
+                <div class="alert warning linked">
+                    <p>مانده‌های اول دوره هنوز ثبت نشده است. پس از بستن، برای ثبت آن‌ها باید ماه را بازگشایی کنید.</p>
+                    <a href="@OpeningBalanceText.Address">@OpeningBalanceText.Title</a>
+                </div>
+            }
+
+            <UnpaidExpenses Rows="@view.Unpaid" Title="@($"هزینه‌های پرداخت‌نشده تا پایان {month}")" />
+
+            <section class="card shares" aria-labelledby="debts">
+                <h2 id="debts">بدهکاران در پایان @month</h2>
+                @if (view.Debts.Count == 0)
+                {
+                    <p>کسی بدهکار نیست.</p>
+                }
+                else
+                {
+                    <p class="field-help">پرداخت‌های پس از @month.LastDay حساب نشده است.</p>
+                    <ul>
+                        @foreach (var debt in view.Debts)
+                        {
+                            <li>
+                                <span>
+                                    <strong>@debt.Unit · <bdi>@debt.Name</bdi></strong>
+                                    <span class="detail">@PaymentText.Role(debt.Of.Owner)@if (debt.Of.LastDay is { } left)
+                                        {<text> پیشین تا <span class="whole">@HandoverDate.Show(left)</span></text>} · @ExpenseText.Kind(debt.Of.Kind)</span>
+                                </span>
+                                <span>@ExpenseText.Amount(-debt.Of.Balance)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <FundCard Fund="@view.Fund" Label="@($"موجودی صندوق، جمع امروز ({JalaliDate.Today(Clock)})")"
+                      Note="@($"جمع پایان {month.Name} نیست؛ ثبت‌های پس از آن هم حساب شده است.")" />
+
+            <form method="post" @formname="close" @onsubmit="CloseAsync">
+                <AntiforgeryToken />
+                <input type="hidden" name="Input.State" value="@view.State" />
+                <button type="submit" class="button primary">بله، بسته شود</button>
+                <a class="button secondary" href="@MonthText.List">انصراف</a>
+            </form>
+        </div>
+    }
+    else
+    {
+        @* A sent form is answered by its handler, which needs the form to be there. *@
+        <form method="post" @formname="close" @onsubmit="CloseAsync" hidden></form>
+    }
+}
+
+@code {
+    // Null when the address is not a month.
+    private JalaliMonth? month;
+    private bool failed;
+    private IReadOnlyList<Unit> ownerless = [];
+    // Null while a sent form is answered.
+    private Check? view;
+
+    [Parameter]
+    public string Month { get; set; } = "";
+
+    /// <summary>How many lines the history of the month had when the form was shown.</summary>
+    [SupplyParameterFromForm(Name = "Input.State", FormName = "close")]
+    private string? State { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    private bool IsFirst => month == ClosedMonths.First;
+
+    protected override void OnInitialized()
+    {
+        month = MonthText.Read(Month);
+        if (month is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        if (HttpMethods.IsPost(HttpContext.Request.Method))
+        {
+            return;
+        }
+
+        var waits = false;
+        try
+        {
+            var closed = Database.ClosedMonths();
+            waits = closed.Next == month && closed.Ready(JalaliDate.Today(Clock).ToDateOnly()).Count > 0;
+            if (waits)
+            {
+                ownerless = Database.UnitsWithoutOwner();
+                view = Read(month);
+            }
+        }
+        catch (DbException exception)
+        {
+            Fail(exception);
+            return;
+        }
+
+        if (!waits)
+        {
+            Navigation.NavigateTo(MonthText.List);
+        }
+    }
+
+    private Check Read(JalaliMonth month)
+    {
+        var (first, last) = (month.FirstDay.ToDateOnly(), month.LastDay.ToDateOnly());
+        var names = Database.People.AsNoTracking().ToDictionary(person => person.Id, person => person.Name);
+        var debts = UnitNumber.InOrder(Database.Units.AsNoTracking().ToList(), unit => unit.Number, unit => unit.Id)
+            .SelectMany(unit => new UnitLedger(Database, unit.Id).BalancesAt(last)
+                .Where(row => row.Balance < 0)
+                .Select(row => new Debt(UnitText.Name(unit.Number), names[row.Person], row)));
+
+        return new(
+            Database.HistoryOf(month).Count,
+            !Database.Expenses.Any(e => e.CancelledOn == null && e.Date >= first && e.Date <= last)
+                && !Database.Payments.Any(p => p.CancelledOn == null && p.Date >= first && p.Date <= last),
+            IsFirst && Database.Value(BuildingSettings.OpeningFundKey) is null,
+            Database.UnpaidExpenses(last), [.. debts], Database.FundBalance());
+    }
+
+    private async Task CloseAsync()
+    {
+        CloseAnswer answer;
+        try
+        {
+            answer = await Database.CloseMonthAsync(month!, MonthText.ReadState(State),
+                HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!, Clock);
+            if (answer == CloseAnswer.NoOwner)
+            {
+                ownerless = Database.UnitsWithoutOwner();
+            }
+        }
+        catch (DbException exception)
+        {
+            Fail(exception);
+            return;
+        }
+
+        if (answer != CloseAnswer.NoOwner)
+        {
+            Navigation.NavigateTo(answer == CloseAnswer.Done
+                ? $"{MonthText.List}?closed={ExpenseText.MonthValue(month!)}" : MonthText.OldForm);
+        }
+    }
+
+    private void Fail(DbException exception)
+    {
+        Log.LogError(exception, "The month {Month} could not be read or closed.", Month);
+        failed = true;
+    }
+
+    /// <param name="State">How many lines the history of the month has.</param>
+    /// <param name="IsEmpty">Whether nothing of the month counts.</param>
+    /// <param name="NoOpening">Whether the opening balances were never saved and this month is their last chance.</param>
+    private sealed record Check(int State, bool IsEmpty, bool NoOpening,
+        IReadOnlyList<UnpaidExpense> Unpaid, IReadOnlyList<Debt> Debts, long Fund);
+
+    private sealed record Debt(string Unit, string Name, DatedBalance Of);
+}
