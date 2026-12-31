@@ -11,7 +11,7 @@
 @if (expense is not null)
 {
     var date = JalaliDate.FromDateOnly(expense.Date).ToString();
-    <PageHeader Title="@($"قبض {category}")" Back="@List" />
+    <PageHeader Title="@($"قبض {category}")" Back="@back" />
 
     @if (!Bills.Exists(expense.Bill!))
     {
@@ -20,7 +20,7 @@
             <h2>قبض در دسترس نیست</h2>
             <p>بعداً دوباره تلاش کنید یا به مدیر ساختمان خبر دهید.</p>
         </div>
-        <a class="button primary" href="@List">بازگشت به ساختمان</a>
+        <a class="button primary" href="@back">@(toReport ? "بازگشت به گزارش" : "بازگشت به ساختمان")</a>
     }
     else
     {
@@ -57,6 +57,8 @@
     private ExpenseEntry? expense;
     private string category = "";
     private long? share;
+    private bool toReport;
+    private string back = "";
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = null!;
@@ -67,10 +69,8 @@
     [SupplyParameterFromQuery(Name = "unit")]
     private string? Asked { get; set; }
 
-    // The month of the expense on the building screen, which is where its row is.
-    private string List =>
-        $"/building?month={ExpenseText.MonthValue(JalaliDate.FromDateOnly(expense!.Date).YearMonth)}"
-        + (View.Unit(Asked) is { } unit ? $"&unit={unit}" : "");
+    [SupplyParameterFromQuery(Name = "from")]
+    private string? From { get; set; }
 
     protected override void OnInitialized()
     {
@@ -86,6 +86,11 @@
 
         expense = stored;
         category = Database.ExpenseCategories.Find(stored.CategoryId)!.Name;
+        // The month of the expense, which is where its row is: in the report while that month has one.
+        var month = JalaliDate.FromDateOnly(stored.Date).YearMonth;
+        toReport = From == ReportText.From && Database.ClosedMonths().Has(stored.Date);
+        back = toReport ? ReportText.Page(month, Asked)
+            : $"/building?month={ExpenseText.MonthValue(month)}" + (View.Unit(Asked) is { } unit ? $"&unit={unit}" : "");
         // The share of the chosen unit, if this person held the account it is charged to.
         if (shown is not null && Database.HistoryOf(shown.Unit.Id).HolderOn(stored.Kind, stored.Date) == person)
         {

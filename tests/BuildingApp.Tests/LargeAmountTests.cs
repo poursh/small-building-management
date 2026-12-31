@@ -85,6 +85,8 @@ public class LargeAmountTests
     [InlineData(".card.fund .total .whole")]
     [InlineData(".card.fund .facts dd .whole")]
     [InlineData(".month-total .facts .whole")]
+    [InlineData(".card.statement .facts dd .whole")]
+    [InlineData(".report .entry .detail .whole")]
     [InlineData(".entry .pair strong.whole")]
     [InlineData(".entry .after .whole")]
     [InlineData(".overview .pair .whole")]
@@ -111,6 +113,7 @@ public class LargeAmountTests
     [Theory]
     [InlineData(".month-total .facts dd:has(> .whole)")]
     [InlineData(".card.fund .facts dd:has(> .whole)")]
+    [InlineData(".card.statement .facts dd:has(> .whole)")]
     public void A_sum_moves_below_its_label_before_it_parts_from_its_word(string selector)
     {
         Assert.Contains("flex-basis: auto;", Declarations(selector));

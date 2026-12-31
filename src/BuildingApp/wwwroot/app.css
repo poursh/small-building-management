@@ -1170,6 +1170,177 @@ form:has(#split-all:checked) .one-unit {
     margin-top: var(--spacing-2);
 }
 
+/* The monthly report, docs/design/issue-78/notes.md. The unit and the date, under the header. */
+.report-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--spacing-4);
+    min-height: var(--size-touch);
+}
+
+    .report-line .unit-chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--size-touch);
+    }
+
+    .report-line .unit-name {
+        font-weight: 500;
+    }
+
+    .report-line .ready {
+        color: var(--color-text-secondary);
+        font-size: var(--text-supporting-size);
+    }
+
+.report .whole {
+    white-space: nowrap;
+}
+
+/* The sum of one account over the month. */
+.card.statement {
+    margin-top: var(--spacing-4);
+}
+
+.report-line + .statements > .card:first-child {
+    margin-top: var(--spacing-1);
+}
+
+.card.statement p {
+    margin: 0;
+}
+
+.card.statement p + .facts, .card.statement .facts + p {
+    margin-top: var(--spacing-2);
+}
+
+.card.statement .facts div + div {
+    margin-top: var(--spacing-2);
+}
+
+.card.statement dt {
+    color: var(--color-text-primary);
+    font-size: var(--text-body-size);
+}
+
+    .card.statement dt .detail {
+        display: block;
+        color: var(--color-text-secondary);
+        font-size: var(--text-supporting-size);
+    }
+
+.card.statement .facts .end {
+    padding-top: var(--spacing-2);
+    border-top: 1px solid var(--color-border);
+}
+
+.card.statement .end dt {
+    font-weight: 600;
+}
+
+.card.statement .end dd {
+    font-size: min(var(--text-heading-2-size), 8.7vw);
+}
+
+/* A link to another page of the resident, on a line of its own. */
+.report-link {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-touch);
+}
+
+.print-only {
+    display: none;
+}
+
+/* Only a page with a report; the others print as they are. */
+@media print {
+    body:has(.report) {
+        background: none;
+    }
+
+    main:has(.report) {
+        max-width: none;
+        padding: 0 1px; /* the edge of a card is cut off at the very end of the paper */
+        line-height: 1.6;
+    }
+
+        main:has(.report) .page-header h1 {
+            text-align: start;
+        }
+
+        main:has(.report) .has-back > a, .report .no-print, .report .unit-chip [aria-hidden], .report .unit-chip::before {
+            display: none;
+        }
+
+    .report .print-only {
+        display: block;
+        margin: 0;
+    }
+
+    .report .report-line, .report .report-line .unit-chip {
+        min-height: 0;
+    }
+
+    .report .unit-chip {
+        padding: 0;
+        color: inherit;
+    }
+
+    .report h2.section {
+        margin-top: var(--spacing-4);
+    }
+
+    .report .list {
+        margin-top: var(--spacing-2);
+    }
+
+    .report .statements {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--spacing-4);
+    }
+
+        .report .statements > .card {
+            flex: 1;
+            margin-top: var(--spacing-1);
+        }
+
+    .report .card {
+        box-shadow: none;
+    }
+
+    .report .card, .report .list-row {
+        break-inside: avoid;
+    }
+
+    /* The browser leaves out the fill. */
+    .report .card.fund .deficit {
+        padding: 0;
+        background: none;
+        color: var(--color-text-error);
+    }
+
+    .report .list li + li {
+        margin-top: 0;
+    }
+
+    .report .list-row.entry {
+        flex-direction: row;
+        flex-wrap: wrap;
+        min-height: 0;
+        padding: var(--spacing-1) 0;
+        border-width: 0 0 1px;
+        border-radius: 0;
+    }
+
+        .report .entry .pair:first-child {
+            flex: 1 0 100%;
+        }
+}
+
 /* Large amounts at large text (docs/design/issue-71/notes.md, sizes in docs/design/issue-75/notes.md):
    the side padding does not double on a narrow screen, the large amount has a size tied to the screen
    width, and its word may move to the next line. Last, so that it wins over the rules above. Dates, roles and unit names stay whole. */
@@ -1188,13 +1359,20 @@ main, .card, .list-row {
 
 .card.balance .whole, .card.fund .total .whole, .card.fund .facts dd .whole,
 .month-total .facts .whole, .entry .pair strong.whole, .entry .after .whole,
-.overview .pair .whole, .overview .list-row .amount .whole, .overview h2.section .whole {
+.overview .pair .whole, .overview .list-row .amount .whole, .overview h2.section .whole,
+.card.statement .facts dd .whole {
     white-space: normal;
 }
 
 /* A sum moves to the next line whole, as before, and only there parts from its word. */
-.month-total .facts dd:has(> .whole), .card.fund .facts dd:has(> .whole) {
+.month-total .facts dd:has(> .whole), .card.fund .facts dd:has(> .whole), .card.statement .facts dd:has(> .whole) {
     flex-basis: auto;
+}
+
+/* The own share in a row of the report: under its words first, and only then in two parts. */
+.report .entry .detail .whole {
+    display: inline-block;
+    white-space: normal;
 }
 
 .overview h2.section .whole {

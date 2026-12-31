@@ -136,3 +136,15 @@ Design and texts: `docs/design/issue-77/notes.md`.
 - A mistake in a closed month is corrected by reopening it. Only the last closed month can be reopened. Who closed or reopened a month, and when, is kept.
 - The rule is one date, `ClosedMonths`. A form that depends on it asks inside its write transaction. `ManagerFormTests` lists every manager form as locked or allowed.
 - The balances at the end of a month come from `UnitLedger.BalancesAt`.
+
+## Monthly report for residents (approved 2026-12-31)
+
+Design and texts: `docs/design/issue-78/notes.md`.
+
+- Each closed month has a report at `/report` for each unit of a resident: for each of their accounts the balance at the start, their shares, their payments and the balance at the end; then the expenses of the building they may see, and the fund. Start + payments − shares = end, the end is the start of the next report, and it equals the running balance on "My account".
+- It is calculated each time and never stored. An open, reopened or unknown month, and a unit that is not theirs, give the normal "not found" page, without a reason.
+- Access follows the rules of the other resident pages (`ResidentUnits`, `ListedAccounts`, `ExpensesSeenBy`). A hidden one-unit expense is not in the total either. The total payments of the building for one month are never shown, because with one payer they are that unit's payment.
+- An old monthly account that is settled at the start and the end of a month and has no entry in it is left out of that report. "My account" still lists it.
+- The fund total and the paid or unpaid state are those of today, and say so.
+- Home shows the newest report, marked new until 14 days after the last closing. No message is sent.
+- Everything on the page is read in one read transaction (`ReadTogether`), so that a correction in between is seen as a whole or not at all.

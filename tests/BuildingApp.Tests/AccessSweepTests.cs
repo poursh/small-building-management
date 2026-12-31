@@ -32,7 +32,7 @@ public class AccessSweepTests
 
     // What another unit's resident gets for their own pages; "?unit=" names unit 1.
     private static readonly string[] OwnAccount = ["/account", "/account/password"];
-    private static readonly string[] OwnUnit = ["/", "/building", "/my-account", "/units"];
+    private static readonly string[] OwnUnit = ["/", "/building", "/my-account", "/report", "/units"];
     private static readonly string[] StatusPages = ["/Error", "/not-found"];
     private static readonly string[] Bills = ["/building/bill/{Id:int}", "/expenses/{id:int}/bill"];
 
@@ -173,8 +173,37 @@ public class AccessSweepTests
                 var expected = Bills.Contains(pattern) ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden;
                 Assert.Equal((address, expected), (address, response.StatusCode));
                 await Clean(response, address, secrets);
+                if (pattern == Bills[0])
+                {
+                    // Opened from the report it is the same page.
+                    await ResidentHomeTests.NotFound(client, $"{address}?from=report");
+                }
             }
         }
+    }
+
+    // The report of a closed month, which has the expenses of the building and the shares and payments of unit 1.
+    [Fact]
+    public async Task The_report_of_the_month_shows_a_neighbour_nothing_of_the_unit()
+    {
+        await using var world = await SettingsWorld.Create();
+        var target = await Target.Create(world);
+        var neighbour = await Resident(world, SettingsWorld.Owner);
+        const string month = "/report?month=1405-09";
+
+        var own = await neighbour.GetAsync(month);
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        Assert.Contains("واحد ۲", await TestApp.Read(own));
+        await Clean(own, month, Secrets);
+        await ResidentHomeTests.NotFound(neighbour, $"{month}&unit={target.Unit}");
+
+        // The owner of unit 1 has the expense in theirs, so its absence above means something.
+        var owner = await TestApp.Read(await (await Resident(world, UnitOwner)).GetAsync(month));
+        Assert.Contains(SecretExpense, Plain(owner));
+        Assert.Contains(SecretNote, owner);
+        // The payment and the opening balance were the tenant's, who has left.
+        Assert.DoesNotContain(SecretPayment, Plain(owner));
+        Assert.DoesNotContain(SecretOpening, Plain(owner));
     }
 
     private static async Task SentToSignIn(HttpClient client, string address)
@@ -260,6 +289,8 @@ public class AccessSweepTests
             Assert.NotEqual("", target.Backup);
 
             target.patterns = [.. AccessTests.Routes(world.App).Select(AccessTests.Address).Order()];
+            // So that the monthly report is there.
+            await ClosedWorld.Close(world);
             if (leave)
             {
                 await target.TenantLeaves(world);
