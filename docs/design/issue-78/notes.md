@@ -197,7 +197,7 @@ With the browser's own print command. No print button: it would work only with s
 - **Added, print only, under the title:** `خصوصی: مانده حساب واحد ۳ در این برگه است.` (Private: the balance of unit 3 is on this page.) It is there so that nobody pins the page to the wall. Left out when the page has no account figures. The name of the person is not printed.
 - Always light, white page, no shadow, full width, line height 1.6. The title is at the right. Two account cards stand side by side. The rows lose their boxes and have a thin line between them; date and own share stand on one line. A card or row is not split between two pages.
 - The browser drops fills, so the pill `کسری` becomes red text. No meaning is lost, because every status is a word.
-- The example, with seven expenses, just fits on one page on the board: about 1040 of the 1047 px between margins of 10 mm. With more expenses, or wider margins, the report takes two pages. That is fine.
+- The example, with seven expenses, just fits on one page: about 1040 of the 1047 px between margins of 10 mm, measured in Chrome. For that the space above the headings and the list is smaller than on the screen, and the row with the unit has no minimum height. With more expenses, or wider margins, the report takes two pages. That is fine.
 
 ## Privacy
 
@@ -228,7 +228,7 @@ The report does not show payments of the building, the number of debtors, or any
 
 The home boards end after `روش پرداخت`; the rest is as today. The bill page has no board, because only the target of its back link changes. Penpot draws the separator `٬` as a comma; the app keeps `٬`. Line breaks in long texts can differ by a word in a browser. The balance and fund cards are drawn without their light shadow.
 
-At 320 px and 200% text the title is on two lines beside the back link. Most values are under their label at the left; only a short one, such as `آب`, keeps its amount beside it. The small text stays with its label, above the value. The page is long (about 5,800 px), but the account cards come first.
+At 320 px and 200% text the title is on two lines beside the back link. Most values are under their label at the left; only a short one, such as `آب`, keeps its amount beside it. The small text stays with its label, above the value. The page is long (about 5,900 px), but the account cards come first.
 
 ## Styles
 
@@ -246,6 +246,8 @@ New rules, all with existing values. The content of the page is in `<div class="
 /* The sum of one account. */
 .card.statement { margin-top: var(--spacing-4); }
 .report-line + .statements > .card:first-child { margin-top: var(--spacing-1); }
+.card.statement p { margin: 0; }
+.card.statement p + .facts, .card.statement .facts + p { margin-top: var(--spacing-2); }
 .card.statement .facts div + div { margin-top: var(--spacing-2); }
 .card.statement dt { color: var(--color-text-primary); font-size: var(--text-body-size); }
 .card.statement dt .detail { display: block; color: var(--color-text-secondary); font-size: var(--text-supporting-size); }
@@ -256,14 +258,20 @@ New rules, all with existing values. The content of the page is in `<div class="
 /* A link to another page of the resident. */
 .report-link { display: flex; align-items: center; min-height: var(--size-touch); }
 
+.report .whole { white-space: nowrap; }
 .print-only { display: none; }
 
 @media print {
-    main:has(.report) { max-width: none; padding: 0; }
+    main:has(.report) { max-width: none; padding: 0 1px; } /* without the 1px the edge of a card is cut off */
     body:has(.report) { background: none; }
     .print-only { display: block; }
     main:has(.report) { line-height: 1.6; }
     main:has(.report) .page-header h1 { text-align: start; }
+    .report .report-line, .report .report-line .unit-chip { min-height: 0; }
+    .report .unit-chip { padding: 0; color: inherit; }
+    .report h2.section { margin-top: var(--spacing-4); }
+    .report .list { margin-top: var(--spacing-2); }
+    .report .card.fund .deficit { padding: 0; background: none; color: var(--color-text-error); }
     .report .statements { display: flex; gap: var(--spacing-4); align-items: flex-start; }
     .report .statements > .card { flex: 1; margin-top: var(--spacing-1); }
     .report .card { box-shadow: none; }
@@ -276,7 +284,8 @@ New rules, all with existing values. The content of the page is in `<div class="
 ```
 
 - Amounts use `.whole` as in the other cards: number and `ریال` go to the next line together and part only where they do not fit.
-- 12-digit amounts at 320 px and 200% text, calculated with the factors of issue 75: end balance 27.84 px, 248 px wide; other amounts 28 px, 249.5 px; `سهم شما:` with an amount in 24 px, 214 px, under its word. Room: 254 px. The developer confirms them in a browser.
+- 12-digit amounts at 320 px and 200% text, measured in Chrome with `۳۳۳٬۳۳۳٬۳۳۳٬۳۳۳`: end balance 27.84 px, 248 px wide; other amounts 28 px, 249 px; the own share in a row 24 px, 209 px, and about 252 px with `ریال`, under its words. Room: 254 px. An amount that does not fit with `ریال` parts from it there, and no number is split.
+- The parts left out of the print have the class `no-print`.
 
 ## Accessibility
 
