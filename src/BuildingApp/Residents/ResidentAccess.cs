@@ -89,4 +89,22 @@ public static class ResidentAccess
                     && (holding.Until == null || expense.Date < holding.Until));
         };
     }
+
+    /// <summary>
+    /// The expenses a person sees on the screens of one of their units, newest first: those of
+    /// <see cref="ExpensesSeenBy"/>, with the expenses of a single unit only for this one.
+    /// </summary>
+    public static IReadOnlyList<ExpenseEntry> ListedExpenses(this AppDbContext database, string person, int unit)
+    {
+        var seen = database.ExpensesSeenBy(person);
+
+        return
+        [
+            .. database.Expenses.AsNoTracking().Include(expense => expense.Shares)
+                .OrderByDescending(expense => expense.Date).ThenByDescending(expense => expense.Id)
+                .AsEnumerable()
+                .Where(expense => seen(expense)
+                    && (expense.Shares is not [{ Weight: null } only] || only.UnitId == unit)),
+        ];
+    }
 }

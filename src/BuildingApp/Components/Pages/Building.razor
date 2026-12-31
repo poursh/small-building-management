@@ -149,15 +149,9 @@ else if (shown is not null)
         }
     }
 
-    // What this person sees, with the expenses of one unit only for the chosen one.
     private void Read(string person, int unit)
     {
-        var seen = Database.ExpensesSeenBy(person);
-        var listed = Database.Expenses.AsNoTracking().Include(expense => expense.Shares)
-            .OrderByDescending(expense => expense.Date).ThenByDescending(expense => expense.Id)
-            .AsEnumerable()
-            .Where(expense => seen(expense)
-                && (expense.Shares is not [{ Weight: null } only] || only.UnitId == unit))
+        var listed = Database.ListedExpenses(person, unit)
             .Select(expense => (Expense: expense, Date: JalaliDate.FromDateOnly(expense.Date)))
             .ToList();
         var categories = Database.ExpenseCategories.ToDictionary(category => category.Id, category => category.Name);
