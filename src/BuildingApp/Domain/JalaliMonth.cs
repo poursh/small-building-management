@@ -32,6 +32,9 @@ public sealed record JalaliMonth
 
     public JalaliDate LastDay => new(Year, Month, new PersianCalendar().GetDaysInMonth(Year, Month));
 
+    /// <summary>The month after this one.</summary>
+    public JalaliMonth Next => Month == 12 ? new(Year + 1, 1) : new(Year, Month + 1);
+
     /// <summary>The month as the interface shows it, such as آذر ۱۴۰۵.</summary>
     public override string ToString() =>
         $"{Name} {Digits.ToPersian(Year.ToString(CultureInfo.InvariantCulture))}";

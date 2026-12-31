@@ -26,9 +26,9 @@ internal sealed class SettingsWorld : IAsyncDisposable
 
     public static readonly DateOnly Start = new JalaliDate(1405, 9, 1).ToDateOnly();
 
-    private readonly TestClock clock = new();
+    private SettingsWorld() => App = new(Clock);
 
-    private SettingsWorld() => App = new(clock);
+    public TestClock Clock { get; } = new();
 
     public TestApp App { get; }
 
@@ -96,7 +96,7 @@ internal sealed class SettingsWorld : IAsyncDisposable
     {
         var response = await TestApp.Post(Manager, address, confirm, new() { ["Input.Step"] = "save" });
         // An open session is checked again once time has passed since it was made.
-        clock.Advance(TimeSpan.FromSeconds(1));
+        Clock.Advance(TimeSpan.FromSeconds(1));
         return response;
     }
 

@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228200756_AddSentValues";
+    public override string LastMigrationId => "20261231103147_AddMonthClosings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -154,6 +154,32 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_Holdings_Period", "\"From\" >= '2026-11-22' AND (\"Until\" IS NULL OR \"Until\" > \"From\")");
                     });
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.MonthClosing", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("At")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("By")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateOnly>("LastDay")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Reopened")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("By");
+
+                b.ToTable("MonthClosings");
             });
 
         modelBuilder.Entity("BuildingApp.Persistence.OpeningBalance", b =>
@@ -559,6 +585,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("BuildingApp.Persistence.Unit", null)
                     .WithMany()
                     .HasForeignKey("UnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("BuildingApp.Persistence.MonthClosing", b =>
+            {
+                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    .WithMany()
+                    .HasForeignKey("By")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });
