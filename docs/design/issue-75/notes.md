@@ -1,6 +1,6 @@
 # Issue #75: split amounts and words at large text, and three small layout faults
 
-**Status: waiting for approval.**
+**Status: approved 2026-12-31, with criterion 8 widened: the space under a message is also fixed on "add tenant", "change tenant", "change owner" and "set password" (see criterion 6).**
 
 - Penpot file: `version-1`
 - Penpot page: `issue-75`
@@ -29,7 +29,7 @@ One digit `۳` is 0.675 at weight 600. The next widest, `۵`, `۷` and `۸`, are
 
 ## The changes
 
-CSS only, except one class name in `Correct.razor`. No written colours.
+CSS only. No written colours.
 
 ```css
 /* 1. Large amounts: replaces 9.5vw in the last block of app.css. */
@@ -77,8 +77,8 @@ CSS only, except one class name in `Correct.razor`. No written colours.
     border-radius: var(--radius-element);
 }
 
-/* 6. */
-.card.correction {
+/* 6. A card directly under a message. */
+.alert + .card:not(.consequences) {
     margin-top: var(--spacing-4);
 }
 
@@ -158,11 +158,11 @@ The rule covers all rows with an action, so categories and the manager's list of
 
 ### Criterion 6: "correct tenant"
 
-The warning is followed by a card without a top margin. In `Correct.razor` the class `correction` is added to the card directly after the warning, in all three steps: form (`section.card`), confirm and undo (`dl.card`). The space is 16 px, as between other parts of a page (32 px at 200% text). The card with consequences keeps its 8 px.
+The warning is followed by a card without a top margin. One general rule gives a card directly after a message a top margin. It covers all three steps: form (`section.card`), confirm and undo (`dl.card`). The space is 16 px, as between other parts of a page (32 px at 200% text). The card with consequences keeps its 8 px.
 
 `correct-owner` is the same component, so it gets the same space.
 
-The same 0 px gap exists on "add tenant" (check step), "change tenant" and "change owner" (form with an error) and "set password" (after saving or with an error). Criterion 8 allows a change only on "correct tenant", so these stay as they are. **If you want them fixed too**, use one general rule in place of the class, `.alert + .card:not(.consequences) { margin-top: var(--spacing-4); }`, and widen criterion 8.
+The same 0 px gap exists on "add tenant" (check step), "change tenant" and "change owner" (form with an error) and "set password" (after saving or with an error). The user widened criterion 8 on 2026-12-31, so the same rule fixes these too. They have no board. Any other page where a card directly follows a message must keep the space it has today.
 
 ### Criterion 7: opening balances
 
@@ -250,10 +250,10 @@ In Chrome, Firefox and WebKit:
 3. Settings, categories and units at 320 px and 200%: no word split. At 360 px the action is beside the text.
 4. Backup ready at 320 and 360 px, 100%, 150% and 200%: the name is on one line.
 5. Focus on each tab with the keyboard, 100% and 200%, light and dark, also on the first, the last and the current tab: four sides visible, label not touched. Look at it on a real phone with a home bar if possible.
-6. Correct tenant, correct owner: 16 px under the warning in the form, confirm and undo steps.
+6. Correct tenant, correct owner: 16 px under the warning in the form, confirm and undo steps. Add tenant (check step), change tenant and change owner (form with an error), set password (saved and error): 16 px under the message. Other pages with a card under a message: the same space as before.
 7. Opening balances at 320, 340, 360 and 390 px, 100%: type and save 333333333333 with Persian and Latin digits, with and without separators. For each field `scrollWidth` equals `clientWidth`. `بستانکار` is whole in the select.
 8. Every page at 320 and 360 px, 200%: `document.documentElement.scrollWidth` equals `clientWidth`.
-9. Screenshots at 100% before and after: the same, except for the three allowed changes.
+9. Screenshots at 100% before and after: the same, except for the allowed changes: the focus ring, the space under messages on the pages in item 6, and the opening balances fields.
 
 ## Open points
 
@@ -261,4 +261,4 @@ In Chrome, Firefox and WebKit:
 2. **For the developer:** confirm that the opening balances measurement was at 100% text. The calculation gives exactly the same 111 px.
 3. At 200% text a typed 12-digit amount is not fully visible in any amount field (279 px needed, at most 238 px available at 320 px). A field does not wrap; it scrolls inside itself. Criterion 7 asks only for 100% text, so this stays as issue 71 left it.
 4. With the fallback font Tahoma the widths differ. If a text does not fit then, it breaks and the page does not scroll.
-5. No criterion had to be changed. Criteria 6 and 8 together leave the same gap on three other kinds of page; see criterion 6.
+5. Criteria 6 and 8 were widened by the user on 2026-12-31; see criterion 6.
