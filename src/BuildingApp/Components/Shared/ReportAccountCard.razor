@@ -1,0 +1,86 @@
+@* The sum of one account over a month: docs/design/issue-78/notes.md. *@
+@using BuildingApp.Persistence
+<section class="card statement" aria-labelledby="@heading">
+    <h2 id="@heading">@ResidentText.Account(Account.Of)</h2>
+    @if (Account.Of.Old)
+    {
+        <p class="field-help">مانده از پیش از آمدن مستأجر.</p>
+    }
+    @if (!Account.Theirs)
+    {
+        <p>در @Month این حساب به نام شما نبود.</p>
+    }
+    else
+    {
+        var start = Rials.Balance(Account.Start);
+        var end = Rials.Balance(Account.End);
+        <dl class="facts">
+            <div>
+                @if (Account.Began is { } began)
+                {
+                    <dt>شروع حساب شما در <span class="whole">@JalaliDate.FromDateOnly(began)</span></dt>
+                }
+                else
+                {
+                    <dt>
+                        مانده در پایان @MonthText.Of(Month.FirstDay.ToDateOnly().AddDays(-1))
+                        @if (Month == ClosedMonths.First)
+                        {
+                            <span class="detail">مانده اول دوره</span>
+                        }
+                    </dt>
+                }
+                <dd class="@Colour(start)"><span class="whole">@ReportText.Balance(start)</span></dd>
+            </div>
+            <div>
+                <dt>
+                    سهم شما از هزینه‌ها
+                    @if (Account.Charged > 0)
+                    {
+                        <span class="detail">@Count(Account.Shares.Count) هزینه · @ReportText.SharesDid(Account)</span>
+                    }
+                </dt>
+                <dd><span class="whole">@ExpenseText.Amount(Account.Charged)</span></dd>
+            </div>
+            <div>
+                <dt>
+                    پرداخت‌های شما
+                    @if (Account.Paid > 0)
+                    {
+                        <span class="detail"><span class="whole">@Paid</span> · @ReportText.PaymentsDid(Account)</span>
+                    }
+                </dt>
+                <dd><span class="whole">@ExpenseText.Amount(Account.Paid)</span></dd>
+            </div>
+            <div class="end">
+                <dt>مانده در پایان @Month</dt>
+                <dd class="@Colour(end)"><span class="whole">@ReportText.Balance(end)</span></dd>
+            </div>
+        </dl>
+        @if (ReportText.Crossing(Account) is { } crossing)
+        {
+            <p class="field-help">@crossing</p>
+        }
+    }
+</section>
+
+@code {
+    private string heading = "";
+
+    [Parameter, EditorRequired]
+    public ReportAccount Account { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public JalaliMonth Month { get; set; } = null!;
+
+    protected override void OnParametersSet() => heading = $"account-{Account.Of.Kind.ToString().ToLowerInvariant()}";
+
+    private static string Colour(BalanceText balance) => balance.Status.ToString().ToLowerInvariant();
+
+    // The date says more than the number of one payment.
+    private string Paid => Account.Payments is [var only]
+        ? JalaliDate.FromDateOnly(only.Payment!.Date).ToString()
+        : $"{Count(Account.Payments.Count)} پرداخت";
+
+    private static string Count(int count) => Digits.ToPersian($"{count}");
+}

@@ -24,6 +24,21 @@ public sealed record ClosedMonths(DateOnly? Through)
 
     public bool Has(DateOnly day) => day <= Through;
 
+    /// <summary>Every closed month, the newest first.</summary>
+    public IReadOnlyList<JalaliMonth> Closed
+    {
+        get
+        {
+            var closed = new List<JalaliMonth>();
+            for (var month = First; month != Next; month = month.Next)
+            {
+                closed.Insert(0, month);
+            }
+
+            return closed;
+        }
+    }
+
     /// <summary>The months that are over and not closed, the next one first.</summary>
     public IReadOnlyList<JalaliMonth> Ready(DateOnly today)
     {

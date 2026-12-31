@@ -16,7 +16,10 @@ public static class BillText
 
     public static string Page(int expense) => $"{ExpenseText.List}/{expense}/bill";
 
-    /// <summary>The bill page of a resident, keeping the unit they have chosen.</summary>
-    public static string ResidentPage(int expense, string? unit) =>
-        View.Unit(unit) is { } id ? $"/building/bill/{expense}?unit={id}" : $"/building/bill/{expense}";
+    /// <summary>The bill page of a resident, keeping the unit they have chosen and the page they came from.</summary>
+    public static string ResidentPage(int expense, string? unit, bool fromReport = false)
+    {
+        var page = View.Unit(unit) is { } id ? $"/building/bill/{expense}?unit={id}" : $"/building/bill/{expense}";
+        return fromReport ? $"{page}{(page.Contains('?') ? '&' : '?')}from={ReportText.From}" : page;
+    }
 }

@@ -25,6 +25,8 @@ public class AccessTests
         ["/units"] = (HttpStatusCode.Redirect, Refused, HttpStatusCode.Redirect),
         ["/my-account"] = (Ok, Refused, Ok),
         ["/building"] = (Ok, Refused, Ok),
+        // No month is closed and they hold no unit; ReportPageTests has the page with a report.
+        ["/report"] = (Ok, Refused, Ok),
         // The seeded expense has no bill; BuildingScreenTests has the page with one.
         ["/building/bill/{Id:int}"] = (HttpStatusCode.NotFound, Refused, HttpStatusCode.NotFound),
         ["/account"] = (Ok, Ok, Ok),

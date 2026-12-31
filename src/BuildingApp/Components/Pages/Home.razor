@@ -45,6 +45,21 @@ else if (!failed && shown is not null)
         </div>
     }
 
+    @if (report is not null)
+    {
+        <ul class="list">
+            <li>
+                <a class="list-row" href="@ReportText.Page(null, Asked)">
+                    <span>
+                        <strong>@(report.IsNew(JalaliDate.Today(Clock).ToDateOnly()) ? $"گزارش تازه: {report.Month}" : ReportText.TitleOf(report.Month))</strong>
+                        <span class="detail">@ReportText.Ready(report) @JalaliDate.FromDateOnly(report.On)</span>
+                    </span>
+                    <span class="action">دیدن <ForwardArrow /></span>
+                </a>
+            </li>
+        </ul>
+    }
+
     <section class="card instructions" aria-labelledby="instructions-heading">
         <h2 id="instructions-heading">روش پرداخت</h2>
         @if (text is null && card is null && holder is null)
@@ -116,6 +131,8 @@ else if (!failed && shown is not null)
     private string? card;
     private string? holder;
     private JalaliMonth? month;
+    // The newest report; null while no month is closed.
+    private ReportReady? report;
     private IReadOnlyList<Row> rows = [];
 
     [CascadingParameter]
@@ -143,6 +160,8 @@ else if (!failed && shown is not null)
                 text = Database.Value(BuildingSettings.PaymentTextKey);
                 card = Database.Value(BuildingSettings.CardNumberKey);
                 holder = Database.Value(BuildingSettings.CardHolderKey);
+                Database.ReadTogether(() =>
+                    report = Database.ClosedMonths().Last is { } last ? Database.ReadyOf(last) : null);
                 month = JalaliDate.Today(Clock).YearMonth;
                 rows = Shares(person, shown.Unit.Id, month);
             }
