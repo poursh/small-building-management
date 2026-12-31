@@ -497,6 +497,11 @@ form:has(#no-new:checked) .new-person {
     margin-top: var(--spacing-4);
 }
 
+    /* The reason in the place of a button (docs/design/issue-77/notes.md). */
+    .card.party > .field-help {
+        margin-top: var(--spacing-4);
+    }
+
 .card .facts {
     margin: 0;
 }

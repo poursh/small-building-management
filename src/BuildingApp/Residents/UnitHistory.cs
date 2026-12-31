@@ -27,6 +27,13 @@ public sealed class UnitHistory(IReadOnlyList<Holding> holdings)
     public string? HolderOn(AccountKind kind, DateOnly day) => holdings.SingleOrDefault(holding =>
         holding.Kind == kind && holding.From <= day && (holding.Until == null || day < holding.Until))?.PersonId;
 
+    /// <summary>The days on which the holder of an account can differ from the day before.</summary>
+    public IEnumerable<DateOnly> FirstDaysOfPeriods => holdings.SelectMany(holding =>
+        holding.Until is { } until ? new[] { holding.From, until } : [holding.From]);
+
+    public bool HasSameHoldersOn(DateOnly day, UnitHistory other) => Enum.GetValues<AccountKind>()
+        .All(kind => HolderOn(kind, day) == other.HolderOn(kind, day));
+
     public bool Owned(string person, DateOnly day) => Project.Any(owned =>
         owned.PersonId == person && owned.From <= day && (owned.Until == null || day < owned.Until));
 
