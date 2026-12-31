@@ -1,6 +1,6 @@
 # Issue #75: split amounts and words at large text, and three small layout faults
 
-**Status: approved 2026-12-31, with criterion 8 widened: the space under a message is also fixed on "add tenant", "change tenant", "change owner" and "set password" (see criterion 6).**
+**Status: approved 2026-12-31, with criterion 8 widened: the space under a message is also fixed on "add tenant", "change tenant", "change owner" and "set password" (see criterion 6). The smaller amount in the upload card of a saved expense was added after testing and approved by the user on 2026-12-31.**
 
 - Penpot file: `version-1`
 - Penpot page: `issue-75`
@@ -36,6 +36,11 @@ CSS only. No written colours.
 /* 1. Large amounts: replaces 9.5vw in the last block of app.css. */
 .balance .amount, .card.fund .total {
     font-size: min(var(--text-amount-size), 8.7vw);
+}
+
+/* 1. The upload card of a saved expense, inside the card of its bill. In the same block. */
+.card.bill .card.uploading [data-row="amount"] {
+    font-size: min(1em, 7.5vw);
 }
 
 /* 1. The sum in the section heading of the overview: added to the existing rule. */
@@ -92,7 +97,7 @@ CSS only. No written colours.
 
 ### Criteria 1 and 2: amounts
 
-A card has 254 px for its content at 320 px and 286 px at 360 px (200% text).
+A card has 254 px for its content at 320 px and 286 px at 360 px (200% text). A card inside a card has 220 and 248 px, because padding and border count twice. The upload card on `/manager/expenses/{id}` is the only one.
 
 | Place | Size at 320 px today → new | Widest amount today → new | Room | Spare |
 |---|---|---|---|---|
@@ -103,6 +108,8 @@ A card has 254 px for its content at 320 px and 286 px at 360 px (200% text).
 | Message "payment saved" / "expense saved" | 28 px, padding 24 → 16 px | 244 | 240 → 256 | −4 → 12 |
 | The same at 360 px | 28 px, padding 24 → 18 px | 244 | 276 → 288 | 44 |
 | Amounts in rows and cards, weight 600 | 28 px, no change | 249.5 | 254 | 4.5 |
+| Amount in the upload card on `/manager/expenses/{id}`, while a bill is sent | 28 → 24 px | 249.5 → 214 | 220 | 6 |
+| The same at 360 px | 28 → 27 px | 249.5 → 241 | 248 | 7 |
 | Amounts in the shares card, weight 400 | 28 px, no change | 244 | 254 | 10 |
 | `از …`, payer balance hint | 24 px, no change | 209 (number) | 254 or more | 45 |
 
@@ -117,7 +124,8 @@ Pages checked, by reading every place that prints an amount:
 | Expenses and payments: lists, details, cancel pages, bill pages (manager and resident) | rows and cards; the shares card; the message on the payments list, new payment and new expense |
 | `/manager/units/{id}`, `/units`, change tenant or owner, add tenant (balances after) | rows and cards |
 | Payment form | payer balance hint |
-| Upload progress card | rows and cards |
+| Upload progress card on the new and the correct expense form | rows and cards |
+| Upload progress card on `/manager/expenses/{id}` (first bill and replacing one) | its own row |
 
 The word `ریال`, `بدهکار` or `بستانکار` still moves to the next line as in issue 71. Between 100% and 200% text nothing is tighter than at 200%, because the side padding has already reached its limit at 320 px.
 
@@ -190,7 +198,7 @@ The page gets longer at 320 px: about 93 px for each account.
 
 ### Criterion 8: nothing else changes
 
-- At 100% text on 320 px and wider, 8.7vw is at least 27.8 px (amount 24 px), 9.8vw at least 31 px (heading 17 px), 7.7vw at least 24.6 px (name 14 px) and 5vw at least 16 px (message padding 12 px). None of them takes effect.
+- At 100% text on 320 px and wider, 8.7vw is at least 27.8 px (amount 24 px), 9.8vw at least 31 px (heading 17 px), 7.7vw at least 24.6 px (name 14 px), 7.5vw at least 24 px (amount in the upload card 14 px) and 5vw at least 16 px (message padding 12 px). None of them takes effect.
 - At 200% text the side padding of every message goes from 24 to 16 px at 320 px (18 px at 360 px). Text in messages gets a little more room.
 - No change makes anything wider than its container. No `nowrap` is added.
 
@@ -240,14 +248,14 @@ No change. No link, step or text is added or removed.
 - **Contrast of the ring:** 5.39 light and 5.86 dark on the bar; 4.64 light and 4.34 dark on the tint of the current tab. 3 is needed. No new colours.
 - **High contrast mode:** the ring is an outline, so it stays visible.
 - **Touch:** fields 48 px, rows at least 56 px, tabs 56 px.
-- **Text size (WCAG 1.4.4):** three texts do not reach 200% on a narrow phone. At 320 px: the large amounts (116%), the sum in the overview heading (184%) and the file name (176%). All are still at least 24.6 px. A 12-digit amount on one line cannot be larger there.
+- **Text size (WCAG 1.4.4):** four texts do not reach 200% on a narrow phone. At 320 px: the large amounts (116%), the sum in the overview heading (184%), the file name (176%) and the amount in the upload card of a saved expense (171%; 193% at 360 px). All are still at least 24 px. A 12-digit amount on one line cannot be larger there.
 - **Small screens:** 320 px and wider.
 
 ## What to test
 
 In Chrome, Firefox and WebKit:
 
-1. 320 and 360 px, 200% text, every page in the table of criterion 1, with 333,333,333,333 and 533,331,333,333: no number on two lines and none outside its box. Include the "saved" messages and the overview heading.
+1. 320 and 360 px, 200% text, every page in the table of criterion 1, with 333,333,333,333 and 533,331,333,333: no number on two lines and none outside its box. Include the "saved" messages, the overview heading, and the upload card while an upload is held back: on a saved expense, on the new expense form and on the correct expense form.
 2. The same at 130% and 150% text.
 3. Settings, categories and units at 320 px and 200%: no word split. At 360 px the action is beside the text.
 4. Backup ready at 320 and 360 px, 100%, 150% and 200%: the name is on one line.
@@ -276,5 +284,9 @@ Chrome, invented data, every amount on 71 pages and states replaced by `۳۳۳٬
 | Balance, fund | 247.7 / 254 | 278.7 / 286 |
 | Message "payment saved", "expense saved" | 243.2 / 256 | 243.2 / 288 |
 | Backup file name | 244.8 / 254 | 275.5 / 286 |
+| Upload card on a saved expense | 213.5 / 220 | 240.3 / 248 |
+| Upload card on the new and correct expense forms | 249.1 / 254 | 249.1 / 286 |
+
+The upload cards were measured in Chrome, Firefox and WebKit during a real upload held back by a proxy, at 100%, 130%, 150% and 200% text. At 100% the card is the same as before.
 
 The 4.9 px spare in rows is enough, so the smaller size of open point 1 is not used. Open point 2: at 320 px and 100% text the amount field had 111 px, and 333,333,333,333 in Latin digits needs 117.4 px, so the measurement was at 100%.

@@ -49,6 +49,19 @@ public class LargeAmountTests
         Assert.True(number * SizeIn(selector) * screen < 0.8 * screen - 2);
     }
 
+    // The upload card of a saved expense is inside the card of its bill, so padding and border count twice.
+    [Theory]
+    [InlineData(Widest, 320)]
+    [InlineData(Widest, 360)]
+    [InlineData(Reported, 320)]
+    [InlineData(Reported, 360)]
+    public void The_widest_number_fits_in_a_card_inside_a_card_on_one_line(double number, int screen)
+    {
+        const string amount = ".card.bill .card.uploading [data-row=\"amount\"]";
+        Assert.Contains("font-size: min(1em, 7.5vw);", Declarations(amount));
+        Assert.True(number * SizeIn(amount) * screen < 0.7 * screen - 4);
+    }
+
     // The heading is not in a card, so it has the width of the page.
     [Theory]
     [InlineData(320)]
@@ -62,7 +75,9 @@ public class LargeAmountTests
     public void A_message_gives_its_amount_more_room_on_a_narrow_screen()
     {
         var alert = Regex.Match(Css, @"(?m)^\.alert \{([^}]*)\}").Groups[1].Value;
-        Assert.Contains("padding-inline: min(var(--spacing-3), 5vw);", alert);
+        var sides = alert.IndexOf("padding-inline: min(var(--spacing-3), 5vw);", StringComparison.Ordinal);
+        // A padding for all sides after it would take its place.
+        Assert.True(sides > alert.LastIndexOf("padding:", StringComparison.Ordinal), "The side padding is missing or not the last one");
     }
 
     [Theory]

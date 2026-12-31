@@ -1157,6 +1157,11 @@ main, .card, .list-row {
     font-size: min(var(--text-amount-size), 8.7vw);
 }
 
+/* The upload card of a saved expense is inside the card of its bill, so it has less room. */
+.card.bill .card.uploading [data-row="amount"] {
+    font-size: min(1em, 7.5vw);
+}
+
 .card.balance .whole, .card.fund .total .whole, .card.fund .facts dd .whole,
 .month-total .facts .whole, .entry .pair strong.whole, .entry .after .whole,
 .overview .pair .whole, .overview .list-row .amount .whole, .overview h2.section .whole {
