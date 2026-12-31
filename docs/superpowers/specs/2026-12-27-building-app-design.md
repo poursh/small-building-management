@@ -124,3 +124,15 @@ The UX design of all screens is made and approved before any development starts.
 - Expenses and payments have an optional description.
 - A password has at least 8 characters.
 - The project account and project expenses are labelled `عمرانی` in the interface.
+
+## Closing a month (approved 2026-12-31)
+
+Design and texts: `docs/design/issue-77/notes.md`.
+
+- The manager closes a month once it is over, in order from Azar 1405, and only while every unit has an owner. Unpaid expenses and debts do not prevent it. Closing changes no balance or fund total, and nothing is closed automatically.
+- In a closed month these are refused: adding, correcting and cancelling an expense or payment; replacing a bill; any change of tenant or owner that would give a closed day another holder of an account. Once Azar 1405 is closed the opening balances and opening fund are fixed too.
+- These stay possible: paid or unpaid, a missing bill, names, phones, passwords, weights, unit numbers, category names, the empty state and new units. They change no balance of a closed month.
+- A correction of a person is also refused when a payment of a closed day would pass to someone else.
+- A mistake in a closed month is corrected by reopening it. Only the last closed month can be reopened. Who closed or reopened a month, and when, is kept.
+- The rule is one date, `ClosedMonths`. A form that depends on it asks inside its write transaction. `ManagerFormTests` lists every manager form as locked or allowed.
+- The balances at the end of a month come from `UnitLedger.BalancesAt`.
