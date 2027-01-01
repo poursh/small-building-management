@@ -219,7 +219,7 @@ public class PartStyleTests
     [Fact]
     public void The_end_of_a_report_is_larger_and_still_fits_a_narrow_screen()
     {
-        Assert.Contains("font-size: min(var(--text-heading-2-size), 8.7vw);", Rule(".card.statement .end dd"));
+        Assert.Contains("font-size: min(var(--text-heading-2-size), 8.3vw);", Rule(".card.statement .end dd"));
         Assert.Contains("display: none;", Rule(".print-only"));
     }
 

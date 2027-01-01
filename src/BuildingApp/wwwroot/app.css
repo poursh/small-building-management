@@ -1241,7 +1241,7 @@ form:has(#split-all:checked) .one-unit {
 }
 
 .card.statement .end dd {
-    font-size: min(var(--text-heading-2-size), 8.7vw);
+    font-size: min(var(--text-heading-2-size), 8.3vw);
 }
 
 /* A link to another page of the resident, on a line of its own. */
@@ -1341,20 +1341,28 @@ form:has(#split-all:checked) .one-unit {
         }
 }
 
-/* Large amounts at large text (docs/design/issue-71/notes.md, sizes in docs/design/issue-75/notes.md):
-   the side padding does not double on a narrow screen, the large amount has a size tied to the screen
+/* Large amounts at large text (docs/design/issue-71/notes.md, sizes in docs/design/issue-83/notes.md, for
+   tomans, whose numbers are the widest): the side padding does not double on a narrow screen, the large amount has a size tied to the screen
    width, and its word may move to the next line. Last, so that it wins over the rules above. Dates, roles and unit names stay whole. */
 main, .card, .list-row {
     padding-inline: min(1rem, 5vw);
 }
 
 .balance .amount, .card.fund .total {
-    font-size: min(var(--text-amount-size), 8.7vw);
+    font-size: min(var(--text-amount-size), 8.3vw);
+}
+
+/* Every other amount in a card or a row. The end of a report has its own size, above. */
+.card dd.amount, .card .facts dd > .whole, .card dd:is(.owes, .credit, .settled) > .whole,
+.month-total .facts dd, .unit-balance .facts dd, .card.uploading [data-row="amount"],
+.card.shares li > span:last-child, .list-row > .amount > strong, .list-row > .amount > .whole,
+.unit-card .pair > .whole, .entry .pair strong.whole, .entry .after .whole {
+    font-size: min(1em, 8.3vw);
 }
 
 /* The upload card of a saved expense is inside the card of its bill, so it has less room. */
 .card.bill .card.uploading [data-row="amount"] {
-    font-size: min(1em, 7.5vw);
+    font-size: min(1em, 7.1vw);
 }
 
 .card.balance .whole, .card.fund .total .whole, .card.fund .facts dd .whole,
@@ -1364,8 +1372,8 @@ main, .card, .list-row {
     white-space: normal;
 }
 
-/* A sum moves to the next line whole, as before, and only there parts from its word. */
-.month-total .facts dd:has(> .whole), .card.fund .facts dd:has(> .whole), .card.statement .facts dd:has(> .whole) {
+/* A sum or a balance moves to the next line whole, and only there parts from its words. */
+.card .facts dd:has(> .whole) {
     flex-basis: auto;
 }
 
@@ -1377,7 +1385,7 @@ main, .card, .list-row {
 
 .overview h2.section .whole {
     display: inline-block;
-    font-size: min(1em, 9.8vw);
+    font-size: min(1em, 9.3vw);
 }
 
 /* A wrapped amount stays at the far end, under itself. */
