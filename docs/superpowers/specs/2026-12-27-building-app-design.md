@@ -148,3 +148,12 @@ Design and texts: `docs/design/issue-78/notes.md`.
 - The fund total and the paid or unpaid state are those of today, and say so.
 - Home shows the newest report, marked new until 14 days after the last closing. No message is sent.
 - Everything on the page is read in one read transaction (`ReadTogether`), so that a correction in between is seen as a whole or not at all.
+
+The report as an Excel file (approved 2027-01-01). Design and texts: `docs/design/issue-85/notes.md`.
+
+- `/report/file?month=1405-09&unit=3` answers the same report as an `.xlsx` file, with the access and the refusals of the page. It is made in memory for each request; no file is kept on the server.
+- It has the figures of the page and no others. The monthly and the project account have a table each, and no figure adds them together. The category columns are only those that charged this account, because a category used elsewhere in the building would reveal another unit's expense.
+- The role (`مالک` or `مستأجر`) is the one at the end of the month.
+- Amounts are numbers in the currency of the account, tomans exactly (`Currency.Exact`). From 1,000,000,000,000,000 rials on they are texts, because Excel keeps fifteen digits; the file says so. There are no formulas.
+- `Excel/XlsxWriter` writes the file with what .NET has. The tests validate and read it with `DocumentFormat.OpenXml`, which only the test project uses.
+- The file has no document properties and no name of a person.
