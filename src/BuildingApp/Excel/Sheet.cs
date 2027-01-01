@@ -33,4 +33,11 @@ public sealed record Cell(CellStyle Style, string? Text = null, decimal? Number 
 /// <summary>One sheet, read from right to left and printed one A4 page wide.</summary>
 /// <param name="Name">At most 31 characters, without \ / ? * [ ] and :</param>
 /// <param name="Widths">The width of each column in digits of the normal font.</param>
-public sealed record Sheet(string Name, IReadOnlyList<int> Widths, IReadOnlyList<IReadOnlyList<Cell>> Rows);
+public sealed record Sheet(string Name, IReadOnlyList<int> Widths, IReadOnlyList<IReadOnlyList<Cell>> Rows)
+{
+    /// <summary>How many columns stay in view while the others are scrolled.</summary>
+    public int FixedColumns { get; init; }
+
+    /// <summary>The index of the row that begins a new page on paper.</summary>
+    public int? NewPageAt { get; init; }
+}
