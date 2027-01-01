@@ -1,5 +1,5 @@
 @inject Currency Currency
-<div class="alert success" role="status">✓ پرداخت @Currency.Amount(Line.Payment.Amount) برای @Line.Unit، <bdi>@Line.Name</bdi>، ثبت شد.</div>
+<div class="alert success" role="status">✓ پرداخت <span class="amount">@Currency.Amount(Line.Payment.Amount)</span> برای @Line.Unit، <bdi>@Line.Name</bdi>، ثبت شد.</div>
 
 @code {
     [Parameter, EditorRequired]

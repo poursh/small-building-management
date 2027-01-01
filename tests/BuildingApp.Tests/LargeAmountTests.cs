@@ -54,7 +54,7 @@ public class LargeAmountTests
         Assert.True(number * SizeIn(selector) * screen < 0.8 * screen - 2);
     }
 
-    // Every other place of an amount in a card or a row, which had no upper size before tomans.
+    // Every other place of an amount in a card, a row or a message, which had no upper size before tomans.
     [Theory]
     [InlineData(".card dd.amount")]
     [InlineData(".card .facts dd > .whole")]
@@ -68,6 +68,7 @@ public class LargeAmountTests
     [InlineData(".unit-card .pair > .whole")]
     [InlineData(".entry .pair strong.whole")]
     [InlineData(".entry .after .whole")]
+    [InlineData(".alert .amount")]
     public void The_widest_number_fits_in_every_row_on_one_line(string selector)
     {
         Assert.Contains("font-size: min(1em, 8.3vw);", Declarations(selector));

@@ -30,7 +30,7 @@ else
     else if (previous is not null)
     {
         <div class="alert success" role="status">
-            <p>✓ هزینه ذخیره شد: <bdi>@previousCategory</bdi>، @Currency.Amount(previous.Amount).</p>
+            <p>✓ هزینه ذخیره شد: <bdi>@previousCategory</bdi>، <span class="amount">@Currency.Amount(previous.Amount)</span>.</p>
             <p>هزینه بعدی را وارد کنید.</p>
         </div>
     }

@@ -231,7 +231,7 @@ public class ExpenseScreenTests
         Assert.Single(await Expenses(world));
         var html = await world.Page(address);
         Assert.Contains("role=\"status\"", html);
-        Assert.Contains("✓ هزینه ذخیره شد: <bdi>آب</bdi>، ۵٬۰۰۰٬۰۰۰ ریال.", html);
+        Assert.Contains("✓ هزینه ذخیره شد: <bdi>آب</bdi>، <span class=\"amount\">۵٬۰۰۰٬۰۰۰ ریال</span>.", html);
         Assert.Contains("هزینه بعدی را وارد کنید.", html);
         Assert.Contains("value=\"۱۴۰۵/۱۰/۰۲\"", html);
         Assert.Matches("value=\"monthly\" checked", html);

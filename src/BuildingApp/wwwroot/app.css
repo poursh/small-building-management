@@ -1352,11 +1352,11 @@ main, .card, .list-row {
     font-size: min(var(--text-amount-size), 8.3vw);
 }
 
-/* Every other amount in a card or a row. The end of a report has its own size, above. */
+/* Every other amount in a card, a row or a message. The end of a report has its own size, above. */
 .card dd.amount, .card .facts dd > .whole, .card dd:is(.owes, .credit, .settled) > .whole,
 .month-total .facts dd, .unit-balance .facts dd, .card.uploading [data-row="amount"],
 .card.shares li > span:last-child, .list-row > .amount > strong, .list-row > .amount > .whole,
-.unit-card .pair > .whole, .entry .pair strong.whole, .entry .after .whole {
+.unit-card .pair > .whole, .entry .pair strong.whole, .entry .after .whole, .alert .amount {
     font-size: min(1em, 8.3vw);
 }
 
