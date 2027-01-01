@@ -43,16 +43,32 @@ else
         <p>فقط آخرین ماه بسته بازگشایی می‌شود. برای ماه قدیمی‌تر، ماه‌های پس از آن را یکی‌یکی بازگشایی کنید.</p>
     }
 
+    @if (closed.Any)
+    {
+        <div class="alert warning">فایل اکسل هر ماه، مانده همه واحدها را دارد و فقط برای مدیر است. آن را برای ساکنان نفرستید؛ هر ساکن گزارش واحد خودش را در برنامه دارد.</div>
+    }
+
     <ul class="list">
         @foreach (var row in rows)
         {
             <li>
-                @if (row.Month == closed.Last)
+                @if (row.IsClosed)
                 {
-                    <a class="list-row" href="@MonthText.Reopen(row.Month)">
+                    <div class="list-row month">
                         @Describe(row)
-                        <span class="action">بازگشایی <ForwardArrow /></span>
-                    </a>
+                        <div class="month-actions">
+                            @* Not the attribute "download": a refusal is a page, not a file. *@
+                            <a href="@MonthText.File(row.Month)" data-enhance-nav="false">
+                                <span>دانلود اکسل <span class="visually-hidden">@row.Month</span></span>
+                            </a>
+                            @if (row.Month == closed.Last)
+                            {
+                                <a href="@MonthText.Reopen(row.Month)">
+                                    <span>بازگشایی <span class="visually-hidden">@row.Month</span> <ForwardArrow /></span>
+                                </a>
+                            }
+                        </div>
+                    </div>
                 }
                 else
                 {
