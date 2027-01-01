@@ -86,7 +86,7 @@ A date in a text says "today" on paper too, so `{امروز}` stands beside each
 Headers in this order: `واحد`, `نقش`, `مانده در پایان {ماه پیش}`, one column for each category, `جمع سهم شما`, `پرداخت‌های شما`, `مانده در پایان {ماه}`, `وضعیت`. The words for balances and payments are those of the page.
 
 - Categories are in the order of the category list of the app (برق مشاعات, آب, گاز, …). Two expenses of one category are one column.
-- `واحد` holds the number alone, `۳`. Role: `مالک` or `مستأجر`. The old monthly account: `مالک، حساب ماهانه قبلی`.
+- `واحد` holds the number alone, `۳`. Role: `مالک` or `مستأجر`. The old monthly account: `مالک، حساب ماهانه قبلی`, or `مستأجر، حساب ماهانه قبلی` for a person who was the tenant at the end of the month (approved 2027-01-02).
 - `وضعیت`: `بدهکار`, `بستانکار`, `تسویه`.
 - Totals row: `جمع` in A, the sums, and an empty status. It repeats the single row; the criterion asks for it and the manager's file needs it.
 
@@ -115,7 +115,11 @@ The tables are below each other, so they share their column widths. Width in cha
 - **A column is as wide as its longest number plus 2 characters, when that is more.** Otherwise Excel shows `####`. Count the sign, the separators and the decimal. Text cells with a large amount count too.
 - The two balance headers have a line break after `مانده در پایان`, so that the month and its year stay together.
 - Texts in tables and headers wrap inside the cell. The titles, headings and lines do not wrap; they run over the empty cells beside them.
-- Do not write row heights, so that Excel fits the wrapped rows when it opens the file. To be checked by hand.
+- **Every row has a written height** (approved 2027-01-02). The automatic height of Excel, 12.5 points for a line, cuts the tails of Persian letters and the second line of wrapped cells.
+  - One line: 18 points (24 px), also for an empty row. Each further line: 16.5 points more, so two lines are 34.5 points (46 px). Part heading 23.4, title 28.8.
+  - The number of lines comes from the widths of the letters in Tahoma, rounded up, and the width of the column. A row can be a line or more too high, and must not be too low. Most table headers get the height of three lines, although a screen may show two.
+  - A large amount that is a text does not wrap. Its column is wide enough.
+  - Excel allows at most 409 points, which is 24 lines of this height. Of a text with more lines than fit, the cell shows only a part; the whole text stays in the cell and in the formula bar. A description of 200 wide letters had at most 17 lines in Excel, so in practice only many typed line breaks reach this.
 
 ### Styles
 
@@ -137,6 +141,11 @@ Excel has no colours of the app's theme, so these are fixed values, from the lig
 - The final balance and the fund amount are bold.
 - Gridlines are off. The sheet has its own lines.
 - All cells are at the right, also numbers, so that the last digits are under each other. Vertical: middle.
+- Seen in Excel, in a sheet from right to left:
+  - A number with the written alignment "right" stands at the **left**. So number cells have no horizontal alignment; Excel then puts them at the right.
+  - A text with the written alignment "right" stands at the right in both reading orders: large amounts, and Latin descriptions too.
+  - Excel does not follow the alignment of the first cell style of a file. That style stays empty and unused.
+  - The reading order "context" goes by the first character, also when it is a sign. So the app sets the order of typed texts itself, by the first letter.
 - Number cells have the reading order left to right, so that the minus stands before the number.
 - **Colour is never the only sign of debt:** the minus and the word `بدهکار` say it, and `کسری` for the fund.
 
@@ -234,7 +243,7 @@ The button and its help have the class `no-print`, and the button has `data-enha
 2. The file against the page for each example. Every row and column sum.
 3. Widths: 333,333,333,333 in rials and 33,333,333,333.3 in tomans, plus and minus, also as a total and as the fund: no `####`.
 4. 999,999,999,999,999 is a number; 1,000,000,000,000,000 is text and the two lines appear. The same in tomans.
-5. Excel on Windows by hand: no repair message, right to left, minus before the number, wrapped rows high enough, `SUM`, print preview one page wide.
+5. Excel on Windows by hand: no repair message, right to left, minus before the number, no line or letter tail cut off in wrapped rows, `SUM`, print preview one page wide.
 6. Excel or the preview on one iPhone and one Android phone: opens, right to left, Persian readable.
 7. 320 px and 200% text, light and dark, keyboard, scripts off.
 
@@ -249,4 +258,4 @@ All criteria can be designed. Four need a word or a decision:
 
 For the user to check: the place of the button, and Tahoma as the font.
 
-Not checked: nothing was opened in Excel. Automatic row height, alignment and the minus in a right-to-left sheet, and the previews on phones are from knowledge of Excel and need the test by hand. The widths were calculated, not measured.
+Checked in Excel on Windows while building (2027-01-02): row heights, alignment, the minus and the column widths. Not checked: the previews on phones.

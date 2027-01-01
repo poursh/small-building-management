@@ -5,7 +5,7 @@
 - Penpot file: `version-1`. Page: `issue-86`.
 - Boards: `manager / months / <state> / <width> / <light or dark>` for the screen, `manager / sheet / <state> / Excel` for the file. `320 200%` means 320 px at 200% text.
 - All names and amounts are invented.
-- **The sheet follows `docs/design/issue-85/notes.md`**: styles, colours, widths, numbers, text cells, large amounts, print. This file has only what is different.
+- **The sheet follows `docs/design/issue-85/notes.md`**: styles, colours, widths, row heights, numbers, text cells, large amounts, print. This file has only what is different.
 - The page `بستن ماه‌ها` is in `docs/design/issue-77/notes.md`. Everything not named here stays.
 
 `{ماه}`, `{ماه پیش}`, `{پول}` and `{امروز}` are as in issue 85.
@@ -93,6 +93,8 @@ Headers: `واحد`, `نقش`, `مانده در پایان {ماه پیش}`, one
 | Owner or tenant on the last day of the month | `مالک`, `مستأجر` |
 | Left by then | `مستأجر پیشین تا ۱۴۰۵/۱۰/۱۲`, `مالک پیشین تا …`: the words of the check page before closing, with the last day |
 | Still the owner, but the monthly account had gone to a tenant by then | `مالک، حساب ماهانه قبلی`: the word of the owner's own report |
+
+A person's own report also has `مستأجر، حساب ماهانه قبلی` (approved 2027-01-02), for someone who was the tenant at the end of the month, later bought the unit and let it. The role is always that of the end of the month. In this file the account counts as an old one only when it had gone to someone else **by the last day**, so that person is `مستأجر` here. If the code of this file ever marks a tenant's account as an old one, the text is `مستأجر، حساب ماهانه قبلی`, never `مالک`.
 
 Without the last text, unit 4 has two monthly rows, `مستأجر` and `مالک`, and nothing says why.
 
@@ -203,11 +205,11 @@ Only closed months have the class `month`. The download link has `data-enhance-n
 
 All criteria can be designed as written.
 
-1. **Addition: `مالک، حساب ماهانه قبلی`.** The criteria mark only people who left. The owner of unit 4 did not leave. Recommended: add this text.
+1. **Addition: `مالک، حساب ماهانه قبلی`.** The criteria mark only people who left. The owner of unit 4 did not leave. Recommended: add this text. Approved. For a tenant see "Role".
 2. **Addition: line 5 about the roles, and the page break.** Recommended: add both.
 3. **"The first lines say that the file is private."** The title is row 1 and the private line row 2, so that both files begin alike. Recommended: accept.
 4. **Two fixed columns** take half of a phone's width. Recommended: keep them, because the file is mainly for a computer.
 
 For the user to check: the yellow warning is always on the page while a month is closed. At 320 px and 200% text it is 400 px high, seven lines.
 
-Not checked: the same as in issue 85. Nothing was opened in Excel, and that the example prints on two pages is an estimate.
+Row heights and alignment are those of issue 85, seen in Excel there. Not checked: fixed columns in Excel, the previews on phones, and the two pages of the example, which are an estimate.

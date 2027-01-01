@@ -153,7 +153,8 @@ The report as an Excel file (approved 2027-01-01). Design and texts: `docs/desig
 
 - `/report/file?month=1405-09&unit=3` answers the same report as an `.xlsx` file, with the access and the refusals of the page. It is made in memory for each request; no file is kept on the server.
 - It has the figures of the page and no others. The monthly and the project account have a table each, and no figure adds them together. The category columns are only those that charged this account, because a category used elsewhere in the building would reveal another unit's expense.
-- The role (`مالک` or `مستأجر`) is the one at the end of the month.
+- The role (`مالک` or `مستأجر`) is the one at the end of the month, also on an old monthly account.
+- Every row has a written height, because the automatic one of Excel cuts Persian letters (`Excel/RowHeight`).
 - Amounts are numbers in the currency of the account, tomans exactly (`Currency.Exact`). From 1,000,000,000,000,000 rials on they are texts, because Excel keeps fifteen digits; the file says so. There are no formulas.
 - `Excel/XlsxWriter` writes the file with what .NET has. The tests validate and read it with `DocumentFormat.OpenXml`, which only the test project uses.
 - The file has no document properties and no name of a person.
