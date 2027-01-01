@@ -116,7 +116,7 @@ public sealed class ReportSheet(
         rows.Add(
         [
             Typed(Digits.ToPersian(unit.Number), Entry),
-            new(Entry, account.Of.Old ? "مالک، حساب ماهانه قبلی" : account.Owner ? "مالک" : "مستأجر"),
+            new(Entry, (account.Owner ? "مالک" : "مستأجر") + (account.Of.Old ? "، حساب ماهانه قبلی" : "")),
             .. Figures(Entry),
             new(Entry with { Colour = ColourOf(account.End) ?? Settled }, status.Word),
         ]);
@@ -205,8 +205,9 @@ public sealed class ReportSheet(
         }
 
         hasTooLong = true;
-        // The format of a text, so that Excel does not make a number of it when someone edits it.
-        return new(number with { Format = "@" }, amount.ToString("#,##0.#", CultureInfo.InvariantCulture));
+        // The format of a text, so that Excel does not make a number of it when someone edits it. The column is wide
+        // enough for one line.
+        return new(number with { Format = "@", Wrap = false }, amount.ToString("#,##0.#", CultureInfo.InvariantCulture));
     }
 
     private string? ColourOf(long rials) => currency.Balance(rials).Status switch

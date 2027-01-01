@@ -131,19 +131,32 @@ public class ReportFileTests
     {
         await using var world = await SettingsWorld.Create();
         var unit = await Rented(world, "1405/09/01");
-        // A person the application knows has a password already.
-        var address = $"/manager/units/{unit}/change-owner";
-        var review = await TestApp.Submit(world.Manager, address, new()
-        {
-            ["Input.Date"] = "1405/10/05", ["Input.Name"] = TenantName, ["Input.Phone"] = Tenant, ["Input.Password"] = "",
-        });
-        Assert.Equal(HttpStatusCode.Redirect, (await world.Save(address, await review.Content.ReadAsStringAsync())).StatusCode);
+        await BuyAsTenant(world, unit, "1405/10/05");
         await ClosedWorld.Close(world);
 
         var file = await Get(await Resident(world, Tenant));
 
         Assert.Equal("مستأجر", file.Part(Monthly)[1][1]);
         Assert.Equal(["در آذر ۱۴۰۵ این حساب به نام شما نبود."], file.Part(Project)[0]);
+    }
+
+    // Then they let it to someone else, so that what is left on the monthly account is the old one.
+    [Fact]
+    public async Task The_old_account_of_a_tenant_who_bought_the_unit_and_let_it_is_of_a_tenant()
+    {
+        await using var world = await SettingsWorld.Create();
+        var unit = await Rented(world, "1405/09/01");
+        await Spend(world, "آب", "1000", "1405/09/10");
+        await BuyAsTenant(world, unit, "1405/10/02");
+        await world.Change($"/manager/units/{unit}/tenant", "1405/10/04", NextName, Next);
+        await ClosedWorld.Close(world);
+        await Later(world, 30);
+        await ClosedWorld.Close(world, 10);
+        var client = await Resident(world, Tenant);
+
+        // At the end of Azar the tenant, at the end of Dey the owner.
+        Assert.Equal(["۳", "مستأجر، حساب ماهانه قبلی", 0m, 1_000m, 1_000m, 0m, -1_000m, "بدهکار"], (await Get(client)).Part(Monthly)[1]);
+        Assert.Equal("مالک، حساب ماهانه قبلی", (await Get(client, "/report/file?month=1405-10")).Part(Monthly)[1][1]);
     }
 
     [Fact]
@@ -236,6 +249,9 @@ public class ReportFileTests
         var length = (text ?? number.ToString("#,##0.#", System.Globalization.CultureInfo.InvariantCulture)).Length
             + (text is null ? sign.Length : 0);
         Assert.Equal((Math.Max(length + 2, 16) * 7 + 5) / 7d, file.Widths[2], 0.01);
+        // An amount always has one line.
+        var start = file.Rows.FindIndex(row => row.Count > 0 && row[0] is Monthly);
+        Assert.Equal([18d, 18d], file.Sheet.Descendants<Row>().Skip(start + 2).Take(2).Select(row => row.Height!.Value));
     }
 
     [Fact]
@@ -492,7 +508,9 @@ public class ReportFileTests
         Assert.False(view.ShowGridLines!.Value);
         Assert.Empty(view.Elements<Pane>());
         Assert.Empty(file.Sheet.Descendants<MergeCell>());
-        Assert.All(file.Sheet.Descendants<Row>(), row => Assert.Null(row.Height));
+        // Title, private line, two lines, empty row, heading, header of three lines, the row and its total.
+        Assert.Equal([28.8, 18, 18, 18, 18, 23.4, 51, 18, 18], file.Sheet.Descendants<Row>().Take(9).Select(row => Math.Round(row.Height!.Value, 2)));
+        Assert.All(file.Sheet.Descendants<Row>(), row => Assert.True(row.CustomHeight!.Value));
         var print = file.Sheet.Descendants<PageSetup>().Single();
         Assert.Equal((9u, "landscape", 0u), (print.PaperSize!.Value, print.Orientation!.InnerText, print.FitToHeight!.Value));
         Assert.True(file.Sheet.Descendants<PageSetupProperties>().Single().FitToPage!.Value);
@@ -550,6 +568,17 @@ public class ReportFileTests
 
         await ClosedWorld.Reopen(world);
         Assert.DoesNotContain("/report/file", await CurrencySteps.Get(client, "/report"));
+    }
+
+    private static async Task BuyAsTenant(SettingsWorld world, int unit, string date)
+    {
+        // A person the application knows has a password already.
+        var address = $"/manager/units/{unit}/change-owner";
+        var review = await TestApp.Submit(world.Manager, address, new()
+        {
+            ["Input.Date"] = date, ["Input.Name"] = TenantName, ["Input.Phone"] = Tenant, ["Input.Password"] = "",
+        });
+        Assert.Equal(HttpStatusCode.Redirect, (await world.Save(address, await review.Content.ReadAsStringAsync())).StatusCode);
     }
 
     // The session has the choice once it is checked again, which takes time to pass.

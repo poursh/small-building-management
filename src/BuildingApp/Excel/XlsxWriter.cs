@@ -19,11 +19,20 @@ public static partial class XlsxWriter
     private const string PartType = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
     private static readonly XNamespace Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
+    /// <summary>A digit of the normal font in pixels.</summary>
+    internal const int DigitWidth = 7;
+
     // The numbers below it are formats that Excel knows by itself.
     private const int FirstFormat = 164;
 
     public static byte[] Write(Sheet sheet)
     {
+        // First, because what is taken out decides what a text begins with and how many lines it has.
+        sheet = sheet with
+        {
+            Rows = [.. sheet.Rows.Select(row => row.Select(cell =>
+                cell.Text is { } text ? cell with { Text = Clean(text) } : cell).ToList())],
+        };
         var styles = new List<WrittenStyle>();
         // In a part of their own, as Excel has them: not every application reads texts written in the cells.
         var texts = new List<string>();
@@ -89,10 +98,11 @@ public static partial class XlsxWriter
             new XAttribute("showGridLines", 0), new XAttribute("rightToLeft", 1), new XAttribute("workbookViewId", 0))),
         new XElement(Main + "cols", sheet.Widths.Select((width, column) => new XElement(Main + "col",
             new XAttribute("min", column + 1), new XAttribute("max", column + 1),
-            // A digit of the normal font is 7 pixels wide, and each column has 5 more for its edges.
-            new XAttribute("width", Math.Truncate((width * 7 + 5) / 7m * 256) / 256), new XAttribute("customWidth", 1)))),
+            // Each column has 5 pixels more for its edges.
+            new XAttribute("width", Math.Truncate((width * DigitWidth + 5) / (decimal)DigitWidth * 256) / 256), new XAttribute("customWidth", 1)))),
         new XElement(Main + "sheetData", sheet.Rows.Select((row, index) => new XElement(Main + "row",
             new XAttribute("r", index + 1),
+            new XAttribute("ht", RowHeight.Of(row, sheet.Widths)), new XAttribute("customHeight", 1),
             row.Select((cell, column) => CellPart(cell, $"{Letters(column)}{index + 1}", styles, texts))))),
         // In inches: 10 mm, with the footer inside it.
         new XElement(Main + "pageMargins",
@@ -110,8 +120,9 @@ public static partial class XlsxWriter
             Quoted: cell.Text is [var first, ..] && "=+-@".Contains(first));
         return new(Main + "c",
             new XAttribute("r", place), new XAttribute("s", IndexOf(styles, style) + 1),
+            // Excel reads _x000D_ as the character with that number, so its first sign is written that way itself.
             cell.Text is { } text
-                ? [new XAttribute("t", "s"), new XElement(Main + "v", IndexOf(texts, Written(text)))]
+                ? [new XAttribute("t", "s"), new XElement(Main + "v", IndexOf(texts, Escape().Replace(text, "_x005F_")))]
             : cell.Number is { } number ? [new XElement(Main + "v", number)]
             : Array.Empty<object>());
     }
@@ -192,7 +203,7 @@ public static partial class XlsxWriter
         (column < 26 ? "" : Letters(column / 26 - 1)) + (char)('A' + column % 26);
 
     /// <summary>A text as the file can hold it: without the characters that XML does not allow.</summary>
-    private static string Written(string text)
+    private static string Clean(string text)
     {
         var kept = new StringBuilder(text.Length);
         // By rune, which turns half a surrogate pair into the replacement character.
@@ -204,8 +215,7 @@ public static partial class XlsxWriter
             }
         }
 
-        // Excel reads _x000D_ as the character with that number, so its first sign is written that way itself.
-        return Escape().Replace(kept.ToString(), "_x005F_");
+        return kept.ToString();
     }
 
     [GeneratedRegex("_(?=x[0-9A-Fa-f]{4}_)")]
