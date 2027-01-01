@@ -63,6 +63,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapBillDownload();
 app.MapBackupDownload();
 app.MapReportDownload();
+app.MapAllUnitsDownload();
 app.MapRazorComponents<App>();
 
 app.Run();

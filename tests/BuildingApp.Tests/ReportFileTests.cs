@@ -572,7 +572,7 @@ public class ReportFileTests
         Assert.DoesNotContain("/report/file", await CurrencySteps.Get(client, "/report"));
     }
 
-    private static async Task BuyAsTenant(SettingsWorld world, int unit, string date)
+    internal static async Task BuyAsTenant(SettingsWorld world, int unit, string date)
     {
         // A person the application knows has a password already.
         var address = $"/manager/units/{unit}/change-owner";
@@ -584,7 +584,7 @@ public class ReportFileTests
     }
 
     // The session has the choice once it is checked again, which takes time to pass.
-    private static async Task Choose(SettingsWorld world, HttpClient client, string currency)
+    internal static async Task Choose(SettingsWorld world, HttpClient client, string currency)
     {
         await CurrencySteps.Choose(client, currency);
         world.Clock.Advance(TimeSpan.FromSeconds(1));

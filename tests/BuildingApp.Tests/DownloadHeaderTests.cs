@@ -21,6 +21,7 @@ public class DownloadHeaderTests
     [InlineData("bill of a resident")]
     [InlineData("bill of the manager")]
     [InlineData("backup")]
+    [InlineData("all units")]
     public async Task A_download_is_private_and_not_stored_when_the_sign_in_is_renewed(string download)
     {
         await using var world = await SettingsWorld.Create();
@@ -32,6 +33,7 @@ public class DownloadHeaderTests
         var address = download switch
         {
             "report" => "/report/file?month=1405-09",
+            "all units" => "/manager/settings/months/1405-09/file",
             "backup" => await MakeBackup(world),
             _ => "/expenses/1/bill",
         };
@@ -52,12 +54,13 @@ public class DownloadHeaderTests
     [Theory]
     [InlineData("/report?month=1405-09", HttpStatusCode.OK)]
     [InlineData("/report/file?month=1405-08", HttpStatusCode.NotFound)]
+    [InlineData("/manager/settings/months/1405-08/file", HttpStatusCode.NotFound)]
     public async Task A_page_and_a_refusal_keep_the_headers_of_the_sign_in(string address, HttpStatusCode status)
     {
         await using var world = await SettingsWorld.Create();
         await world.Unit("1");
         await ClosedWorld.Close(world);
-        var client = await Resident(world, Owner);
+        var client = address.StartsWith("/manager") ? world.Manager : await Resident(world, Owner);
         world.Clock.Advance(TimeSpan.FromSeconds(1));
 
         var response = await client.GetAsync(address);
