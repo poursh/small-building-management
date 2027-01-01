@@ -2,6 +2,8 @@
 @inject SignInManager<Microsoft.AspNetCore.Identity.IdentityUser> SignIns
 @inject NavigationManager Navigation
 @inject Persistence.AppDbContext Database
+@inject CurrencyChoice Choices
+@inject Currency Currency
 @using Microsoft.AspNetCore.Identity
 @using System.Security.Claims
 
@@ -35,22 +37,12 @@
 
 <form method="post" class="appearance" @formname="appearance" @onsubmit="ChooseTheme">
     <AntiforgeryToken />
-    <fieldset aria-describedby="theme-help">
-        <legend>ظاهر برنامه</legend>
-        <div class="segments">
-            @foreach (var (value, word) in Themes)
-            {
-                var active = value == theme;
-                <button type="submit" name="theme" value="@value" aria-pressed="@(active ? "true" : "false")" tabindex="0"
-                        autofocus="@(active && Changed == AppearanceChanged)">
-                    @if (active)
-                    {
-                        <span aria-hidden="true">✓ </span>
-                    }@word</button>
-            }
-        </div>
-    </fieldset>
-    <p id="theme-help" class="field-help">این انتخاب فقط روی همین دستگاه ذخیره می‌شود.</p>
+    @Choice("theme", "ظاهر برنامه", Themes, theme, AppearanceChanged, "این انتخاب فقط روی همین دستگاه ذخیره می‌شود.")
+</form>
+
+<form method="post" class="appearance" @formname="currency" @onsubmit="ChooseCurrencyAsync">
+    <AntiforgeryToken />
+    @Choice("currency", "واحد پول", Currencies, Currency.Value, CurrencyChanged, $"مبلغ‌ها را به {Currency.Word} می‌بینید و می‌نویسید. این انتخاب با حساب شماست و روی همه دستگاه‌ها یکی است.")
 </form>
 
 <form method="post" @formname="sign-out" @onsubmit="SignOutAsync">
@@ -61,10 +53,14 @@
 @code {
     // In the address of the page a choice leads back to, so that it keeps the focus on the choice.
     private const string AppearanceChanged = "appearance";
+    private const string CurrencyChanged = "currency";
     private const string FollowDevice = "system";
 
     private static readonly (string Value, string Word)[] Themes =
         [(FollowDevice, "مثل گوشی"), (Theme.Light, "روشن"), (Theme.Dark, "تیره")];
+
+    private static readonly (string Value, string Word)[] Currencies =
+        [.. Currency.All.Select(currency => (currency.Value, currency.Word))];
 
     private bool residentView;
     private bool holdsUnit;
@@ -87,6 +83,9 @@
 
     [SupplyParameterFromForm(FormName = "appearance", Name = "theme")]
     private string? AskedTheme { get; set; }
+
+    [SupplyParameterFromForm(FormName = "currency", Name = "currency")]
+    private string? AskedCurrency { get; set; }
 
     protected override void OnParametersSet()
     {
@@ -115,12 +114,45 @@
         return string.Join(" و ", user.IsInRole(RoleNames.Manager) ? held.Prepend("مدیر") : held);
     }
 
+    // One choice of the menu: a button for each option.
+    private RenderFragment Choice(
+        string name, string legend, (string Value, string Word)[] options, string chosen, string marker, string help) =>
+        @<text>
+            <fieldset aria-describedby="@(name)-help">
+                <legend>@legend</legend>
+                <div class="segments">
+                    @foreach (var (value, word) in options)
+                    {
+                        var active = value == chosen;
+                        <button type="submit" name="@name" value="@value" aria-pressed="@(active ? "true" : "false")" tabindex="0"
+                                autofocus="@(active && Changed == marker)">
+                            @if (active)
+                            {
+                                <span aria-hidden="true">✓ </span>
+                            }@word</button>
+                    }
+                </div>
+            </fieldset>
+            <p id="@(name)-help" class="field-help">@help</p>
+        </text>;
+
     private void ChooseTheme()
     {
         Theme.Choose(HttpContext, AskedTheme);
-        // The address is made here, from nothing that was sent but the side and a unit number.
+        Return(AppearanceChanged);
+    }
+
+    private async Task ChooseCurrencyAsync()
+    {
+        await Choices.ChooseAsync(HttpContext.User, AskedCurrency);
+        Return(CurrencyChanged);
+    }
+
+    // The address is made here, from nothing that was sent but the side and a unit number.
+    private void Return(string changed)
+    {
         var menu = View.Address("/account", AskedView == View.ResidentQuery, AskedUnit);
-        Navigation.NavigateTo($"{menu}{(menu.Contains('?') ? '&' : '?')}changed={AppearanceChanged}");
+        Navigation.NavigateTo($"{menu}{(menu.Contains('?') ? '&' : '?')}changed={changed}");
     }
 
     private async Task SignOutAsync()
