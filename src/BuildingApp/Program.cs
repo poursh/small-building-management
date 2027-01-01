@@ -50,6 +50,7 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UsePrivateDownloads();
 app.UseAuthentication();
 app.UseAuthorization();
 // Before the antiforgery check, which reads the form.

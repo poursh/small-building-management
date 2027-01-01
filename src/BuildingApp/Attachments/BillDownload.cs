@@ -24,11 +24,9 @@ public static class BillDownload
                 return Results.NotFound();
             }
 
-            var headers = context.Response.Headers;
-            headers.CacheControl = "private, no-store";
-            headers.XContentTypeOptions = "nosniff";
+            context.Response.AsPrivateDownload();
             // Should a browser ever open the file as a page, nothing in it runs.
-            headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
             // Sent as an attachment, which a picture on a page still shows.
             return TypedResults.PhysicalFile(bills.PathOf(expense.Bill), BillFiles.ContentTypeOf(expense.Bill),
                 $"bill-{id}{Path.GetExtension(expense.Bill)}");

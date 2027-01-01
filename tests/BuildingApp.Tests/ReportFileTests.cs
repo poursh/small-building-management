@@ -330,6 +330,8 @@ public class ReportFileTests
     [InlineData("?month=%DB%B1%DB%B4%DB%B0%DB%B5-%DB%B0%DB%B9")] // Persian digits
     [InlineData("?month=azar")]
     [InlineData("?month=1405-09&month=1405-09")]
+    [InlineData("?month=1405-09&month=")]
+    [InlineData("?month=&month=1405-09")]
     [InlineData("?month=1405-09&unit=")]
     [InlineData("?month=1405-09&unit=a")]
     [InlineData("?month=1405-09&unit=999")]
