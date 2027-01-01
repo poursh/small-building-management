@@ -2,6 +2,7 @@ using BuildingApp;
 using BuildingApp.Attachments;
 using BuildingApp.BackupArchive;
 using BuildingApp.Components;
+using BuildingApp.Excel;
 using BuildingApp.Persistence;
 using BuildingApp.Security;
 using Microsoft.EntityFrameworkCore;
@@ -49,6 +50,7 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UsePrivateDownloads();
 app.UseAuthentication();
 app.UseAuthorization();
 // Before the antiforgery check, which reads the form.
@@ -60,6 +62,7 @@ app.MapStaticAssets().AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapBillDownload();
 app.MapBackupDownload();
+app.MapReportDownload();
 app.MapRazorComponents<App>();
 
 app.Run();

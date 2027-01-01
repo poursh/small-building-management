@@ -11,6 +11,16 @@ public static class UnitText
 
     public static string Name(string number) => $"واحد {Isolated(Digits.ToPersian(number), number)}";
 
+    /// <summary>
+    /// The name for an Excel file, which shows the signs of an isolate as boxes: left-to-right marks, which
+    /// it does not show, keep "1-2" together. A Persian name needs none in a right-to-left line.
+    /// </summary>
+    public static string NameInFile(string number)
+    {
+        var mark = number.All(char.IsAsciiDigit) || !TypedText.IsLeftToRight(number) ? "" : "\u200E";
+        return $"واحد {mark}{Digits.ToPersian(number)}{mark}";
+    }
+
     // In a right-to-left line the parts of "1-2", "B-1" or "1 2" change places. An isolate reads
     // them in one direction: right to left for a Persian name, left to right otherwise. Plain
     // digits and a Persian word need none.

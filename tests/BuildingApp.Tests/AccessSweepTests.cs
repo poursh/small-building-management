@@ -32,7 +32,8 @@ public class AccessSweepTests
 
     // What another unit's resident gets for their own pages; "?unit=" names unit 1.
     private static readonly string[] OwnAccount = ["/account", "/account/password"];
-    private static readonly string[] OwnUnit = ["/", "/building", "/my-account", "/report", "/units"];
+    private static readonly string[] OwnUnit = ["/", "/building", "/my-account", "/report", ReportFile, "/units"];
+    private const string ReportFile = "/report/file";
     private static readonly string[] StatusPages = ["/Error", "/not-found"];
     private static readonly string[] Bills = ["/building/bill/{Id:int}", "/expenses/{id:int}/bill"];
 
@@ -157,8 +158,14 @@ public class AccessSweepTests
             else if (OwnAccount.Contains(pattern) || OwnUnit.Contains(pattern))
             {
                 // Their own page, with nothing of unit 1 even when the address names it.
-                await Clean(await client.GetAsync(address), address, secrets);
-                var named = $"{address}?unit={target.Unit}";
+                var own = await client.GetAsync(address);
+                if (pattern == ReportFile)
+                {
+                    Assert.Equal((address, HttpStatusCode.OK), (address, own.StatusCode));
+                }
+
+                await Clean(own, address, secrets);
+                var named = $"{address}{(address.Contains('?') ? '&' : '?')}unit={target.Unit}";
                 var response = await client.GetAsync(named);
                 if (OwnUnit.Contains(pattern))
                 {
@@ -197,13 +204,24 @@ public class AccessSweepTests
         await Clean(own, month, Secrets);
         await ResidentHomeTests.NotFound(neighbour, $"{month}&unit={target.Unit}");
 
+        // The same in the Excel file.
+        const string file = $"{ReportFile}?month=1405-09";
+        var saved = await neighbour.GetAsync(file);
+        Assert.Contains("واحد ۲", await Content(saved));
+        await Clean(saved, file, Secrets);
+        await ResidentHomeTests.NotFound(neighbour, $"{file}&unit={target.Unit}");
+
         // The owner of unit 1 has the expense in theirs, so its absence above means something.
-        var owner = await TestApp.Read(await (await Resident(world, UnitOwner)).GetAsync(month));
-        Assert.Contains(SecretExpense, Plain(owner));
-        Assert.Contains(SecretNote, owner);
-        // The payment and the opening balance were the tenant's, who has left.
-        Assert.DoesNotContain(SecretPayment, Plain(owner));
-        Assert.DoesNotContain(SecretOpening, Plain(owner));
+        var client = await Resident(world, UnitOwner);
+        foreach (var address in new[] { month, file })
+        {
+            var owner = Plain(await Content(await client.GetAsync(address)));
+            Assert.Contains(SecretExpense, owner);
+            Assert.Contains(SecretNote, owner);
+            // The payment and the opening balance were the tenant's, who has left.
+            Assert.DoesNotContain(SecretPayment, owner);
+            Assert.DoesNotContain(SecretOpening, owner);
+        }
     }
 
     private static async Task SentToSignIn(HttpClient client, string address)
@@ -216,9 +234,15 @@ public class AccessSweepTests
 
     private static async Task Clean(HttpResponseMessage response, string address, string[] secrets)
     {
-        var shown = Plain(await TestApp.Read(response));
+        var shown = Plain(await Content(response));
         Assert.All(secrets, secret => Assert.False(shown.Contains(secret), $"{address} shows {secret}"));
     }
+
+    // An Excel file is an archive, so its parts are read.
+    private static async Task<string> Content(HttpResponseMessage response) =>
+        response.Content.Headers.ContentType?.MediaType == Excel.XlsxWriter.ContentType
+            ? string.Concat(SheetFile.Parts(await response.Content.ReadAsByteArrayAsync()).Select(part => part.Key + part.Value))
+            : await TestApp.Read(response);
 
     // A page with its Persian digits as Latin ones and without thousands separators, so that a number is
     // found however it is written. Not done by the application's code.
@@ -315,7 +339,7 @@ public class AccessSweepTests
             var address = pattern == "/manager/settings/backup/{id}"
                 ? Backup
                 : Regex.Replace(pattern, @"\{[Ii]d(:int)?\}", $"{id}").Replace("{PersonId}", person)
-                    .Replace("{Month}", "1405-09");
+                    .Replace("{Month}", "1405-09") + (pattern == ReportFile ? "?month=1405-09" : "");
             // A pattern with a part this test cannot fill would be walked as a wrong address.
             Assert.DoesNotContain("{", address);
             return (pattern, address);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using BuildingApp.Domain;
 
 namespace BuildingApp.Tests;
@@ -151,5 +152,16 @@ public class CurrencyTests
         Assert.Null(Currency.Known($"{value} "));
         Assert.Null(Currency.Known(null));
         Assert.Null(Currency.Known(""));
+    }
+
+    [Theory]
+    [InlineData(0, "0", "0")]
+    [InlineData(1_234_567, "1234567", "123456.7")]
+    [InlineData(-1_234_560, "-1234560", "-123456")]
+    [InlineData(long.MinValue, "-9223372036854775808", "-922337203685477580.8")]
+    public void The_exact_number_keeps_its_sign_and_every_digit(long rials, string inRials, string inTomans)
+    {
+        Assert.Equal(inRials, Currency.Rial.Exact(rials).ToString(CultureInfo.InvariantCulture));
+        Assert.Equal(inTomans, Currency.Toman.Exact(rials).ToString(CultureInfo.InvariantCulture));
     }
 }

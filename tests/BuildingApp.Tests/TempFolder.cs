@@ -6,8 +6,20 @@ public sealed class TempFolder : IDisposable
 
     public void Dispose()
     {
-        // SQLite keeps pooled connections, and so the database file, open.
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        Directory.Delete(Path, recursive: true);
+        for (var left = 40; ; left--)
+        {
+            // SQLite keeps pooled connections, and so the database file, open.
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            try
+            {
+                Directory.Delete(Path, recursive: true);
+                return;
+            }
+            // A request can still be ending after its answer was read, and give its connection back just now.
+            catch (IOException) when (left > 0)
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 }

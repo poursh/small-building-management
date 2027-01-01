@@ -166,7 +166,7 @@ public class ReportPageTests
     {
         static LedgerEntry Entry(long amount) => new(null, null, amount, 0);
         var account = new Residents.ReportAccount(new(AccountKind.Monthly, 0, false), true, null, start,
-            [Entry(shares)], [Entry(payments)], start - shares + payments);
+            [Entry(shares)], [Entry(payments)], start - shares + payments) { Owner = true };
 
         Assert.Equal((shared, paid, crossing), (Components.Shared.ReportText.SharesDid(account),
             Components.Shared.ReportText.PaymentsDid(account), Components.Shared.ReportText.Crossing(account)));
@@ -532,7 +532,7 @@ public class ReportPageTests
     }
 
     /// <summary>Makes a change just before the nth read of the next request.</summary>
-    private sealed class BeforeRead : DbCommandInterceptor
+    internal sealed class BeforeRead : DbCommandInterceptor
     {
         private Func<Task>? change;
         private int left;

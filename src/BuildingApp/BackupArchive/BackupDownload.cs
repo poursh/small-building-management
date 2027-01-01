@@ -15,8 +15,7 @@ public static class BackupDownload
     public static void MapBackupDownload(this IEndpointRouteBuilder app) =>
         app.MapGet($"{Page}/{{id}}", (string id, BackupStore backups, HttpContext context) =>
         {
-            context.Response.Headers.CacheControl = "private, no-store";
-            context.Response.Headers.XContentTypeOptions = "nosniff";
+            context.Response.AsPrivateDownload();
             if (backups.Find(id) is not { } backup)
             {
                 // The page says that the file is no longer on the server.

@@ -49,6 +49,14 @@ else if (view is not null)
             <div class="alert info">در @month @unit به نام شما نبود. برای همین مانده و سهمی از این ماه ندارید. هزینه‌های ساختمان را در زیر ببینید.</div>
         }
 
+        @* Without the attribute "download": with it a browser can show a failed download in place of the page that says why. *@
+        <a class="button secondary no-print" href="@ReportText.File(month, Asked)" data-enhance-nav="false"
+           aria-describedby="@(view.Report.AnyTheirs ? "file-help" : null)">دانلود گزارش @month (اکسل)</a>
+        @if (view.Report.AnyTheirs)
+        {
+            <p id="file-help" class="field-help no-print">@ReportText.PrivateFile(unit)</p>
+        }
+
         <h2 class="section">هزینه‌های ساختمان در @month</h2>
         @if (view.Report.Expenses.Count == 0)
         {
@@ -85,8 +93,8 @@ else if (view is not null)
             </ul>
         }
 
-        <FundCard Fund="@view.Fund" Label="@($"موجودی صندوق، جمع امروز ({JalaliDate.Today(Clock)})")"
-                  Note="@($"جمع پایان {month.Name} نیست؛ ثبت‌های پس از آن هم حساب شده است.")" />
+        <FundCard Fund="@view.Fund" Label="@ReportText.FundLabel(JalaliDate.Today(Clock))"
+                  Note="@ReportText.FundNote(month)" />
         <a class="report-link no-print" href="@Kept("/building")"><span>جزئیات صندوق در «ساختمان» <ForwardArrow /></span></a>
 
         @if (view.Months.Count > 1)
