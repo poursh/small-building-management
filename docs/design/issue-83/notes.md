@@ -1,6 +1,6 @@
 # Amounts in rials or tomans, by person (issue #83)
 
-**Status: draft, waiting for approval.**
+**Status: approved 2027-01-01, with the recommendation of every open point.**
 
 - Penpot file: `version-1`. Page: `issue-83`.
 - Boards are named `<role> / <screen> / <state> / <width> / <light or dark>`. `320 200%` means 320 px at 200% text. Boards that start with `compare /` put variants beside each other.
@@ -32,7 +32,7 @@ In English the new help says: "You see and write amounts in tomans. This choice 
 
 ## Numbers without a unit today (criterion 9)
 
-**The user decides this.** Board `compare / numbers without a unit / 360 / light` shows each place four times: today, proposed in rial, proposed in toman, and the alternative.
+Approved as proposed. Board `compare / numbers without a unit / 360 / light` shows each place four times: today, proposed in rial, proposed in toman, and the alternative.
 
 Rule: the word stands beside the number. One sentence replaces it only where a line of text already stands above a list whose every row has two such numbers. The rows of "My account" are the only such place.
 
@@ -276,7 +276,7 @@ Limits of the boards: Penpot draws `٬` as a comma; the app keeps `٬`. The A4 b
 10. Reload in Firefox after changing the choice: the hidden unit field must not keep its old value. It needs `autocomplete="off"` as the text fields have.
 11. The decimal key of an iPhone and an Android phone with Persian as the language: it gives `٫` or `.`.
 
-## Open points
+## Open points, all decided as recommended
 
 1. **Criterion 9, the table.** Recommended: approve as proposed. Its cost for rial users is one word at each place and one sentence on My account.
 2. **My account: one sentence or two words in each row.** Recommended: the sentence. Every row already has the word beside its main amount. Against it: in a screenshot of one row, `مانده` has no word of its own.
