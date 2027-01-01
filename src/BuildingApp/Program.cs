@@ -2,6 +2,7 @@ using BuildingApp;
 using BuildingApp.Attachments;
 using BuildingApp.BackupArchive;
 using BuildingApp.Components;
+using BuildingApp.Excel;
 using BuildingApp.Persistence;
 using BuildingApp.Security;
 using Microsoft.EntityFrameworkCore;
@@ -60,6 +61,7 @@ app.MapStaticAssets().AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapBillDownload();
 app.MapBackupDownload();
+app.MapReportDownload();
 app.MapRazorComponents<App>();
 
 app.Run();

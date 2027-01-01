@@ -1,5 +1,6 @@
 using System.Globalization;
 using BuildingApp.Domain;
+using BuildingApp.Excel;
 using BuildingApp.Residents;
 
 namespace BuildingApp.Components.Shared;
@@ -19,7 +20,20 @@ public static class ReportText
     public static string Ready(ReportReady ready) => ready.Updated ? "به‌روز شد:" : "آماده شد:";
 
     /// <summary>The address of the report of a month, or of the newest, keeping the chosen unit.</summary>
-    public static string Page(JalaliMonth? month, string? unit)
+    public static string Page(JalaliMonth? month, string? unit) => "/report" + Query(month, unit);
+
+    /// <summary>The address of the same report as an Excel file.</summary>
+    public static string File(JalaliMonth month, string? unit) => ReportDownload.Address + Query(month, unit);
+
+    /// <summary>Says beside the link and in the file that it is private.</summary>
+    /// <param name="unit">The unit as <see cref="UnitText.Name"/> has it.</param>
+    public static string PrivateFile(string unit) => $"خصوصی: مانده حساب {unit} در این فایل است.";
+
+    public static string FundLabel(JalaliDate today) => $"موجودی صندوق، جمع امروز ({today})";
+
+    public static string FundNote(JalaliMonth month) => $"جمع پایان {month.Name} نیست؛ ثبت‌های پس از آن هم حساب شده است.";
+
+    private static string Query(JalaliMonth? month, string? unit)
     {
         string?[] parts =
         [
@@ -27,7 +41,7 @@ public static class ReportText
             View.Unit(unit) is { } id ? string.Create(CultureInfo.InvariantCulture, $"unit={id}") : null,
         ];
         var query = string.Join('&', parts.OfType<string>());
-        return query.Length == 0 ? "/report" : $"/report?{query}";
+        return query.Length == 0 ? "" : $"?{query}";
     }
 
     /// <summary>What the shares did to the balance the month began with.</summary>

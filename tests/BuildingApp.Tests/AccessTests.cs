@@ -191,7 +191,7 @@ public class AccessTests
 
     // The addresses that are not pages: files, downloads and the health check. A new one needs a line here.
     private static readonly string[] OtherAddresses =
-        ["/expenses/{id:int}/bill", "/health", "/manager/settings/backup/{id}"];
+        ["/expenses/{id:int}/bill", "/health", "/manager/settings/backup/{id}", "/report/file"];
 
     [Fact]
     public async Task Every_address_is_listed_here_the_files_and_downloads_too()

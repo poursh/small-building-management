@@ -1251,6 +1251,16 @@ form:has(#split-all:checked) .one-unit {
     min-height: var(--size-touch);
 }
 
+/* The download of the same report, docs/design/issue-85/notes.md. */
+.report > .button {
+    margin-top: var(--spacing-2);
+    text-align: center; /* two lines at large text */
+}
+
+.report > .alert + .button {
+    margin-top: var(--spacing-4);
+}
+
 .print-only {
     display: none;
 }

@@ -17,6 +17,9 @@ public sealed record ReportAccount(
     SeenAccount Of, bool Theirs, DateOnly? Began, long Start,
     IReadOnlyList<LedgerEntry> Shares, IReadOnlyList<LedgerEntry> Payments, long End)
 {
+    /// <summary>Whether they held it as the owner of the unit, not as its tenant, at the end of the month.</summary>
+    public required bool Owner { get; init; }
+
     public long Charged => Shares.Sum(entry => entry.Amount);
 
     public long Paid => Payments.Sum(entry => entry.Amount);
@@ -84,6 +87,7 @@ public static class MonthReports
                 .ToList();
             var theirs = start != 0 || entries.Count > 0
                 || held.Any(holding => holding.From <= last && (holding.Until is null || holding.Until > first));
+            var latest = held.Where(holding => holding.From <= last).MaxBy(holding => holding.From);
             DateOnly? came = held.Count == 0 ? null : held.Min(holding => holding.From);
 
             return new(account, theirs,
@@ -91,7 +95,10 @@ public static class MonthReports
                 start,
                 [.. entries.Where(entry => entry.Expense is not null)],
                 [.. entries.Where(entry => entry.Payment is not null)],
-                ledger.Balance(person, account.Kind, last));
+                ledger.Balance(person, account.Kind, last))
+            {
+                Owner = latest is null ? unit.Unit.Owner : history.HeldAsOwner(latest, last),
+            };
         }
     }
 

@@ -50,6 +50,9 @@ public sealed partial class Currency
     /// <summary>The number and the unit.</summary>
     public string Amount(long rials) => $"{Format(rials)} {Word}";
 
+    /// <summary>The amount with its sign as a number of this unit, for a file that is calculated with.</summary>
+    public decimal Exact(long rials) => this == Rial ? rials : rials / 10m;
+
     /// <summary>A balance as a positive number and a word: negative owes, positive is credit.</summary>
     public BalanceText Balance(long rials) => Rials.Balance(rials) with { Amount = Number(Rials.Size(rials)) };
 
