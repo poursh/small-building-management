@@ -6,6 +6,7 @@
 @inject AppDbContext Database
 @inject ILogger<OpeningBalances> Log
 @inject NavigationManager Navigation
+@inject Currency Currency
 
 <PageHeader Title="@OpeningBalanceText.Title" Back="/manager/settings" />
 
@@ -26,7 +27,7 @@ else if (closed && !sent)
         <dl class="facts">
             <div>
                 <dt>موجودی اول صندوق</dt>
-                <dd>@ExpenseText.Amount(storedFund)</dd>
+                <dd>@Currency.Amount(storedFund)</dd>
             </div>
         </dl>
     </section>

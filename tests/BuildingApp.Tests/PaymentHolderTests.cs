@@ -253,9 +253,9 @@ public class PaymentHolderTests
         var html = await world.Page(Units(unit));
 
         var owner = Card(html, "owner");
-        Assert.Matches("مانده عمرانی</dt>\\s*<dd[^>]*>۷۰ بستانکار</dd>", owner);
-        Assert.Matches("مانده ماهانه قبلی</dt>\\s*<dd[^>]*>۴۰۰ بدهکار</dd>", owner);
-        Assert.Matches("مانده ماهانه</dt>\\s*<dd[^>]*>۲۵۰ بستانکار</dd>", Card(html, "tenant"));
+        Assert.Matches("مانده عمرانی</dt>\\s*<dd[^>]*><span class=\"whole\">۷۰ ریال بستانکار</span></dd>", owner);
+        Assert.Matches("مانده ماهانه قبلی</dt>\\s*<dd[^>]*><span class=\"whole\">۴۰۰ ریال بدهکار</span></dd>", owner);
+        Assert.Matches("مانده ماهانه</dt>\\s*<dd[^>]*><span class=\"whole\">۲۵۰ ریال بستانکار</span></dd>", Card(html, "tenant"));
     }
 
     [Fact]
@@ -266,8 +266,8 @@ public class PaymentHolderTests
 
         var owner = Card(await world.Page(Units(unit)), "owner");
 
-        Assert.Matches("مانده ماهانه</dt>\\s*<dd[^>]*>۰ تسویه</dd>", owner);
-        Assert.Matches("مانده عمرانی</dt>\\s*<dd[^>]*>۰ تسویه</dd>", owner);
+        Assert.Matches("مانده ماهانه</dt>\\s*<dd[^>]*><span class=\"whole\">۰ ریال تسویه</span></dd>", owner);
+        Assert.Matches("مانده عمرانی</dt>\\s*<dd[^>]*><span class=\"whole\">۰ ریال تسویه</span></dd>", owner);
         Assert.DoesNotContain("قبلی", owner);
     }
 
@@ -285,7 +285,7 @@ public class PaymentHolderTests
         var former = html[html.IndexOf("پیشین‌ها</h2>", StringComparison.Ordinal)..];
         Assert.Matches(
             $"<bdi>{TenantName}</bdi></strong>\\s*<span class=\"detail\">مستأجر تا ۱۴۰۵/۱۰/۰۵</span>\\s*</span>\\s*"
-                + "<span class=\"amount\">\\s*<strong>۳۰</strong>\\s*<span class=\"detail[^\"]*\">بستانکار</span>",
+                + "<span class=\"amount\">\\s*<strong>۳۰ ریال</strong>\\s*<span class=\"detail[^\"]*\">بستانکار</span>",
             former);
         Assert.Contains("مالک تا ۱۴۰۵/۱۰/۰۵ · ماهانه", former);
         Assert.Contains("مالک تا ۱۴۰۵/۱۰/۰۵ · عمرانی", former);
@@ -303,11 +303,11 @@ public class PaymentHolderTests
         var form = await world.Page(address);
         var confirm = WebUtility.HtmlDecode(await world.Review(address, "1405/10/04", NextName, Next));
 
-        Assert.Matches("مانده ماهانه</dt>\\s*<dd[^>]*>۷۰۰ بدهکار</dd>", form);
+        Assert.Matches("مانده ماهانه</dt>\\s*<dd[^>]*><span class=\"whole\">۷۰۰ ریال بدهکار</span></dd>", form);
         var card = Card(confirm, "after");
         Assert.Contains("مانده ماهانه پس از ثبت", card);
-        Assert.Matches($"<bdi>{TenantName}</bdi></dt>\\s*<dd[^>]*>۲۰۰ بدهکار</dd>", card);
-        Assert.Matches($"<bdi>{NextName}</bdi></dt>\\s*<dd[^>]*>۵۰۰ بدهکار</dd>", card);
+        Assert.Matches($"<bdi>{TenantName}</bdi></dt>\\s*<dd[^>]*><span class=\"whole\">۲۰۰ ریال بدهکار</span></dd>", card);
+        Assert.Matches($"<bdi>{NextName}</bdi></dt>\\s*<dd[^>]*><span class=\"whole\">۵۰۰ ریال بدهکار</span></dd>", card);
         Assert.Contains($"بدهی <bdi>{TenantName}</bdi> نزد خودش می‌ماند.", confirm);
         Assert.DoesNotContain("با مانده صفر", confirm);
         Assert.True(confirm.IndexOf("می‌رود", StringComparison.Ordinal)
@@ -329,7 +329,7 @@ public class PaymentHolderTests
         var confirm = WebUtility.HtmlDecode(
             await world.Review($"{Units(unit)}/change-tenant", "1405/10/06", noNew: true));
 
-        Assert.Matches($"<bdi>{OwnerName}</bdi></dt>\\s*<dd[^>]*>۰ تسویه</dd>", Card(confirm, "after"));
+        Assert.Matches($"<bdi>{OwnerName}</bdi></dt>\\s*<dd[^>]*><span class=\"whole\">۰ ریال تسویه</span></dd>", Card(confirm, "after"));
         Assert.Equal(word is not null, confirm.Contains("نزد خودش می‌ماند."));
         if (word is not null)
         {
@@ -348,8 +348,8 @@ public class PaymentHolderTests
         var form = await world.Page(address);
         var confirm = WebUtility.HtmlDecode(await world.Review(address, "1405/10/06", NextName, Next));
 
-        Assert.Matches("مانده عمرانی</dt>\\s*<dd[^>]*>۴۰ بستانکار</dd>", form);
-        Assert.Matches("مانده ماهانه</dt>\\s*<dd[^>]*>۰ تسویه</dd>", form);
+        Assert.Matches("مانده عمرانی</dt>\\s*<dd[^>]*><span class=\"whole\">۴۰ ریال بستانکار</span></dd>", form);
+        Assert.Matches("مانده ماهانه</dt>\\s*<dd[^>]*><span class=\"whole\">۰ ریال تسویه</span></dd>", form);
         Assert.Contains("مانده عمرانی پس از ثبت", confirm);
         Assert.Contains("مانده ماهانه پس از ثبت", confirm);
         Assert.Contains($"بستانکاری <bdi>{OwnerName}</bdi> نزد خودش می‌ماند.", confirm);
@@ -366,8 +366,8 @@ public class PaymentHolderTests
             await world.Review($"{Units(unit)}/tenant", "1405/10/02", TenantName, Tenant));
 
         var card = Card(confirm, "after");
-        Assert.Matches($"<bdi>{OwnerName}</bdi></dt>\\s*<dd[^>]*>۴۰۰ بدهکار</dd>", card);
-        Assert.Matches($"<bdi>{TenantName}</bdi></dt>\\s*<dd[^>]*>۰ تسویه</dd>", card);
+        Assert.Matches($"<bdi>{OwnerName}</bdi></dt>\\s*<dd[^>]*><span class=\"whole\">۴۰۰ ریال بدهکار</span></dd>", card);
+        Assert.Matches($"<bdi>{TenantName}</bdi></dt>\\s*<dd[^>]*><span class=\"whole\">۰ ریال تسویه</span></dd>", card);
         Assert.Contains($"بدهی قبلی نزد <bdi>{OwnerName}</bdi> می‌ماند.", confirm);
         Assert.DoesNotContain("با مانده صفر", confirm);
     }

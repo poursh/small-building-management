@@ -1,7 +1,8 @@
 @* The fund. The interface has no minus sign: below zero it is named a deficit. *@
+@inject Currency Currency
 <section class="card fund">
     <p class="label">@Label</p>
-    <p class="total"><span class="whole">@balance.Amount ریال</span></p>
+    <p class="total"><span class="whole">@balance.Amount @Currency.Word</span></p>
     @if (balance.Status == BalanceStatus.Owes)
     {
         <p class="deficit">کسری</p>
@@ -24,5 +25,5 @@
     [Parameter]
     public string? Note { get; set; }
 
-    protected override void OnParametersSet() => balance = Rials.Balance(Fund);
+    protected override void OnParametersSet() => balance = Currency.Balance(Fund);
 }

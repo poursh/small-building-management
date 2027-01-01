@@ -4,6 +4,7 @@
 @inject AppDbContext Database
 @inject ILogger<UnitDetail> Log
 @inject NavigationManager Navigation
+@inject Currency Currency
 
 @if (loadFailed)
 {
@@ -191,9 +192,9 @@ else if (unit is not null)
                     </span>
                     @if (row.Balance is long amount)
                     {
-                        var balance = Rials.Balance(amount);
+                        var balance = Currency.Balance(amount);
                         <span class="amount">
-                            <strong>@balance.Amount</strong>
+                            <strong>@balance.Amount @Currency.Word</strong>
                             <span class="detail @balance.Status.ToString().ToLowerInvariant()">@balance.Word</span>
                         </span>
                     }

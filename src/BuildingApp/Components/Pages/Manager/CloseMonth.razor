@@ -8,6 +8,7 @@
 @inject ILogger<CloseMonth> Log
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject Currency Currency
 
 @* docs/design/issue-77/notes.md *@
 @if (month is not null)
@@ -68,7 +69,7 @@
                                     <span class="detail">@PaymentText.Role(debt.Of.Owner)@if (debt.Of.LastDay is { } left)
                                         {<text> پیشین تا <span class="whole">@HandoverDate.Show(left)</span></text>} · @ExpenseText.Kind(debt.Of.Kind)</span>
                                 </span>
-                                <span>@ExpenseText.Amount(-debt.Of.Balance)</span>
+                                <span>@Currency.Amount(-debt.Of.Balance)</span>
                             </li>
                         }
                     </ul>

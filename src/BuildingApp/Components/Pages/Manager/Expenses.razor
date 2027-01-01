@@ -6,6 +6,7 @@
 @inject ILogger<Expenses> Log
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject Currency Currency
 
 <PageHeader Title="هزینه‌ها" AccountAddress="/account" />
 
@@ -71,7 +72,7 @@ else
                             }
                         </span>
                         <span class="amount">
-                            <strong>@ExpenseText.Amount(row.Amount)</strong>
+                            <strong>@Currency.Amount(row.Amount)</strong>
                             <span class="detail">
                                 @if (row.Cancelled)
                                 {

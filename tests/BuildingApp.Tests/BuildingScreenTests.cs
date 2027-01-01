@@ -86,8 +86,8 @@ public class BuildingScreenTests
         var html = await Get(await Resident(world, SettingsWorld.Owner), Page);
 
         Assert.Equal(
-            "موجودی صندوق ساختمان ۳٬۲۰۰٬۰۰۰ ریال کسری مانده اول دوره ۱۰٬۰۰۰٬۰۰۰ همه پرداخت‌ها ۲۷٬۸۰۰٬۰۰۰ "
-            + "همه هزینه‌های پرداخت‌شده ۴۱٬۰۰۰٬۰۰۰", Fund(html));
+            "موجودی صندوق ساختمان ۳٬۲۰۰٬۰۰۰ ریال کسری مانده اول دوره ۱۰٬۰۰۰٬۰۰۰ ریال همه پرداخت‌ها ۲۷٬۸۰۰٬۰۰۰ ریال "
+            + "همه هزینه‌های پرداخت‌شده ۴۱٬۰۰۰٬۰۰۰ ریال", Fund(html));
         Assert.Contains("<p class=\"deficit\">کسری</p>", html);
         Assert.Contains("<dl class=\"facts\">", html);
         Assert.Contains(
@@ -109,7 +109,7 @@ public class BuildingScreenTests
         var html = await Get(await Resident(world, SettingsWorld.Owner), Page);
 
         Assert.Equal(
-            "موجودی صندوق ساختمان ۰ ریال مانده اول دوره ۰ همه پرداخت‌ها ۰ همه هزینه‌های پرداخت‌شده ۰", Fund(html));
+            "موجودی صندوق ساختمان ۰ ریال مانده اول دوره ۰ ریال همه پرداخت‌ها ۰ ریال همه هزینه‌های پرداخت‌شده ۰ ریال", Fund(html));
         Assert.DoesNotContain("کسری", html);
         Assert.Contains(Empty, html);
         Assert.Contains(EmptyHint, html);

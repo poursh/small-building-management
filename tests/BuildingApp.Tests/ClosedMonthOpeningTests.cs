@@ -28,8 +28,8 @@ public class ClosedMonthOpeningTests
         Assert.Contains("<dt>موجودی اول صندوق</dt>", html);
         Assert.Contains("<dd>۱۲٬۰۰۰ ریال</dd>", html);
         Assert.Contains($"<dt>ماهانه · <bdi>{OwnerName}</bdi> (مالک)</dt>", html);
-        Assert.Contains("<dd class=\"owes\">۱۵۰ بدهکار</dd>", html);
-        Assert.Contains("<dd class=\"credit\">۷۰ بستانکار</dd>", html);
+        Assert.Contains("<dd class=\"owes\"><span class=\"whole\">۱۵۰ ریال بدهکار</span></dd>", html);
+        Assert.Contains("<dd class=\"credit\"><span class=\"whole\">۷۰ ریال بستانکار</span></dd>", html);
         Assert.DoesNotContain("<form", html);
         Assert.DoesNotContain("<input", html);
     }

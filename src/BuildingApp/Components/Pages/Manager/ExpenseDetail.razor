@@ -6,6 +6,7 @@
 @inject ILogger<ExpenseDetail> Log
 @inject NavigationManager Navigation
 @inject BillFiles Bills
+@inject Currency Currency
 
 @if (loadFailed)
 {
@@ -63,7 +64,7 @@ else if (expense is not null)
         <dl class="facts">
             <div>
                 <dt>مبلغ</dt>
-                <dd>@ExpenseText.Amount(expense.Amount)</dd>
+                <dd>@Currency.Amount(expense.Amount)</dd>
             </div>
             <div>
                 <dt>تاریخ</dt>
@@ -147,7 +148,7 @@ else if (expense is not null)
                     {
                         <p class="field-help">قبض قبلی تغییر نکرده است.</p>
                     }
-                    <BillUploading Category="@category" Amount="@ExpenseText.Amount(expense.Amount)" />
+                    <BillUploading Category="@category" Amount="@Currency.Amount(expense.Amount)" />
                     <button type="submit" class="button @(expense.Bill is null ? "primary" : "secondary")">@(expense.Bill is null ? "بارگذاری قبض" : "جایگزین کردن قبض")</button>
                 </form>
             }
@@ -202,7 +203,7 @@ else if (expense is not null)
                             <span class="detail"><bdi>@share.Name</bdi> (@(share.Owner ? "مالک" : "مستأجر"))</span>
                         }
                     </span>
-                    <span>@ExpenseText.Amount(share.Amount)</span>
+                    <span>@Currency.Amount(share.Amount)</span>
                 </li>
             }
         </ul>

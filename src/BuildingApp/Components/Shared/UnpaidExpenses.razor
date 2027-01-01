@@ -1,4 +1,5 @@
 @* The expenses that are not paid, with their sum, each with the way to its page. *@
+@inject Currency Currency
 @if (Rows.Count == 0)
 {
     <h2 class="section">@Title</h2>
@@ -6,7 +7,7 @@
 }
 else
 {
-    <h2 class="section">@Title · <span class="whole">@ExpenseText.Amount(Rows.Sum(row => row.Amount))</span></h2>
+    <h2 class="section">@Title · <span class="whole">@Currency.Amount(Rows.Sum(row => row.Amount))</span></h2>
     <ul class="list">
         @foreach (var row in Rows)
         {
@@ -19,7 +20,7 @@ else
                             {<text> · <span class="whole">@row.Unit</span></text>}</span>
                     </span>
                     <span class="amount">
-                        <strong class="whole">@ExpenseText.Amount(row.Amount)</strong>
+                        <strong class="whole">@Currency.Amount(row.Amount)</strong>
                         <span class="detail">@ExpenseText.Status(false) <ForwardArrow /></span>
                     </span>
                 </a>

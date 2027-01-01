@@ -86,9 +86,9 @@ public class OverviewTests
             ("ماهانه قبلی (مالک)", owner, AccountKind.Monthly),
         })
         {
-            var balance = Rials.Balance(ledger.Balance(person, kind)).ToString();
+            var balance = Rials.Balance(ledger.Balance(person, kind));
             Assert.Contains($"{label} {balance}", card);
-            Assert.Contains(balance, unitPage);
+            Assert.Contains($"{balance.Amount} ریال {balance.Word}", unitPage);
         }
     }
 

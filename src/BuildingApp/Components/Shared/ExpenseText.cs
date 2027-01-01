@@ -12,8 +12,6 @@ public static class ExpenseText
 
     public static string Kind(AccountKind kind) => kind == AccountKind.Monthly ? "ماهانه" : "عمرانی";
 
-    public static string Amount(long amount) => $"{Rials.Format(amount)} ریال";
-
     public static string Status(bool paid) => paid ? "پرداخت‌شده" : "پرداخت‌نشده";
 
     /// <summary>The word of a cancelled expense, shown after a ✕ that is not read out.</summary>

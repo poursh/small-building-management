@@ -6,6 +6,7 @@
 @inject ILogger<Payments> Log
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject Currency Currency
 
 <PageHeader Title="پرداخت‌ها" AccountAddress="/account" />
 
@@ -51,7 +52,7 @@ else
             <dl class="facts">
                 <div>
                     <dt>جمع پرداخت‌های @shown!.Name</dt>
-                    <dd>@ExpenseText.Amount(rows.Where(row => row.Payment.CancelledOn is null).Sum(row => row.Payment.Amount))</dd>
+                    <dd>@Currency.Amount(rows.Where(row => row.Payment.CancelledOn is null).Sum(row => row.Payment.Amount))</dd>
                 </div>
             </dl>
         </div>
@@ -66,7 +67,7 @@ else
                             <span class="detail">@HandoverDate.Show(row.Payment.Date) · @ExpenseText.Kind(row.Payment.Kind)</span>
                         </span>
                         <span class="amount">
-                            <strong>@ExpenseText.Amount(row.Payment.Amount)</strong>
+                            <strong>@Currency.Amount(row.Payment.Amount)</strong>
                             <span class="detail">
                                 @if (row.Payment.CancelledOn is not null)
                                 {

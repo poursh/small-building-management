@@ -8,6 +8,7 @@
 @inject ILogger<Report> Log
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject Currency Currency
 
 @* docs/design/issue-78/notes.md *@
 <PageHeader Title="@(view is null ? ReportText.Title : ReportText.TitleOf(view.Month))"
@@ -62,7 +63,7 @@ else if (view is not null)
                 <dl class="facts">
                     <div>
                         <dt>جمع این هزینه‌ها</dt>
-                        <dd><span class="whole">@ExpenseText.Amount(view.Report.Expenses.Sum(row => row.Expense.Amount))</span></dd>
+                        <dd><span class="whole">@Currency.Amount(view.Report.Expenses.Sum(row => row.Expense.Amount))</span></dd>
                     </div>
                 </dl>
             </div>
@@ -191,14 +192,14 @@ else if (shown is not null && AskedMonth is null)
                         <text> · فقط واحد شما</text>
                     }
                 </strong>
-                <strong class="whole">@ExpenseText.Amount(row.Expense.Amount)</strong>
+                <strong class="whole">@Currency.Amount(row.Expense.Amount)</strong>
             </span>
             <span class="detail"><span class="whole">@JalaliDate.FromDateOnly(row.Expense.Date)</span> · @ExpenseText.Kind(row.Expense.Kind) · <span class="whole">@ExpenseText.Status(row.Expense.Paid)</span></span>
             @if (view.Report.AnyTheirs)
             {
                 <span class="pair">
                     @BillState(row.Expense)
-                    <span class="detail">سهم شما: <span class="whole">@(row.Share is { } share ? ExpenseText.Amount(share) : "ندارد")</span></span>
+                    <span class="detail">سهم شما: <span class="whole">@(row.Share is { } share ? Currency.Amount(share) : "ندارد")</span></span>
                 </span>
             }
             else

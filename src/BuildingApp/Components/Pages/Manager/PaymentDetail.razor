@@ -5,6 +5,7 @@
 @inject AppDbContext Database
 @inject ILogger<PaymentDetail> Log
 @inject NavigationManager Navigation
+@inject Currency Currency
 
 @if (loadFailed)
 {
@@ -49,7 +50,7 @@ else if (line is not null)
         <dl class="facts">
             <div>
                 <dt>مبلغ</dt>
-                <dd>@ExpenseText.Amount(payment.Amount)</dd>
+                <dd>@Currency.Amount(payment.Amount)</dd>
             </div>
             <div>
                 <dt>تاریخ</dt>
