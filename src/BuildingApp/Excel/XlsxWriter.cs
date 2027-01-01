@@ -95,7 +95,10 @@ public static partial class XlsxWriter
     private static XElement SheetPart(Sheet sheet, List<WrittenStyle> styles, List<string> texts) => new(Main + "worksheet",
         new XElement(Main + "sheetPr", new XElement(Main + "pageSetUpPr", new XAttribute("fitToPage", 1))),
         new XElement(Main + "sheetViews", new XElement(Main + "sheetView",
-            new XAttribute("showGridLines", 0), new XAttribute("rightToLeft", 1), new XAttribute("workbookViewId", 0))),
+            new XAttribute("showGridLines", 0), new XAttribute("rightToLeft", 1), new XAttribute("workbookViewId", 0),
+            sheet.FixedColumns == 0 ? null : new XElement(Main + "pane",
+                new XAttribute("xSplit", sheet.FixedColumns), new XAttribute("topLeftCell", $"{Letters(sheet.FixedColumns)}1"),
+                new XAttribute("activePane", "topRight"), new XAttribute("state", "frozen")))),
         new XElement(Main + "cols", sheet.Widths.Select((width, column) => new XElement(Main + "col",
             new XAttribute("min", column + 1), new XAttribute("max", column + 1),
             // Each column has 5 pixels more for its edges.
@@ -111,7 +114,11 @@ public static partial class XlsxWriter
         // A4, as many pages high as it takes.
         new XElement(Main + "pageSetup", new XAttribute("paperSize", 9), new XAttribute("orientation", "landscape"),
             new XAttribute("fitToHeight", 0)),
-        new XElement(Main + "headerFooter", new XElement(Main + "oddFooter", "&Lصفحه &P از &N&R&A")));
+        new XElement(Main + "headerFooter", new XElement(Main + "oddFooter", "&Lصفحه &P از &N&R&A")),
+        // After the row before it, over all columns.
+        sheet.NewPageAt is not { } row ? null : new XElement(Main + "rowBreaks",
+            new XAttribute("count", 1), new XAttribute("manualBreakCount", 1),
+            new XElement(Main + "brk", new XAttribute("id", row), new XAttribute("max", 16383), new XAttribute("man", 1))));
 
     private static XElement CellPart(
         Cell cell, string place, List<WrittenStyle> styles, List<string> texts)

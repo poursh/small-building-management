@@ -100,5 +100,20 @@ public class XlsxWriterTests
         Assert.Equal(["A1", "Z1", "AA1", "AD1"], new[] { cells[0], cells[25], cells[26], cells[29] });
     }
 
+    [Fact]
+    public void A_sheet_has_fixed_columns_and_a_page_break_only_when_it_asks_for_them()
+    {
+        var sheet = new Sheet("برگه", [8], [[new(Plain, "a")], [new(Plain, "b")], [new(Plain, "c")]]);
+
+        var plain = new SheetFile(XlsxWriter.Write(sheet)).Sheet;
+        var broken = new SheetFile(XlsxWriter.Write(sheet with { FixedColumns = 1, NewPageAt = 2 })).Sheet;
+
+        Assert.Empty(plain.Descendants<DocumentFormat.OpenXml.Spreadsheet.Pane>());
+        Assert.Empty(plain.Descendants<DocumentFormat.OpenXml.Spreadsheet.RowBreaks>());
+        Assert.Equal("B1", broken.Descendants<DocumentFormat.OpenXml.Spreadsheet.Pane>().Single().TopLeftCell!.Value);
+        // After the second row.
+        Assert.Equal(2u, broken.Descendants<DocumentFormat.OpenXml.Spreadsheet.Break>().Single().Id!.Value);
+    }
+
     private static SheetFile Read(List<Cell> row) => new(XlsxWriter.Write(new("برگه", [8], [row])));
 }

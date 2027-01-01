@@ -64,13 +64,49 @@ public class MonthPagesTests
         Assert.Equal(
             [
                 "دی ۱۴۰۵ · باز هنوز تمام نشده",
-                "آذر ۱۴۰۵ · بسته بسته شد: ۱۴۰۵/۱۰/۰۶ ساعت ۱۱:۳۰ · ۰۹۱۲۰۰۰۰۰۰۱ بازگشایی ‹",
+                "آذر ۱۴۰۵ · بسته بسته شد: ۱۴۰۵/۱۰/۰۶ ساعت ۱۱:۳۰ · ۰۹۱۲۰۰۰۰۰۰۱ دانلود اکسل آذر ۱۴۰۵ بازگشایی آذر ۱۴۰۵ ‹",
             ],
             Rows(html));
         Assert.Contains("<bdi dir=\"ltr\">۰۹۱۲۰۰۰۰۰۰۱</bdi>", html);
-        Assert.Contains($"<a class=\"list-row\" href=\"{ReopenAzar}\">", html);
+        Assert.Contains($"<a href=\"{ReopenAzar}\">", html);
         Assert.DoesNotContain("فقط آخرین ماه بسته", html);
         Assert.Contains("بسته تا پایان آذر ۱۴۰۵", await world.Page("/manager/settings"));
+    }
+
+    // The download at the start of each closed month, and reopening at the end of the last one.
+    [Fact]
+    public async Task Every_closed_month_has_its_file_and_only_the_last_one_reopens()
+    {
+        const string warning = "<div class=\"alert warning\">فایل اکسل هر ماه، مانده همه واحدها را دارد و فقط برای مدیر است. "
+            + "آن را برای ساکنان نفرستید؛ هر ساکن گزارش واحد خودش را در برنامه دارد.</div>";
+        await using var world = await Later(65);
+        static string[] Links(string html) => [.. Regex.Matches(html, "<a href=\"([^\"]*/(?:file|reopen))\"").Select(link => link.Groups[1].Value)];
+
+        var none = await world.Page(Months);
+        Assert.Empty(Links(none));
+        Assert.DoesNotContain("فایل اکسل", none);
+        Assert.DoesNotContain("month-actions", none);
+
+        await ClosedWorld.Close(world, through: 10);
+        var two = await world.Page(Months);
+
+        Assert.Equal([$"{Months}/1405-10/file", $"{Months}/1405-10/reopen", $"{Months}/1405-09/file"], Links(two));
+        Assert.Equal(2, Regex.Count(two, "<div class=\"list-row month\">"));
+        Assert.Equal(2, Regex.Count(two, "<div class=\"list-row\">"));
+        // Once, just above the list.
+        Assert.Matches($"یکی‌یکی بازگشایی کنید.</p>\\s*{warning}\\s*<ul class=\"list\">", two);
+        // The answer can be a page, such as not found, which an attribute for downloads would save as a file.
+        Assert.Matches($"<a href=\"{Months}/1405-09/file\" data-enhance-nav=\"false\">\\s*<span>دانلود اکسل <span class=\"visually-hidden\">آذر ۱۴۰۵</span></span>\\s*</a>", two);
+        // No link is inside another one.
+        Assert.All(Regex.Matches(two, "<a .*?</a>", RegexOptions.Singleline), link => Assert.Single(Regex.Matches(link.Value, "<a ")));
+        Assert.Contains("بازگشایی دی ۱۴۰۵", await world.Page(Links(two)[1]));
+
+        await ClosedWorld.Reopen(world);
+        var one = await world.Page($"{Months}?reopened=1405-10");
+        Assert.Equal([$"{Months}/1405-09/file", ReopenAzar], Links(one));
+        Assert.Contains(warning, one);
+        await ClosedWorld.Reopen(world);
+        Assert.DoesNotContain("فایل اکسل", await world.Page(Months));
     }
 
     [Fact]

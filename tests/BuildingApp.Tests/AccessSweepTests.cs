@@ -34,6 +34,7 @@ public class AccessSweepTests
     private static readonly string[] OwnAccount = ["/account", "/account/password"];
     private static readonly string[] OwnUnit = ["/", "/building", "/my-account", "/report", ReportFile, "/units"];
     private const string ReportFile = "/report/file";
+    private const string AllUnits = "/manager/settings/months/{month}/file";
     private static readonly string[] StatusPages = ["/Error", "/not-found"];
     private static readonly string[] Bills = ["/building/bill/{Id:int}", "/expenses/{id:int}/bill"];
 
@@ -115,6 +116,12 @@ public class AccessSweepTests
             var response = await world.Manager.GetAsync(address);
             Assert.Equal((address, HttpStatusCode.OK), (address, response.StatusCode));
         }
+
+        // The table of all units has the amounts and the note of unit 1, and nobody's name or number.
+        var (_, all) = target.Addresses().Single(walked => walked.Pattern == AllUnits);
+        var table = Plain(await Content(await world.Manager.GetAsync(all)));
+        Assert.All(new[] { SecretNote, SecretExpense, SecretPayment, SecretOpening }, secret => Assert.Contains(secret, table));
+        Assert.All(Secrets[4..], secret => Assert.DoesNotContain(secret, table));
     }
 
     // Each secret is on some page of the manager, so that its absence from another's page means something.
@@ -339,7 +346,7 @@ public class AccessSweepTests
             var address = pattern == "/manager/settings/backup/{id}"
                 ? Backup
                 : Regex.Replace(pattern, @"\{[Ii]d(:int)?\}", $"{id}").Replace("{PersonId}", person)
-                    .Replace("{Month}", "1405-09") + (pattern == ReportFile ? "?month=1405-09" : "");
+                    .Replace("{Month}", "1405-09").Replace("{month}", "1405-09") + (pattern == ReportFile ? "?month=1405-09" : "");
             // A pattern with a part this test cannot fill would be walked as a wrong address.
             Assert.DoesNotContain("{", address);
             return (pattern, address);

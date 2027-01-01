@@ -212,4 +212,12 @@ All criteria can be designed as written.
 
 For the user to check: the yellow warning is always on the page while a month is closed. At 320 px and 200% text it is 400 px high, seven lines.
 
-Row heights and alignment are those of issue 85, seen in Excel there. Not checked: fixed columns in Excel, the previews on phones, and the two pages of the example, which are an estimate.
+Row heights and alignment are those of issue 85, seen in Excel there.
+
+Seen in Excel on Windows while building (2027-01-02):
+
+- The fixed columns hold, and the page break is kept although the page is fitted to one page wide.
+- The line at the edge of the fixed columns is the one Excel draws itself, `#9B9B9B`. A file cannot choose its colour.
+- **The example takes three pages, not two.** The accounts of 12 units are higher than one page, so the project table goes on after unit 9 on the second page. The expenses are on the third.
+
+Not checked: the previews on phones.

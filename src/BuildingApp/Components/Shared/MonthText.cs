@@ -24,6 +24,11 @@ public static partial class MonthText
 
     public static string Reopen(JalaliMonth month) => $"{List}/{ExpenseText.MonthValue(month)}/reopen";
 
+    /// <summary>The table of all units as an Excel file.</summary>
+    public static string File(JalaliMonth month) => FilePattern.Replace("{month}", ExpenseText.MonthValue(month));
+
+    public const string FilePattern = $"{List}/{{month}}/file";
+
     public static string IsReady(JalaliMonth month) => $"{month} آماده بستن است";
 
     public static string SeveralReady(int count) =>
