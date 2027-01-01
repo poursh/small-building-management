@@ -5,12 +5,17 @@
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
 @inject BillFiles Bills
+@inject Currency Currency
 
 @if (expense is not null)
 {
     <PageHeader Title="اصلاح هزینه" Back="@Detail(Id)" />
 
-    @if (refused)
+    @if (form.Unknown)
+    {
+        <PageError What="@FormCurrency.UnknownForOne" Then="@FormCurrency.AgainForOne" />
+    }
+    else if (refused)
     {
         <PageError What="@($"اصلاح ذخیره نشد. این هزینه در {MonthText.Of(expense.Date)} است و این ماه بسته است.")"
                    Then="@($"اول ماه را در «{MonthText.Title}» بازگشایی کنید، سپس دوباره ذخیره کنید.")" />
@@ -34,7 +39,7 @@
         <AntiforgeryToken />
         <input type="hidden" name="Input.Token" value="@token" />
 
-        <ExpenseFields Input="Input!" Errors="errors" Categories="categories" Units="units" Owned="owned"
+        <ExpenseFields Input="Input!" Form="form" Errors="errors" Categories="categories" Units="units" Owned="owned"
                        Closed="closed" />
         <BillField Error="@billError" Again="chosen" />
         @if (expense.Bill is not null)
@@ -42,7 +47,7 @@
             <p class="field-help">اگر فایلی انتخاب نکنید، قبض فعلی برای هزینه تازه می‌ماند.</p>
             <a class="button secondary" href="@BillText.Page(Id)">دیدن قبض فعلی</a>
         }
-        <BillUploading />
+        <BillUploading Form="form" />
 
         <button type="submit" class="button primary">ذخیره اصلاح</button>
         <a class="button secondary" href="@Detail(Id)">انصراف</a>
@@ -57,6 +62,7 @@
     private IReadOnlyList<ExpenseCategory> categories = [];
     private HashSet<int> owned = [];
     private string token = "";
+    private FormCurrency form = null!;
     private ExpenseErrors errors = ExpenseErrors.None;
     private bool unchanged;
     private ClosedMonths closed = null!;
@@ -103,7 +109,13 @@
             Navigation.NavigateTo(Detail(Id));
         }
 
-        Input ??= ExpenseInput.Of(expense);
+        form = FormCurrency.Of(HttpContext.Request, Input is not null, Currency);
+        Input ??= ExpenseInput.Of(expense, form.Currency);
+        if (form.Unknown)
+        {
+            Input.Amount = null;
+            errors = errors with { Amount = form.Again };
+        }
         token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
         units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
         categories = Database.ExpenseCategories.OrderBy(category => category.Id).ToList();
@@ -123,11 +135,17 @@
 
     private async Task SaveAsync()
     {
+        if (form.Unknown)
+        {
+            chosen = BillFiles.Chosen(HttpContext.Request) is not null;
+            return;
+        }
+
         // Holds the write lock from here, so that a form sent twice at once makes one replacement.
         await using var transaction = await Database.Database.BeginTransactionAsync();
         var key = Guid.Parse(token);
         var saved = await Database.Expenses.AsNoTracking().SingleOrDefaultAsync(e => e.Token == key);
-        var values = Input!.Read(categories, units, Clock);
+        var values = Input!.Read(categories, units, Clock, form.Currency);
         var file = BillFiles.Chosen(HttpContext.Request);
         if (saved is not null)
         {

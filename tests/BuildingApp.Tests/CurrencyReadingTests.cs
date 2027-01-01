@@ -27,12 +27,14 @@ public class CurrencyReadingTests
         await Same(world, manager,
             "/manager", "/manager/expenses?month=1405-09", "/manager/expenses?month=1405-10",
             "/manager/expenses/1", "/manager/expenses/2", "/manager/expenses/3", "/manager/expenses/1/bill",
-            "/manager/expenses/1/cancel",
+            "/manager/expenses/1/cancel", "/manager/expenses/new", "/manager/expenses/new?saved=2",
+            "/manager/expenses/1/correct",
             "/manager/payments?month=1405-09", "/manager/payments?month=1405-10&saved=2", "/manager/payments/1",
-            "/manager/payments/3", "/manager/payments/1/cancel",
+            "/manager/payments/3", "/manager/payments/1/cancel", "/manager/payments/new", "/manager/payments/new?saved=2",
+            "/manager/payments/1/correct",
             $"/manager/units/{rented}", $"/manager/units/{own}", $"/manager/units/{rented}/change-tenant",
             $"/manager/units/{rented}/change-owner", $"/manager/units/{own}/change-owner",
-            "/manager/settings/months/1405-09/close");
+            Balances, "/manager/settings/months/1405-09/close");
         await Same(world, manager, () => world.Review($"/manager/units/{own}/tenant", "1405/10/03", "امید فرضی", "09120000019"));
         await Same(world, manager, () => world.Review($"/manager/units/{rented}/change-tenant", "1405/10/05", noNew: true));
         await Same(world, manager, () => world.Review($"/manager/units/{own}/change-owner", "1405/10/05", "امید فرضی", "09120000019"));

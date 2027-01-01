@@ -3,6 +3,8 @@
 @* Enter presses the first submit button of a form, which must save and not look up the payer. *@
 <button type="submit" class="default-submit" tabindex="-1" aria-hidden="true" disabled="@Payers.NoOwner"></button>
 <input type="hidden" name="Input.For" value="@Payers.Key" />
+@* Without autocomplete, so that a browser that reloads does not put the unit from before under new labels. *@
+<input type="hidden" name="@FormCurrency.Field" value="@Form.Currency.Value" autocomplete="off" />
 
 <label for="unit">واحد</label>
 <select id="unit" name="Input.Unit" autofocus="@FocusFirst" tabindex="0"
@@ -52,8 +54,7 @@
     <div id="payer-balance">
         @foreach (var choice in Payers.Choices)
         {
-            var balance = Rials.Balance(choice.Balance);
-            <p class="field-help" data-payer-note="@choice.Payer.Person" hidden="@(choice != Payers.Chosen)">مانده @ExpenseText.Kind(Input.Account) او: @balance.Amount ریال @balance.Word</p>
+            <p class="field-help" data-payer-note="@choice.Payer.Person" hidden="@(choice != Payers.Chosen)">مانده @ExpenseText.Kind(Input.Account) او: @Form.Currency.BalanceLine(choice.Balance)</p>
         }
     </div>
     @if (Payers.Choices.Count > 0)
@@ -82,8 +83,8 @@
     }
 </div>
 
-<TextField Id="amount" Name="Input.Amount" Label="مبلغ (ریال)" Direction="ltr" InputMode="numeric"
-           Value="@Input.Amount" Error="@Errors.Amount" />
+<TextField Id="amount" Name="Input.Amount" Label="@Form.Label("مبلغ")" Direction="ltr" InputMode="@Form.InputMode"
+           Value="@Input.Amount" Help="@Form.Note" Error="@Errors.Amount" />
 
 <TextField Id="description" Name="Input.Description" Label="توضیح (اختیاری)" Direction="auto"
            MaxLength="ExpenseInput.DescriptionLength" Value="@Input.Description" />
@@ -91,6 +92,10 @@
 @code {
     [Parameter, EditorRequired]
     public PaymentInput Input { get; set; } = null!;
+
+    /// <summary>The unit of the form.</summary>
+    [Parameter, EditorRequired]
+    public FormCurrency Form { get; set; } = null!;
 
     [Parameter, EditorRequired]
     public PaymentErrors Errors { get; set; } = null!;

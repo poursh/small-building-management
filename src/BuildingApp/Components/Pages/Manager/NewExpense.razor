@@ -19,7 +19,11 @@
 }
 else
 {
-    @if (billError is not null || errors.Any)
+    @if (form.Unknown)
+    {
+        <PageError What="@FormCurrency.UnknownForOne" Then="@FormCurrency.AgainForOne" />
+    }
+    else if (billError is not null || errors.Any)
     {
         <div class="alert error" role="alert" tabindex="-1" autofocus>@(billError is null ? UnitText.NotSaved : BillText.FormRefused)</div>
     }
@@ -35,12 +39,12 @@ else
         <AntiforgeryToken />
         <input type="hidden" name="Input.Token" value="@token" />
 
-        <ExpenseFields Input="Input!" Errors="errors" Categories="categories" Units="units" Owned="owned"
+        <ExpenseFields Input="Input!" Form="form" Errors="errors" Categories="categories" Units="units" Owned="owned"
                        Closed="closed"
                        FocusFirst="@(!errors.Any && billError is null)"
                        StartDate="@(previous is null || closed.Has(previous.Date) ? JalaliDate.Today(Clock).ToString() : HandoverDate.Show(previous.Date))" />
         <BillField Error="@billError" Again="chosen" />
-        <BillUploading />
+        <BillUploading Form="form" />
 
         <button type="submit" class="button primary">ذخیره</button>
         <button type="submit" name="Input.Next" value="true" class="button secondary">ذخیره و ثبت بعدی</button>
@@ -53,6 +57,7 @@ else
     private HashSet<int> owned = [];
     private ClosedMonths closed = null!;
     private string token = "";
+    private FormCurrency form = null!;
     // The expense just saved with "save and next".
     private ExpenseEntry? previous;
     private string? previousCategory;
@@ -75,7 +80,13 @@ else
     {
         // A sent form keeps its token; a fresh one gets its own.
         var sent = Input is not null;
+        form = FormCurrency.Of(HttpContext.Request, sent, Currency);
         Input ??= new();
+        if (form.Unknown)
+        {
+            Input.Amount = null;
+            errors = errors with { Amount = form.Again };
+        }
         token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
         units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
         categories = Database.ExpenseCategories.OrderBy(category => category.Id).ToList();
@@ -97,11 +108,17 @@ else
             return;
         }
 
+        if (form.Unknown)
+        {
+            chosen = BillFiles.Chosen(HttpContext.Request) is not null;
+            return;
+        }
+
         // Holds the write lock from here, so that a form sent twice at once is saved once.
         await using var transaction = await Database.Database.BeginTransactionAsync();
         var key = Guid.Parse(token);
         var stored = await Database.Expenses.AsNoTracking().SingleOrDefaultAsync(expense => expense.Token == key);
-        var values = Input!.Read(categories, units, Clock);
+        var values = Input!.Read(categories, units, Clock, form.Currency);
         var file = BillFiles.Chosen(HttpContext.Request);
         if (stored is not null)
         {

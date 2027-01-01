@@ -4,6 +4,7 @@
 @inject AppDbContext Database
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject Currency Currency
 
 <PageHeader Title="پرداخت تازه" Back="@PaymentText.List" />
 
@@ -16,7 +17,11 @@
 }
 else
 {
-    @if (errors.Any)
+    @if (form.Unknown)
+    {
+        <PageError What="@FormCurrency.UnknownForOne" Then="@FormCurrency.AgainForOne" />
+    }
+    else if (errors.Any)
     {
         <div class="alert error" role="alert" tabindex="-1" autofocus>@UnitText.NotSaved</div>
     }
@@ -29,7 +34,7 @@ else
         <AntiforgeryToken />
         <input type="hidden" name="Input.Token" value="@token" />
 
-        <PaymentFields Input="Input!" Errors="errors" Units="units" Payers="payers" Closed="closed" FocusFirst="@(!errors.Any)" />
+        <PaymentFields Input="Input!" Form="form" Errors="errors" Units="units" Payers="payers" Closed="closed" FocusFirst="@(!errors.Any)" />
 
         <button type="submit" class="button primary" disabled="@payers.NoOwner">ذخیره</button>
         <button type="submit" name="Input.Next" value="true" class="button secondary" disabled="@payers.NoOwner">ذخیره و ثبت بعدی</button>
@@ -41,9 +46,13 @@ else
     private PayerList payers = PayerList.None;
     private ClosedMonths closed = null!;
     private string token = "";
+    private FormCurrency form = null!;
     // The payment just saved with "save and next".
     private PaymentLine? previous;
     private PaymentErrors errors = PaymentErrors.None;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
 
     [SupplyParameterFromForm(FormName = "payment")]
     private PaymentInput? Input { get; set; }
@@ -56,7 +65,13 @@ else
     {
         // A sent form keeps its token; a fresh one gets its own.
         var sent = Input is not null;
+        form = FormCurrency.Of(HttpContext.Request, sent, Currency);
         Input ??= new();
+        if (form.Unknown)
+        {
+            Input.Amount = null;
+            errors = errors with { Amount = form.Again };
+        }
         token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
         closed = Database.ClosedMonths();
         units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
@@ -80,7 +95,7 @@ else
 
     private async Task SaveAsync()
     {
-        if (units.Count == 0 || Input!.Show)
+        if (units.Count == 0 || Input!.Show || form.Unknown)
         {
             return;
         }
@@ -91,7 +106,7 @@ else
         var stored = await Database.Payments.AsNoTracking().SingleOrDefaultAsync(payment => payment.Token == key);
         if (stored is not null)
         {
-            if (Resent.Done(stored, Input, Clock) is { } done)
+            if (Resent.Done(stored, Input, Clock, form.Currency) is { } done)
             {
                 Navigation.NavigateTo($"{PaymentText.Detail(stored.Id)}?done={done}");
             }
@@ -105,7 +120,7 @@ else
 
         // Read again, so that nothing changes between the check and the save.
         payers = PayerList.Of(Database, Input, units, Clock);
-        var values = PaymentValues.Read(Input, payers, Clock);
+        var values = PaymentValues.Read(Input, payers, Clock, form.Currency);
         closed = Database.ClosedMonths();
         errors = values.Errors.In(closed, values.Date);
         if (errors.Any || payers.Chosen is null)

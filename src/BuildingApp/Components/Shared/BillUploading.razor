@@ -9,7 +9,7 @@
             <dd data-row="category"><bdi>@Category</bdi></dd>
         </div>
         <div>
-            <dt>مبلغ</dt>
+            <dt>@(Form is null ? "مبلغ" : Form.Label("مبلغ"))</dt>
             <dd data-row="amount">@Amount</dd>
         </div>
         <div>
@@ -27,4 +27,8 @@
 
     [Parameter]
     public string? Amount { get; set; }
+
+    /// <summary>The unit of the form the amount is typed on; of a saved expense the amount has its word.</summary>
+    [Parameter]
+    public FormCurrency? Form { get; set; }
 }
