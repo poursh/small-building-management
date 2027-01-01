@@ -158,3 +158,10 @@ The report as an Excel file (approved 2027-01-01). Design and texts: `docs/desig
 - Amounts are numbers in the currency of the account, tomans exactly (`Currency.Exact`). From 1,000,000,000,000,000 rials on they are texts, because Excel keeps fifteen digits; the file says so. There are no formulas.
 - `Excel/XlsxWriter` writes the file with what .NET has. The tests validate and read it with `DocumentFormat.OpenXml`, which only the test project uses.
 - The file has no document properties and no name of a person.
+
+The table of all units as an Excel file (decided 2027-01-01). Design and texts: `docs/design/issue-86/notes.md`.
+
+- A resident's file has only their own unit. The whole building is a separate file, for the manager only: `/manager/settings/months/1405-09/file`, with a link at every closed month on `بستن ماه‌ها`. A manager who is also a resident gets it only there. A month that is not closed is not found.
+- The monthly and the project account have separate tables. The place of the unit (floor and side) in the old spreadsheet is left out, because the app does not store it; the role stands in its place. The file has no name and no phone number of a person, but a description is written as it was typed.
+- A table has a row for whoever held the account on the last day, and for anyone before them with a balance or an entry. The shares of both tables add up to the expenses of the month, and the payments to all payments of the month.
+- The figures come from `UnitLedger`. The query is private to `Excel/AllUnitsDownload`, so that the code for residents cannot reach it. `Excel/MonthSheet` has what both files share.
