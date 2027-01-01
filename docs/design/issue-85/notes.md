@@ -1,6 +1,6 @@
 # Resident downloads the monthly report as Excel (issue #85)
 
-**Status: waiting for approval.** 11 boards. All were exported and looked at, and the sums of every drawn table were calculated.
+**Status: approved by the user on 2027-01-01, with every recommendation below.** 11 boards. All were exported and looked at, and the sums of every drawn table were calculated.
 
 - Penpot file: `version-1`. Page: `issue-85`.
 - Boards: `resident / report / <state> / <width> / <light or dark>` for the screen, `resident / sheet / <state> / Excel` for the file. `320 200%` means 320 px at 200% text.

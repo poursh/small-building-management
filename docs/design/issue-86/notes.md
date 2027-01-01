@@ -1,6 +1,6 @@
 # Manager downloads the table of all units as Excel (issue #86)
 
-**Status: waiting for approval.** 7 boards. All were exported and looked at, and the sums of every drawn table were calculated.
+**Status: approved by the user on 2027-01-01, with every recommendation below.** 7 boards. All were exported and looked at, and the sums of every drawn table were calculated.
 
 - Penpot file: `version-1`. Page: `issue-86`.
 - Boards: `manager / months / <state> / <width> / <light or dark>` for the screen, `manager / sheet / <state> / Excel` for the file. `320 200%` means 320 px at 200% text.
