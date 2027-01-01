@@ -132,13 +132,14 @@ public sealed class PayerList
 /// <summary>What is typed, read; the values count only when there is no error.</summary>
 public sealed record PaymentValues(long Amount, DateOnly Date, string? Description, PaymentErrors Errors)
 {
-    /// <summary>The values of the form as one text, the same however they were typed.</summary>
+    /// <summary>The values of the form as one text, the same however they were typed; the amount is in rials.</summary>
     public string Sent(PaymentInput input) => JsonSerializer.Serialize(
         new object?[] { input.Unit, input.Account, Date, input.Payer, Amount, Description });
 
-    public static PaymentValues Read(PaymentInput input, PayerList payers, TimeProvider clock)
+    /// <param name="currency">The unit of the form.</param>
+    public static PaymentValues Read(PaymentInput input, PayerList payers, TimeProvider clock, Currency currency)
     {
-        var amountError = AmountError(input.Amount, out var amount);
+        var amountError = AmountError(input.Amount, currency, out var amount);
         var dateError = HandoverDate.Read(input.Date, clock, out var day);
         var description = (input.Description ?? "").Trim();
         // The field takes no more; only a form not sent by it can be longer.
@@ -152,21 +153,18 @@ public sealed record PaymentValues(long Amount, DateOnly Date, string? Descripti
     }
 
     // Answers what is wrong, or null and the amount.
-    private static string? AmountError(string? typed, out long amount)
+    private static string? AmountError(string? typed, Currency currency, out long amount)
     {
-        var text = TypedText.Normalize(typed);
-        // The minus sign of a keyboard, the mathematical one and the dash.
-        var negative = text is ['-' or '\u2212' or '\u2013', ..];
-        var digits = negative ? text[1..] : text;
-        if (Rials.TryParse(digits, out amount))
+        if (currency != Currency.Rial)
         {
-            return negative || amount == 0 ? "مبلغ باید بیشتر از صفر باشد." : null;
+            return AmountText.InTomans(typed, out amount);
         }
 
-        return negative ? "مبلغ باید بیشتر از صفر باشد."
-            // An amount written rightly that does not fit.
-            : Rials.IsWritten(digits) ? "مبلغ خیلی بزرگ است."
-            : "مبلغ را به ریال وارد کنید.";
+        var reading = currency.Read(typed, out amount);
+        return AmountText.IsNegative(TypedText.Normalize(typed)) ? AmountText.NotPositive
+            : reading == AmountReading.Read ? (amount == 0 ? AmountText.NotPositive : null)
+            : reading == AmountReading.TooLarge ? AmountText.TooLarge
+            : $"مبلغ را به {currency.Word} وارد کنید.";
     }
 }
 

@@ -110,10 +110,10 @@ public class ResidentHomeTests
 
         Assert.Equal(
         [
-            ("نظافت", "ماهانه · ۱۴۰۵/۱۰/۰۵", "۳٬۰۰۰٬۰۰۰ ریال", "از ۶٬۰۰۰٬۰۰۰"),
-            ("آب", "ماهانه · ۲ هزینه", "۲٬۷۰۰٬۰۰۰ ریال", "از ۵٬۴۰۰٬۰۰۰"),
+            ("نظافت", "ماهانه · ۱۴۰۵/۱۰/۰۵", "۳٬۰۰۰٬۰۰۰ ریال", "از ۶٬۰۰۰٬۰۰۰ ریال"),
+            ("آب", "ماهانه · ۲ هزینه", "۲٬۷۰۰٬۰۰۰ ریال", "از ۵٬۴۰۰٬۰۰۰ ریال"),
             ("تلفن", "ماهانه · ۱۴۰۵/۱۰/۰۲", "۱۵۰٬۰۰۰ ریال", "فقط واحد شما"),
-            ("سایر · عایق بام", "عمرانی · ۱۴۰۵/۱۰/۰۱", "۱۲٬۰۰۰٬۰۰۰ ریال", "از ۲۴٬۰۰۰٬۰۰۰"),
+            ("سایر · عایق بام", "عمرانی · ۱۴۰۵/۱۰/۰۱", "۱۲٬۰۰۰٬۰۰۰ ریال", "از ۲۴٬۰۰۰٬۰۰۰ ریال"),
         ], Rows(html));
         Assert.DoesNotContain(NoShares, html);
     }
@@ -135,7 +135,7 @@ public class ResidentHomeTests
         var owner = await Home(await Resident(world, SettingsWorld.Owner));
 
         Assert.Equal([(Monthly, "۲۰۰٬۰۰۰ ریال", "بدهکار")], Cards(tenant));
-        Assert.Equal([("نظافت", "ماهانه · ۱۴۰۵/۱۰/۰۴", "۲۰۰٬۰۰۰ ریال", "از ۲۰۰٬۰۰۰")], Rows(tenant));
+        Assert.Equal([("نظافت", "ماهانه · ۱۴۰۵/۱۰/۰۴", "۲۰۰٬۰۰۰ ریال", "از ۲۰۰٬۰۰۰ ریال")], Rows(tenant));
         Assert.DoesNotContain(OldNote, tenant);
 
         // The owner of a rented unit: the project account, the monthly one while it is not zero, and
@@ -144,8 +144,8 @@ public class ResidentHomeTests
         Assert.Contains(OldNote, owner);
         Assert.Equal(
         [
-            ("نظافت", "عمرانی · ۱۴۰۵/۱۰/۰۵", "۵۰۰٬۰۰۰ ریال", "از ۵۰۰٬۰۰۰"),
-            ("نظافت", "ماهانه · ۱۴۰۵/۱۰/۰۱", "۱۰۰٬۰۰۰ ریال", "از ۱۰۰٬۰۰۰"),
+            ("نظافت", "عمرانی · ۱۴۰۵/۱۰/۰۵", "۵۰۰٬۰۰۰ ریال", "از ۵۰۰٬۰۰۰ ریال"),
+            ("نظافت", "ماهانه · ۱۴۰۵/۱۰/۰۱", "۱۰۰٬۰۰۰ ریال", "از ۱۰۰٬۰۰۰ ریال"),
         ], Rows(owner));
     }
 
@@ -216,8 +216,8 @@ public class ResidentHomeTests
             .Select(match => Text(match.Value)).ToList();
         Assert.Equal(
         [
-            $"واحد ۳ مالک {Project} ۲٬۰۰۰٬۰۰۰ بدهکار {Old} ۳۰۰٬۰۰۰ بدهکار دیدن واحد ۳",
-            $"✓ واحد ۹ (انتخاب‌شده) مالک و ساکن {Monthly} ۱٬۲۰۰٬۰۰۰ بدهکار {Project} ۱٬۰۰۰٬۰۰۰ بستانکار دیدن واحد ۹",
+            $"واحد ۳ مالک {Project} ۲٬۰۰۰٬۰۰۰ ریال بدهکار {Old} ۳۰۰٬۰۰۰ ریال بدهکار دیدن واحد ۳",
+            $"✓ واحد ۹ (انتخاب‌شده) مالک و ساکن {Monthly} ۱٬۲۰۰٬۰۰۰ ریال بدهکار {Project} ۱٬۰۰۰٬۰۰۰ ریال بستانکار دیدن واحد ۹",
         ], cards);
         // The one primary action of the page is the way back into the unit that is chosen.
         Assert.Contains($"<a class=\"button secondary\" href=\"/?unit={three}\">دیدن واحد ۳</a>", html);
@@ -260,7 +260,7 @@ public class ResidentHomeTests
         Assert.DoesNotContain(OldNote, home);
         var card = Text(Regex.Match(switcher, "(?s)<section class=\"card unit-choice\".*?</section>").Value);
         Assert.Equal(
-            $"✓ واحد ۳ (انتخاب‌شده) {role} {Monthly} ۳۰۰٬۰۰۰ بدهکار {Project} ۰ تسویه دیدن واحد ۳", card);
+            $"✓ واحد ۳ (انتخاب‌شده) {role} {Monthly} ۳۰۰٬۰۰۰ ریال بدهکار {Project} ۰ ریال تسویه دیدن واحد ۳", card);
     }
 
     [Fact]
@@ -413,8 +413,8 @@ public class ResidentHomeTests
             .Select(match => Text(match.Value)).ToList();
         Assert.Equal(
         [
-            $"✓ واحد ۲ (انتخاب‌شده) مستأجر {Monthly} ۰ تسویه دیدن واحد ۲",
-            $"واحد ۶ مالک {Monthly} ۰ تسویه {Project} ۰ تسویه دیدن واحد ۶",
+            $"✓ واحد ۲ (انتخاب‌شده) مستأجر {Monthly} ۰ ریال تسویه دیدن واحد ۲",
+            $"واحد ۶ مالک {Monthly} ۰ ریال تسویه {Project} ۰ ریال تسویه دیدن واحد ۶",
         ], cards);
     }
 

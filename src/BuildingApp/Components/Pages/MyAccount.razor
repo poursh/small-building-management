@@ -7,6 +7,7 @@
 @inject AppDbContext Database
 @inject ILogger<MyAccount> Log
 @inject NavigationManager Navigation
+@inject Currency Currency
 
 <PageHeader Title="حساب من" AccountAddress="@View.Address("/account", true, Asked)">
     @if (!failed && shown is not null)
@@ -47,10 +48,10 @@ else if (account is not null)
         </form>
     }
 
-    var balance = Rials.Balance(account.Balance);
+    var balance = Currency.Balance(account.Balance);
     <div class="card balance" role="group" aria-labelledby="balance-heading">
         <h2 id="balance-heading">مانده @ResidentText.Account(account)</h2>
-        <p class="amount"><span class="whole">@balance.Amount ریال</span></p>
+        <p class="amount"><span class="whole">@balance.Amount @Currency.Word</span></p>
         <p class="status @balance.Status.ToString().ToLowerInvariant()">@balance.Word</p>
     </div>
 
@@ -63,11 +64,11 @@ else if (account is not null)
     }
     else
     {
-        <p class="order-note">تازه‌ترین در بالا. «مانده» وضعیت حساب پس از همان ردیف است.</p>
+        <p class="order-note">تازه‌ترین در بالا. «مانده» وضعیت حساب پس از همان ردیف است. مبلغ‌ها به @Currency.Word است.</p>
         <ul class="list">
             @foreach (var row in rows)
             {
-                var after = Rials.Balance(row.After);
+                var after = Currency.Balance(row.After);
                 <li class="list-row entry">
                     <span class="pair">
                         <strong>
@@ -88,13 +89,13 @@ else if (account is not null)
                                 <text> · فقط واحد شما</text>
                             }
                         </strong>
-                        <strong class="whole @(row.IsPayment ? "credit" : null)">@ExpenseText.Amount(row.Amount)</strong>
+                        <strong class="whole @(row.IsPayment ? "credit" : null)">@Currency.Amount(row.Amount)</strong>
                     </span>
                     <span class="pair detail">
                         <span class="whole">@row.When</span>
                         @if (row.Total is { } total)
                         {
-                            <span class="whole">از @Rials.Format(total)<span class="visually-hidden"> ریال کل هزینه</span></span>
+                            <span class="whole">از @Currency.Format(total)<span class="visually-hidden">@($" {Currency.Word} کل هزینه")</span></span>
                         }
                     </span>
                     <span class="pair after">

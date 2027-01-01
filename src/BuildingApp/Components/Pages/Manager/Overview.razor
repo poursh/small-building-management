@@ -5,6 +5,7 @@
 @inject AppDbContext Database
 @inject ILogger<Overview> Log
 @inject TimeProvider Clock
+@inject Currency Currency
 
 @* docs/design/issue-19/notes.md *@
 <PageHeader Title="نمای کلی" AccountAddress="/account" />
@@ -51,7 +52,7 @@ else
 
         <UnpaidExpenses Rows="@view.Unpaid" />
 
-        <h2 class="section">واحدها (مبلغ‌ها به ریال)</h2>
+        <h2 class="section">واحدها (مبلغ‌ها به @Currency.Word)</h2>
         <ul class="list units">
             @foreach (var unit in view.Units)
             {
@@ -90,7 +91,7 @@ else
 
         @if (view.Former.Count > 0)
         {
-            <h2 class="section">پیشین‌ها با مانده (مبلغ‌ها به ریال)</h2>
+            <h2 class="section">پیشین‌ها با مانده (مبلغ‌ها به @Currency.Word)</h2>
             <ul class="list former">
                 @foreach (var row in view.Former)
                 {
@@ -165,9 +166,9 @@ else
             Database.UnpaidExpenses(), units, former);
     }
 
-    private static RenderFragment Value(long amount)
+    private RenderFragment Value(long amount)
     {
-        var balance = Rials.Balance(amount);
+        var balance = Currency.Balance(amount);
         return @<span class="whole @balance.Status.ToString().ToLowerInvariant()">@balance.ToString()</span>;
     }
 

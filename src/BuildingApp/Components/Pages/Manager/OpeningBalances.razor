@@ -6,6 +6,7 @@
 @inject AppDbContext Database
 @inject ILogger<OpeningBalances> Log
 @inject NavigationManager Navigation
+@inject Currency Currency
 
 <PageHeader Title="@OpeningBalanceText.Title" Back="/manager/settings" />
 
@@ -26,7 +27,7 @@ else if (closed && !sent)
         <dl class="facts">
             <div>
                 <dt>موجودی اول صندوق</dt>
-                <dd>@ExpenseText.Amount(storedFund)</dd>
+                <dd>@Currency.Amount(storedFund)</dd>
             </div>
         </dl>
     </section>
@@ -56,7 +57,11 @@ else if (closed && !sent)
 }
 else
 {
-    @if (closed)
+    @if (form.Unknown)
+    {
+        <PageError What="@FormCurrency.UnknownForAll" Then="@FormCurrency.AgainForAll" />
+    }
+    else if (closed)
     {
         <PageError What="@($"مانده‌ها ذخیره نشد. {ClosedMonths.First} بسته است.")"
                    Then="@($"اول ماه‌ها را تا {ClosedMonths.First} در «{MonthText.Title}» بازگشایی کنید، سپس دوباره ذخیره کنید.")" />
@@ -74,6 +79,11 @@ else
         <div class="alert success" role="status">✓ مانده‌ها ذخیره شد.</div>
     }
 
+    @if (form.Kept)
+    {
+        <div class="alert warning">@form.NoteForAll</div>
+    }
+
     <div class="alert info">
         <p>@AtTheStart</p>
         <p>«بدهکار» یعنی واحد بدهی دارد (مانده منفی). «بستانکار» یعنی واحد طلب دارد. مبلغ را بدون علامت منفی بنویسید.</p>
@@ -82,8 +92,10 @@ else
     <form method="post" @formname="opening-balances" @onsubmit="SaveAsync" novalidate>
         <AntiforgeryToken />
         <input type="hidden" name="Input.Stamp" value="@stamp" />
+        @* Without autocomplete, as on the other forms with amounts. *@
+        <input type="hidden" name="@FormCurrency.Field" value="@form.Currency.Value" autocomplete="off" />
 
-        <TextField Id="fund" Name="Input.Fund" Label="موجودی اول صندوق (ریال)" Direction="ltr" InputMode="numeric"
+        <TextField Id="fund" Name="Input.Fund" Label="@form.Label("موجودی اول صندوق")" Direction="ltr" InputMode="@form.InputMode"
                    Value="@Input!.Fund" Help="پایان آبان ۱۴۰۵" Error="@fundError" />
 
         @if (units.Count == 0)
@@ -114,8 +126,8 @@ else
                         <p id="holder-@id" class="holder">@kind · به نام <bdi>@account.Name</bdi> (@account.Role)</p>
                         <div class="amount-row">
                             <div>
-                                <TextField Id="@($"amount-{id}")" Name="@($"Input.Amounts[{id}]")" Label="@($"{kind} (ریال)")"
-                                           Direction="ltr" InputMode="numeric" Value="@typed.Amount"
+                                <TextField Id="@($"amount-{id}")" Name="@($"Input.Amounts[{id}]")" Label="@form.Label(kind)"
+                                           Direction="ltr" InputMode="@form.InputMode" Value="@typed.Amount"
                                            Error="@(error is { Status: false } ? error.Message : null)" />
                             </div>
                             <div>
@@ -147,12 +159,12 @@ else
     private const string Settled = "settled";
     private const string Owes = "owes";
     private const string Credit = "credit";
-    private const string NotWhole = "فقط ریال کامل و بدون علامت منفی بنویسید.";
     private const string Negative = "بدون علامت منفی.";
 
     // Null when the balances could not be read.
     private IReadOnlyList<UnitAccounts>? units;
     private string stamp = "";
+    private FormCurrency form = null!;
     private bool changed;
     private bool sent;
     // Whether the first month is closed, so that nothing here changes.
@@ -163,6 +175,9 @@ else
     private readonly Dictionary<int, AccountError> errors = [];
     // What the fields show, by holding.
     private readonly Dictionary<int, (string? Amount, string Status)> typedAccounts = [];
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
 
     [SupplyParameterFromForm(FormName = "opening-balances")]
     private Fields? Input { get; set; }
@@ -182,10 +197,15 @@ else
     protected override void OnInitialized()
     {
         sent = Input is not null;
+        form = FormCurrency.Of(HttpContext.Request, sent, Currency);
         Input ??= new();
         try
         {
             Read();
+            if (form.Unknown)
+            {
+                ForgetAmounts();
+            }
         }
         catch (DbException exception)
         {
@@ -213,7 +233,7 @@ else
         stamp = string.Join(';', Accounts.Select(account => $"{account.Holding}:{account.Person}"));
 
         storedFund = Database.OpeningFund();
-        Input!.Fund ??= sent || storedFund == 0 ? "" : Rials.Format(storedFund);
+        Input!.Fund ??= sent || storedFund == 0 ? "" : form.Currency.Format(storedFund);
         foreach (var account in Accounts)
         {
             var id = account.Holding;
@@ -221,7 +241,23 @@ else
             typedAccounts[id] = sent && (Input.Amounts?.ContainsKey(id) == true || Input.Statuses?.ContainsKey(id) == true)
                 ? (Input.Amounts?.GetValueOrDefault(id), Input.Statuses?.GetValueOrDefault(id) ?? Settled)
                 : amount == 0 ? ("", Settled)
-                : (Rials.Format(Math.Abs(amount)), amount < 0 ? Owes : Credit);
+                : (form.Currency.Format(Math.Abs(amount)), amount < 0 ? Owes : Credit);
+        }
+    }
+
+    // It is not known what they were; the status of each account stays.
+    private void ForgetAmounts()
+    {
+        fundError = string.IsNullOrWhiteSpace(Input!.Fund) ? null : form.Again;
+        Input.Fund = "";
+        foreach (var (id, (amount, status)) in typedAccounts.ToList())
+        {
+            if (!string.IsNullOrWhiteSpace(amount))
+            {
+                errors[id] = new(form.Again, Status: false);
+            }
+
+            typedAccounts[id] = ("", status);
         }
     }
 
@@ -245,7 +281,7 @@ else
 
     private async Task SaveAsync()
     {
-        if (units is null)
+        if (units is null || form.Unknown)
         {
             return;
         }
@@ -336,16 +372,20 @@ else
     }
 
     // Empty is zero. Answers what is wrong, or null and the amount.
-    private static string? AmountError(string? typed, out long amount)
+    private string? AmountError(string? typed, out long amount)
     {
         amount = 0;
-        if (string.IsNullOrWhiteSpace(typed) || Rials.TryParse(typed, out amount))
+        if (string.IsNullOrWhiteSpace(typed))
         {
             return null;
         }
 
-        // The minus sign of a keyboard, the mathematical one and the dash.
-        return typed.IndexOfAny(['-', '\u2212', '\u2013']) >= 0 ? Negative : NotWhole;
+        var reading = form.Currency.Read(typed, out amount);
+        return reading == AmountReading.Read ? null
+            // The minus sign of a keyboard, the mathematical one and the dash.
+            : typed.IndexOfAny(['-', '\u2212', '\u2013']) >= 0 ? Negative
+            : form.Currency == Currency.Rial ? $"فقط {form.Currency.Word} کامل و بدون علامت منفی بنویسید."
+            : AmountText.NotRead(reading);
     }
 
     private sealed record UnitAccounts(int Id, string Number, IReadOnlyList<BalanceAccount> Accounts);

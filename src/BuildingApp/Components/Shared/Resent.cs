@@ -1,4 +1,5 @@
 using BuildingApp.Attachments;
+using BuildingApp.Domain;
 using BuildingApp.Persistence;
 
 namespace BuildingApp.Components.Shared;
@@ -38,10 +39,10 @@ public static class Resent
     }
 
     /// <summary>Null when the payment form is the same again.</summary>
-    public static string? Done(PaymentEntry saved, PaymentInput input, TimeProvider clock)
+    public static string? Done(PaymentEntry saved, PaymentInput input, TimeProvider clock, Currency currency)
     {
         // Only the date and the amount can be unreadable here; the unit and payer are compared as sent.
-        var values = PaymentValues.Read(input, PayerList.None, clock);
+        var values = PaymentValues.Read(input, PayerList.None, clock, currency);
         return saved.Sent is null
             || (values.Errors is { Date: null, Amount: null } && values.Sent(input) == saved.Sent)
                 ? null

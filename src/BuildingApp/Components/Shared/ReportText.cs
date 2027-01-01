@@ -30,8 +30,6 @@ public static class ReportText
         return query.Length == 0 ? "/report" : $"/report?{query}";
     }
 
-    public static string Balance(BalanceText balance) => $"{balance.Amount} ریال {balance.Word}";
-
     /// <summary>What the shares did to the balance the month began with.</summary>
     public static string SharesDid(ReportAccount account) =>
         AddsToDebt(account) ? "به بدهی اضافه شد" : "از بستانکاری کم شد";

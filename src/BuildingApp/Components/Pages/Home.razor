@@ -8,6 +8,7 @@
 @inject ILogger<Home> Log
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject Currency Currency
 
 @if (failed)
 {
@@ -32,11 +33,11 @@ else if (!failed && shown is not null)
 {
     @foreach (var account in shown.Accounts)
     {
-        var balance = Rials.Balance(account.Balance);
+        var balance = Currency.Balance(account.Balance);
         var heading = $"balance-{account.Kind.ToString().ToLowerInvariant()}";
         <div class="card balance" role="group" aria-labelledby="@heading">
             <h2 id="@heading">@ResidentText.Account(account)</h2>
-            <p class="amount">@balance.Amount ریال</p>
+            <p class="amount">@balance.Amount @Currency.Word</p>
             <p class="status @balance.Status.ToString().ToLowerInvariant()">@balance.Word</p>
             @if (account.Old)
             {
@@ -114,8 +115,8 @@ else if (!failed && shown is not null)
                         <span class="detail">@ExpenseText.Kind(row.Kind) · @row.When</span>
                     </span>
                     <span class="amount">
-                        <strong>@ExpenseText.Amount(row.Share)</strong>
-                        <span class="detail">@(row.OwnUnitOnly ? "فقط واحد شما" : $"از {Rials.Format(row.Total)}")</span>
+                        <strong>@Currency.Amount(row.Share)</strong>
+                        <span class="detail">@(row.OwnUnitOnly ? "فقط واحد شما" : $"از {Currency.Amount(row.Total)}")</span>
                     </span>
                 </li>
             }

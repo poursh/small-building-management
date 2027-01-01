@@ -34,7 +34,7 @@ public sealed class ExpenseInput
     public bool OneUnit => Split == "one";
 
     /// <summary>The fields filled with what is stored.</summary>
-    public static ExpenseInput Of(ExpenseEntry expense)
+    public static ExpenseInput Of(ExpenseEntry expense, Currency currency)
     {
         var one = expense.Shares is [{ Weight: null }];
         return new()
@@ -43,7 +43,7 @@ public sealed class ExpenseInput
             Kind = expense.Kind == AccountKind.Project ? "project" : "monthly",
             Split = one ? "one" : "all",
             Unit = one ? expense.Shares[0].UnitId.ToString() : null,
-            Amount = Rials.Format(expense.Amount),
+            Amount = currency.Format(expense.Amount),
             Date = HandoverDate.Show(expense.Date),
             Description = expense.Description,
             Paid = expense.Paid,
@@ -51,12 +51,13 @@ public sealed class ExpenseInput
     }
 
     /// <summary>What is typed, read; the values count only when there is no error.</summary>
+    /// <param name="currency">The unit of the form.</param>
     public ExpenseValues Read(
-        IReadOnlyList<ExpenseCategory> categories, IReadOnlyList<Unit> units, TimeProvider clock)
+        IReadOnlyList<ExpenseCategory> categories, IReadOnlyList<Unit> units, TimeProvider clock, Currency currency)
     {
         var category = categories.SingleOrDefault(category => category.Id.ToString() == Category);
         var unit = OneUnit ? units.SingleOrDefault(unit => unit.Id.ToString() == Unit) : null;
-        var amountError = AmountError(Amount, out var amount);
+        var amountError = AmountError(Amount, currency, out var amount);
         var dateError = HandoverDate.Read(Date, clock, out var day);
         var description = (Description ?? "").Trim();
         // The field takes no more; only a form not sent by it can be longer.
@@ -70,15 +71,19 @@ public sealed class ExpenseInput
     }
 
     // Answers what is wrong, or null and the amount.
-    private static string? AmountError(string? typed, out long amount)
+    private static string? AmountError(string? typed, Currency currency, out long amount)
     {
+        if (currency != Currency.Rial)
+        {
+            return AmountText.InTomans(typed, out amount);
+        }
+
         var text = TypedText.Normalize(typed);
-        // The minus sign of a keyboard, the mathematical one and the dash.
-        var negative = text is ['-' or '\u2212' or '\u2013', ..];
-        var read = Rials.TryParse(negative ? text[1..] : text, out amount);
-        return read && (negative || amount == 0) ? "مبلغ باید بیشتر از صفر باشد."
+        var negative = AmountText.IsNegative(text);
+        var read = currency.Read(negative ? text[1..] : text, out amount) == AmountReading.Read;
+        return read && (negative || amount == 0) ? AmountText.NotPositive
             : read ? null
-            : "مبلغ را به ریال و بدون اعشار وارد کنید.";
+            : $"مبلغ را به {currency.Word} و بدون اعشار وارد کنید.";
     }
 }
 
@@ -87,7 +92,7 @@ public sealed record ExpenseValues(
     int Category, AccountKind Kind, int? Unit, long Amount, DateOnly Date, string? Description, bool Paid,
     ExpenseErrors Errors)
 {
-    /// <summary>The values as one text, the same however they were typed.</summary>
+    /// <summary>The values as one text, the same however they were typed; the amount is in rials.</summary>
     public string Sent => JsonSerializer.Serialize(
         new object?[] { Category, Kind, Unit, Amount, Date, Description, Paid });
 

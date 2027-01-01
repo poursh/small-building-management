@@ -30,6 +30,11 @@ public static class SignInSetup
         services.AddScoped<IPasswordHasher<IdentityUser>, DigitPasswordHasher>();
         services.AddScoped<PhoneSignIn>();
         services.AddScoped<PasswordChange>();
+        services.AddScoped<CurrencyChoice>();
+        // The unit of whoever asks for the page. A page or part that shows an amount asks for it here,
+        // or is given the unit of its form.
+        services.AddScoped(request => CurrencyChoice.Of(
+            request.GetRequiredService<IHttpContextAccessor>().HttpContext!.User));
         services.AddSingleton<SignInQueue>();
         services.AddScoped<SignInFailures>();
         services.AddSingleton(TimeProvider.System);

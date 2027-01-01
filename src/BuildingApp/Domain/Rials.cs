@@ -6,6 +6,8 @@ namespace BuildingApp.Domain;
 /// <summary>
 /// Shows and reads amounts of money. An amount is a whole number of rials in a <see cref="long"/>.
 /// </summary>
+/// <remarks>Only for <see cref="Currency"/>, which the rest of the application asks, so that no amount is
+/// shown or read without a unit; a test checks this.</remarks>
 public static partial class Rials
 {
     private const string ThousandsSeparator = "\u066C";
@@ -22,7 +24,7 @@ public static partial class Rials
     }
 
     // Unsigned, because the size of long.MinValue does not fit in a long.
-    private static string Group(ulong amount)
+    internal static string Group(ulong amount)
     {
         var grouped = amount.ToString("#,0", CultureInfo.InvariantCulture);
         return Digits.ToPersian(grouped.Replace(",", ThousandsSeparator));
@@ -30,13 +32,17 @@ public static partial class Rials
 
     /// <summary>A balance as a positive amount and a word: negative owes, positive is credit.</summary>
     public static BalanceText Balance(long balance) => new(
-        Group(balance < 0 ? 0UL - unchecked((ulong)balance) : (ulong)balance),
+        Group(Size(balance)),
         balance switch
         {
             < 0 => BalanceStatus.Owes,
             > 0 => BalanceStatus.Credit,
             _ => BalanceStatus.Settled,
         });
+
+    /// <summary>A balance without its sign.</summary>
+    internal static ulong Size(long balance) =>
+        balance < 0 ? 0UL - unchecked((ulong)balance) : (ulong)balance;
 
     /// <summary>
     /// Reads a typed amount of zero or more rials, in Persian, Arabic or Latin digits. Thousands
@@ -48,11 +54,13 @@ public static partial class Rials
         amount = 0;
         var latin = TypedText.Normalize(text);
         return IsWritten(latin)
-            && long.TryParse(Separator().Replace(latin, ""), NumberStyles.None, CultureInfo.InvariantCulture, out amount);
+            && long.TryParse(WithoutSeparators(latin), NumberStyles.None, CultureInfo.InvariantCulture, out amount);
     }
 
     /// <summary>Whether this is an amount as typed, however large.</summary>
     public static bool IsWritten(string? text) => Typed().IsMatch(TypedText.Normalize(text));
+
+    internal static string WithoutSeparators(string text) => Separator().Replace(text, "");
 
     // Comma, Arabic comma, Arabic thousands separator, space, no-break space, narrow no-break space.
     private const string Separators = @"[,\u060C\u066C \u00A0\u202F]";

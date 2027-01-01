@@ -8,6 +8,7 @@
 @inject ILogger<Building> Log
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject Currency Currency
 
 @* docs/design/issue-18/notes.md *@
 <PageHeader Title="ساختمان" AccountAddress="@View.Address("/account", true, Asked)">
@@ -28,10 +29,10 @@ else if (shown is null && Asked is null)
 }
 else if (shown is not null)
 {
-    var balance = Rials.Balance(fund!.Balance);
+    var balance = Currency.Balance(fund!.Balance);
     <section class="card fund" aria-labelledby="fund-heading">
         <p id="fund-heading" class="label">موجودی صندوق ساختمان</p>
-        <p class="total"><span class="whole">@balance.Amount ریال</span></p>
+        <p class="total"><span class="whole">@balance.Amount @Currency.Word</span></p>
         @if (balance.Status == BalanceStatus.Owes)
         {
             <p class="deficit">کسری</p>
@@ -39,15 +40,15 @@ else if (shown is not null)
         <dl class="facts">
             <div>
                 <dt>مانده اول دوره</dt>
-                <dd><span class="whole">@Rials.Format(fund.Opening)</span></dd>
+                <dd><span class="whole">@Currency.Amount(fund.Opening)</span></dd>
             </div>
             <div>
                 <dt>همه پرداخت‌ها</dt>
-                <dd><span class="whole">@Rials.Format(fund.Payments)</span></dd>
+                <dd><span class="whole">@Currency.Amount(fund.Payments)</span></dd>
             </div>
             <div>
                 <dt>همه هزینه‌های پرداخت‌شده</dt>
-                <dd><span class="whole">@Rials.Format(fund.PaidExpenses)</span></dd>
+                <dd><span class="whole">@Currency.Amount(fund.PaidExpenses)</span></dd>
             </div>
         </dl>
     </section>
@@ -80,7 +81,7 @@ else if (shown is not null)
             <dl class="facts">
                 <div>
                     <dt>جمع هزینه‌های @month!.ToString()</dt>
-                    <dd><span class="whole">@ExpenseText.Amount(rows.Sum(row => row.Expense.Amount))</span></dd>
+                    <dd><span class="whole">@Currency.Amount(rows.Sum(row => row.Expense.Amount))</span></dd>
                 </div>
             </dl>
         </div>
@@ -166,7 +167,7 @@ else if (shown is not null)
             .Select(entry => new Row(entry.Expense, categories[entry.Expense.CategoryId], entry.Date.ToString()))];
     }
 
-    private static RenderFragment Content(Row row) =>
+    private RenderFragment Content(Row row) =>
         @<text>
             <span class="pair">
                 <strong>
@@ -180,7 +181,7 @@ else if (shown is not null)
                         <text> · فقط واحد شما</text>
                     }
                 </strong>
-                <strong class="whole">@ExpenseText.Amount(row.Expense.Amount)</strong>
+                <strong class="whole">@Currency.Amount(row.Expense.Amount)</strong>
             </span>
             <span class="detail"><span class="whole">@row.Date</span> · @ExpenseText.Kind(row.Expense.Kind) · <span class="whole">@ExpenseText.Status(row.Expense.Paid)</span></span>
             @if (row.Expense.Bill is null)

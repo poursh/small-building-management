@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace BuildingApp.Tests;
 
 // Large amounts at large text: docs/design/issue-71/notes.md, the recommended option, with the sizes of
-// docs/design/issue-75/notes.md. The widths themselves were checked in a browser; these tests keep the
+// docs/design/issue-83/notes.md, where tomans have the widest numbers. The widths themselves were checked in a browser; these tests keep the
 // rules that give them.
 public class LargeAmountTests
 {
@@ -28,20 +28,25 @@ public class LargeAmountTests
     [InlineData(".card.fund .total")]
     public void A_large_amount_has_an_upper_size_tied_to_the_screen_width(string selector)
     {
-        Assert.Contains("font-size: min(var(--text-amount-size), 8.7vw);", Declarations(selector));
+        Assert.Contains("font-size: min(var(--text-amount-size), 8.3vw);", Declarations(selector));
     }
 
     // Vazirmatn at weight 600, measured: the width of each number as a multiple of the font size. The widest
     // digit is ۳ and not ۴.
+    private const double Toman = 9.34;    // ۳۳٬۳۳۳٬۳۳۳٬۳۳۳٫۳
     private const double Widest = 8.91;   // ۳۳۳٬۳۳۳٬۳۳۳٬۳۳۳
     private const double Reported = 8.47; // ۵۳۳٬۳۳۱٬۳۳۳٬۳۳۳
 
     // At 200% text the page and the card each have a side padding of 5vw on both sides, and the card a border.
     [Theory]
+    [InlineData(".balance .amount", Toman, 320)]
+    [InlineData(".balance .amount", Toman, 360)]
     [InlineData(".balance .amount", Widest, 320)]
     [InlineData(".balance .amount", Widest, 360)]
     [InlineData(".balance .amount", Reported, 320)]
     [InlineData(".balance .amount", Reported, 360)]
+    [InlineData(".card.fund .total", Toman, 320)]
+    [InlineData(".card.fund .total", Toman, 360)]
     [InlineData(".card.fund .total", Widest, 320)]
     [InlineData(".card.fund .total", Widest, 360)]
     public void The_widest_number_fits_in_a_card_on_one_line(string selector, double number, int screen)
@@ -49,8 +54,32 @@ public class LargeAmountTests
         Assert.True(number * SizeIn(selector) * screen < 0.8 * screen - 2);
     }
 
+    // Every other place of an amount in a card, a row or a message, which had no upper size before tomans.
+    [Theory]
+    [InlineData(".card dd.amount")]
+    [InlineData(".card .facts dd > .whole")]
+    [InlineData(".card dd:is(.owes, .credit, .settled) > .whole")]
+    [InlineData(".month-total .facts dd")]
+    [InlineData(".unit-balance .facts dd")]
+    [InlineData(".card.uploading [data-row=\"amount\"]")]
+    [InlineData(".card.shares li > span:last-child")]
+    [InlineData(".list-row > .amount > strong")]
+    [InlineData(".list-row > .amount > .whole")]
+    [InlineData(".unit-card .pair > .whole")]
+    [InlineData(".entry .pair strong.whole")]
+    [InlineData(".entry .after .whole")]
+    [InlineData(".alert .amount")]
+    public void The_widest_number_fits_in_every_row_on_one_line(string selector)
+    {
+        Assert.Contains("font-size: min(1em, 8.3vw);", Declarations(selector));
+        Assert.True(Toman * SizeIn(selector) * 320 < 0.8 * 320 - 2);
+        Assert.True(Toman * SizeIn(selector) * 360 < 0.8 * 360 - 2);
+    }
+
     // The upload card of a saved expense is inside the card of its bill, so padding and border count twice.
     [Theory]
+    [InlineData(Toman, 320)]
+    [InlineData(Toman, 360)]
     [InlineData(Widest, 320)]
     [InlineData(Widest, 360)]
     [InlineData(Reported, 320)]
@@ -58,7 +87,7 @@ public class LargeAmountTests
     public void The_widest_number_fits_in_a_card_inside_a_card_on_one_line(double number, int screen)
     {
         const string amount = ".card.bill .card.uploading [data-row=\"amount\"]";
-        Assert.Contains("font-size: min(1em, 7.5vw);", Declarations(amount));
+        Assert.Contains("font-size: min(1em, 7.1vw);", Declarations(amount));
         Assert.True(number * SizeIn(amount) * screen < 0.7 * screen - 4);
     }
 
@@ -68,7 +97,7 @@ public class LargeAmountTests
     [InlineData(360)]
     public void The_widest_sum_fits_in_the_heading_on_one_line(int screen)
     {
-        Assert.True(Widest * SizeIn(".overview h2.section .whole") * screen < 0.9 * screen);
+        Assert.True(Toman * SizeIn(".overview h2.section .whole") * screen < 0.9 * screen);
     }
 
     [Fact]
@@ -111,9 +140,7 @@ public class LargeAmountTests
     // then parts from its word. A flex basis of 0 would part them beside the label, also at 100% text.
     // Sums that could always part from their word, as on the payments list, are left as they were.
     [Theory]
-    [InlineData(".month-total .facts dd:has(> .whole)")]
-    [InlineData(".card.fund .facts dd:has(> .whole)")]
-    [InlineData(".card.statement .facts dd:has(> .whole)")]
+    [InlineData(".card .facts dd:has(> .whole)")]
     public void A_sum_moves_below_its_label_before_it_parts_from_its_word(string selector)
     {
         Assert.Contains("flex-basis: auto;", Declarations(selector));
@@ -138,7 +165,7 @@ public class LargeAmountTests
     {
         var code = Regex.Replace(Block, @"/\*.*?\*/", "", RegexOptions.Singleline);
         var found = Regex.Matches(code, @"([^{}]+)\{([^{}]*)\}")
-            .Where(rule => rule.Groups[1].Value.Split(',').Any(part => part.Trim() == selector))
+            .Where(rule => Regex.Split(rule.Groups[1].Value, @",(?![^(]*\))").Any(part => part.Trim() == selector))
             .Select(rule => rule.Groups[2].Value)
             .ToList();
         Assert.True(found.Count > 0, $"app.css has no rule for {selector} among those for large amounts");

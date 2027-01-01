@@ -36,7 +36,7 @@ Online payment, SMS, repair requests, contractor contacts, meetings and announce
 
 ## Money rules
 
-- Amounts are whole rials.
+- Amounts are stored and calculated in whole rials. Each person chooses on the account menu whether amounts are shown and typed in rials or tomans (1 toman = 10 rials); rial is the default. Tomans are exact, with at most one decimal digit (`۱۲٬۳۴۵٫۶ تومان`), never rounded. Only `Domain/Currency.cs` converts. A form keeps the unit it was opened with: `docs/design/issue-83/notes.md`.
 - Each unit has two accounts: **monthly** (paid by the tenant) and **project** (paid by the owner). In an owner-occupied or empty unit, the owner holds both.
 - A negative balance means the unit owes; a positive balance means credit.
 - An expense is **monthly** or **project**. It is either shared by all units according to each unit's weight (all weights start at 1) or charged to one unit.

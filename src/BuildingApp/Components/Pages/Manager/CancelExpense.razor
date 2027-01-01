@@ -4,6 +4,7 @@
 @inject AppDbContext Database
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject Currency Currency
 
 @if (expense is not null)
 {
@@ -22,7 +23,7 @@
             </div>
             <div>
                 <dt>مبلغ</dt>
-                <dd>@ExpenseText.Amount(expense.Amount)</dd>
+                <dd class="amount">@Currency.Amount(expense.Amount)</dd>
             </div>
             <div>
                 <dt>تاریخ</dt>

@@ -4,12 +4,17 @@
 @inject AppDbContext Database
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject Currency Currency
 
 @if (payment is not null)
 {
     <PageHeader Title="اصلاح پرداخت" Back="@PaymentText.Detail(Id)" />
 
-    @if (refused)
+    @if (form.Unknown)
+    {
+        <PageError What="@FormCurrency.UnknownForOne" Then="@FormCurrency.AgainForOne" />
+    }
+    else if (refused)
     {
         <PageError What="@($"اصلاح ذخیره نشد. این پرداخت در {MonthText.Of(payment.Date)} است و این ماه بسته است.")"
                    Then="@($"اول ماه را در «{MonthText.Title}» بازگشایی کنید، سپس دوباره ذخیره کنید.")" />
@@ -31,7 +36,7 @@
         <AntiforgeryToken />
         <input type="hidden" name="Input.Token" value="@token" />
 
-        <PaymentFields Input="Input!" Errors="errors" Units="units" Payers="payers" Closed="closed" />
+        <PaymentFields Input="Input!" Form="form" Errors="errors" Units="units" Payers="payers" Closed="closed" />
 
         <button type="submit" class="button primary" disabled="@payers.NoOwner">ذخیره اصلاح</button>
         <a class="button secondary" href="@PaymentText.Detail(Id)">انصراف</a>
@@ -43,11 +48,15 @@
     private IReadOnlyList<Unit> units = [];
     private PayerList payers = PayerList.None;
     private string token = "";
+    private FormCurrency form = null!;
     private PaymentErrors errors = PaymentErrors.None;
     private bool unchanged;
     private ClosedMonths closed = null!;
     // The month of the entry was closed after the form was opened.
     private bool refused;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
 
     [Parameter]
     public int Id { get; set; }
@@ -72,7 +81,13 @@
         }
 
         units = UnitNumber.InOrder(Database.Units.ToList(), unit => unit.Number, unit => unit.Id);
+        form = FormCurrency.Of(HttpContext.Request, Input is not null, Currency);
         Input ??= Filled(payment);
+        if (form.Unknown)
+        {
+            Input.Amount = null;
+            errors = errors with { Amount = form.Again };
+        }
         token = Guid.TryParse(Input.Token, out var given) ? given.ToString() : Guid.NewGuid().ToString();
         payers = PayerList.Of(Database, Input, units, Clock, payment);
     }
@@ -85,13 +100,13 @@
         Date = HandoverDate.Show(stored.Date),
         Payer = Database.Holdings.Where(holding => holding.Id == stored.HoldingId)
             .Select(holding => holding.PersonId).SingleOrDefault(),
-        Amount = Rials.Format(stored.Amount),
+        Amount = form.Currency.Format(stored.Amount),
         Description = stored.Description,
     };
 
     private async Task SaveAsync()
     {
-        if (Input!.Show)
+        if (Input!.Show || form.Unknown)
         {
             return;
         }
@@ -102,7 +117,7 @@
         var saved = await Database.Payments.AsNoTracking().SingleOrDefaultAsync(p => p.Token == key);
         if (saved is not null)
         {
-            var done = Resent.Done(saved, Input, Clock) ?? "corrected";
+            var done = Resent.Done(saved, Input, Clock, form.Currency) ?? "corrected";
             Navigation.NavigateTo($"{PaymentText.Detail(saved.Id)}?done={done}");
             return;
         }
@@ -122,7 +137,7 @@
         }
 
         payers = PayerList.Of(Database, Input, units, Clock, old);
-        var values = PaymentValues.Read(Input, payers, Clock);
+        var values = PaymentValues.Read(Input, payers, Clock, form.Currency);
         errors = values.Errors.In(closed, values.Date);
         if (errors.Any || payers.Chosen is null)
         {

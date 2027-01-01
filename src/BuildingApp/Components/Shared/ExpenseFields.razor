@@ -1,5 +1,8 @@
 @using BuildingApp.Persistence
 @* The fields of an expense, docs/design/issue-12/notes.md. *@
+@* Without autocomplete, so that a browser that reloads does not put the unit from before under new labels. *@
+<input type="hidden" name="@FormCurrency.Field" value="@Form.Currency.Value" autocomplete="off" />
+
 <label for="category">دسته</label>
 @* With a tabindex of its own, the router, which gives -1 to what it focuses, leaves it in the Tab order. *@
 <select id="category" name="Input.Category" autofocus="@FocusFirst" tabindex="0"
@@ -59,8 +62,8 @@
     }
 </div>
 
-<TextField Id="amount" Name="Input.Amount" Label="مبلغ (ریال)" Direction="ltr" InputMode="numeric"
-           Value="@Input.Amount" Error="@Errors.Amount" />
+<TextField Id="amount" Name="Input.Amount" Label="@Form.Label("مبلغ")" Direction="ltr" InputMode="@Form.InputMode"
+           Value="@Input.Amount" Help="@Form.Note" Error="@Errors.Amount" />
 
 <TextField Id="date" Name="Input.Date" Label="تاریخ" Direction="ltr" InputMode="numeric"
            Value="@(Input.Date ?? StartDate)" Help="@MonthText.DateHelp(Closed, "سال/ماه/روز")" Error="@Errors.Date" />
@@ -76,6 +79,10 @@
 @code {
     [Parameter, EditorRequired]
     public ExpenseInput Input { get; set; } = null!;
+
+    /// <summary>The unit of the form.</summary>
+    [Parameter, EditorRequired]
+    public FormCurrency Form { get; set; } = null!;
 
     [Parameter, EditorRequired]
     public ExpenseErrors Errors { get; set; } = null!;

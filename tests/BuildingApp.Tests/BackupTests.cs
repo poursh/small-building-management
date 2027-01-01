@@ -135,6 +135,31 @@ public class BackupTests
     }
 
     [Fact]
+    public async Task A_restored_backup_keeps_the_unit_each_person_chose()
+    {
+        await using var world = await SettingsWorld.Create();
+        await world.Unit("1");
+        await world.SaveBalances("1234567");
+        await CurrencySteps.Choose(await ResidentHomeTests.Resident(world, SettingsWorld.Owner), "toman");
+
+        var bytes = await Download(world.Manager);
+
+        using var restored = new TempFolder();
+        ZipFile.ExtractToDirectory(new MemoryStream(bytes), restored.Path);
+        await using var factory = new AppFactory(restored.Path, new TestClock());
+        foreach (var (phone, password, address, fund) in new[]
+        {
+            (SettingsWorld.Owner, "first-pass-1", "/building", "۱۲۳٬۴۵۶٫۷ تومان"),
+            (TestApp.Manager, TestApp.Password, "/manager", "۱٬۲۳۴٬۵۶۷ ریال"),
+        })
+        {
+            var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+            await TestApp.SignIn(client, phone, password);
+            Assert.Contains(fund, await TestApp.Read(await client.GetAsync(address)));
+        }
+    }
+
+    [Fact]
     public async Task A_backup_taken_while_entries_are_saved_opens_without_errors()
     {
         await using var app = new TestApp();

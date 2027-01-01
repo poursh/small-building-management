@@ -14,7 +14,7 @@ public class MyAccountTests
     private const string Monthly = "مانده حساب ماهانه";
     private const string Project = "مانده حساب عمرانی";
     private const string Old = "مانده حساب ماهانه قبلی";
-    private const string Order = "تازه‌ترین در بالا. «مانده» وضعیت حساب پس از همان ردیف است.";
+    private const string Order = "تازه‌ترین در بالا. «مانده» وضعیت حساب پس از همان ردیف است. مبلغ‌ها به ریال است.";
     private const string NoRows = "هنوز ردیفی نیست";
     private const string NoRowsHint = "سهم‌ها و پرداخت‌های شما اینجا فهرست می‌شود.";
     private const string Failed = "حساب شما دریافت نشد. دوباره تلاش کنید.";

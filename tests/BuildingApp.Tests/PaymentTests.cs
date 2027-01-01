@@ -190,7 +190,7 @@ public class PaymentTests
         Assert.StartsWith($"{List}?month=1405-09&", address);
         var html = await world.Page(address);
         Assert.Contains(
-            "<div class=\"alert success\" role=\"status\">✓ پرداخت ۱٬۵۰۰٬۰۰۰ ریال برای واحد ۱۰، <bdi>امید آزمایشی</bdi>، ثبت شد.</div>",
+            "<div class=\"alert success\" role=\"status\">✓ پرداخت <span class=\"amount\">۱٬۵۰۰٬۰۰۰ ریال</span> برای واحد ۱۰، <bdi>امید آزمایشی</bdi>، ثبت شد.</div>",
             html);
         Assert.Contains("واحد ۱۰ · <bdi>امید آزمایشی</bdi>", html);
         Assert.Contains("۱۴۰۵/۰۹/۱۲ · ماهانه", html);
@@ -244,7 +244,7 @@ public class PaymentTests
         var address = TestApp.PathOf(response.Headers.Location);
         Assert.StartsWith($"{New}?", address);
         var html = await world.Page(address);
-        Assert.Contains($"✓ پرداخت ۹۰۰ ریال برای واحد ۳، <bdi>{OwnerName}</bdi>، ثبت شد.", html);
+        Assert.Contains($"✓ پرداخت <span class=\"amount\">۹۰۰ ریال</span> برای واحد ۳، <bdi>{OwnerName}</bdi>، ثبت شد.", html);
         Assert.Contains("value=\"۱۴۰۵/۱۰/۰۲\"", html);
         Assert.Matches("value=\"project\" checked", html);
         Assert.Contains("اول واحد را انتخاب کنید", html);

@@ -1,5 +1,6 @@
 @* The sum of one account over a month: docs/design/issue-78/notes.md. *@
 @using BuildingApp.Persistence
+@inject Currency Currency
 <section class="card statement" aria-labelledby="@heading">
     <h2 id="@heading">@ResidentText.Account(Account.Of)</h2>
     @if (Account.Of.Old)
@@ -12,8 +13,6 @@
     }
     else
     {
-        var start = Rials.Balance(Account.Start);
-        var end = Rials.Balance(Account.End);
         <dl class="facts">
             <div>
                 @if (Account.Began is { } began)
@@ -30,7 +29,7 @@
                         }
                     </dt>
                 }
-                <dd class="@Colour(start)"><span class="whole">@ReportText.Balance(start)</span></dd>
+                <dd class="@Colour(Account.Start)"><span class="whole">@Currency.BalanceLine(Account.Start)</span></dd>
             </div>
             <div>
                 <dt>
@@ -40,7 +39,7 @@
                         <span class="detail">@Count(Account.Shares.Count) هزینه · @ReportText.SharesDid(Account)</span>
                     }
                 </dt>
-                <dd><span class="whole">@ExpenseText.Amount(Account.Charged)</span></dd>
+                <dd><span class="whole">@Currency.Amount(Account.Charged)</span></dd>
             </div>
             <div>
                 <dt>
@@ -50,11 +49,11 @@
                         <span class="detail"><span class="whole">@Paid</span> · @ReportText.PaymentsDid(Account)</span>
                     }
                 </dt>
-                <dd><span class="whole">@ExpenseText.Amount(Account.Paid)</span></dd>
+                <dd><span class="whole">@Currency.Amount(Account.Paid)</span></dd>
             </div>
             <div class="end">
                 <dt>مانده در پایان @Month</dt>
-                <dd class="@Colour(end)"><span class="whole">@ReportText.Balance(end)</span></dd>
+                <dd class="@Colour(Account.End)"><span class="whole">@Currency.BalanceLine(Account.End)</span></dd>
             </div>
         </dl>
         @if (ReportText.Crossing(Account) is { } crossing)
@@ -75,7 +74,7 @@
 
     protected override void OnParametersSet() => heading = $"account-{Account.Of.Kind.ToString().ToLowerInvariant()}";
 
-    private static string Colour(BalanceText balance) => balance.Status.ToString().ToLowerInvariant();
+    private string Colour(long balance) => Currency.Balance(balance).Status.ToString().ToLowerInvariant();
 
     // The date says more than the number of one payment.
     private string Paid => Account.Payments is [var only]
